@@ -162,6 +162,13 @@
         </activity>
 
         <activity
+            android:name=".files.LauncherShortcutActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay">
+        </activity>
+
+        <activity
             android:name=".inspector.InspectorActivity"
             android:label="@string/menu_inspect"
             android:icon="@drawable/launcher_icon"
