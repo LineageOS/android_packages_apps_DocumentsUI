@@ -19,6 +19,7 @@ package com.android.documentsui.files;
 import static com.android.documentsui.OperationDialogFragment.DIALOG_TYPE_UNKNOWN;
 
 import android.app.ActivityManager.TaskDescription;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
@@ -93,6 +94,21 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
         return super.popDir();
     }
 
+    private void startLegacyShortcut() {
+        final Intent viewIntent = LauncherShortcutActivity.createLegacyViewIntent(
+                getIntent(), getLaunchedFromPackage(), getPackageName());
+        if (viewIntent == null) {
+            return;
+        }
+
+        try {
+            startActivity(viewIntent);
+        } catch (ActivityNotFoundException e) {
+            Log.w(TAG, "No activity found to handle " + viewIntent.getType(), e);
+        }
+        finishAndRemoveTask();
+    }
+
     @Override
     public void onCreate(Bundle icicle) {
         setTheme(R.style.DocumentsTheme);
@@ -109,6 +125,9 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
                 new ShortcutsUpdater(this)::update);
 
         super.onCreate(icicle);
+
+        // Handle shortcuts pinned by older versions that target this activity directly.
+        startLegacyShortcut();
 
         DocumentClipper clipper = DocumentsApplication.getDocumentClipper(this);
         mInjector.selectionMgr = DocsSelectionHelper.create();
