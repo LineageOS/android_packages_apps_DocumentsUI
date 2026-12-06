@@ -43,6 +43,7 @@ import com.android.documentsui.base.State;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import javax.annotation.Nullable;
 
@@ -77,6 +78,7 @@ interface DragStartListener {
         private final Function<DocumentInfo, Boolean> mIsContentAvailable;
         private final DragAndDropManager mDragAndDropManager;
         private final DocumentsAccess mDocsAccess;
+        private final Supplier<Boolean> mIsSearching;
 
         // use DragStartListener.create
         @VisibleForTesting
@@ -90,7 +92,8 @@ interface DragStartListener {
                 Function<Selection<String>, List<DocumentInfo>> docsConverter,
                 Function<DocumentInfo, Boolean> isContentAvailable,
                 DragAndDropManager dragAndDropManager,
-                DocumentsAccess docsAccess) {
+                DocumentsAccess docsAccess,
+                Supplier<Boolean> isSearching) {
 
             mIconHelper = iconHelper;
             mState = state;
@@ -102,6 +105,7 @@ interface DragStartListener {
             mIsContentAvailable = isContentAvailable;
             mDragAndDropManager = dragAndDropManager;
             mDocsAccess = docsAccess;
+            mIsSearching = isSearching;
         }
 
         @Override
@@ -146,9 +150,13 @@ interface DragStartListener {
                 }
             }
 
-            final DocumentInfo parent = mState.stack.peek();
-            // parent is null when we're in Recents
-            if (parent != null) {
+            @Nullable
+            final DocumentInfo parent =
+                    (isUseMaterial3FlagEnabled() && mIsSearching.get())
+                            ? null
+                            : mState.stack.peek();
+            // In case of Recents root, the derivedUri is not valid
+            if (parent != null && !mState.stack.isRecents() && !isUseMaterial3FlagEnabled()) {
                 invalidDest.add(parent.derivedUri);
             }
 
@@ -199,6 +207,10 @@ interface DragStartListener {
                 // type, e.g. move or copy (Check `mMustBeCopied` in DragAndDropManager).
                 if (isUseMaterial3FlagEnabled()) {
                     mSelectionMgr.select(modelId);
+                    final View childView = mViewFinder.findView(event.getX(), event.getY());
+                    if (childView != null) {
+                        childView.requestFocus();
+                    }
                 }
             }
             return selection;
@@ -215,7 +227,8 @@ interface DragStartListener {
             ViewFinder viewFinder,
             Function<DocumentInfo, Boolean> isContentAvailable,
             DragAndDropManager dragAndDropManager,
-            DocumentsAccess docsAccess) {
+            DocumentsAccess docsAccess,
+            Supplier<Boolean> isSearching) {
 
         return new RuntimeDragStartListener(
                 iconHelper,
@@ -227,7 +240,8 @@ interface DragStartListener {
                 model::getDocuments,
                 isContentAvailable,
                 dragAndDropManager,
-                docsAccess);
+                docsAccess,
+                isSearching);
     }
 
     @FunctionalInterface

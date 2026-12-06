@@ -29,6 +29,7 @@ import androidx.annotation.LayoutRes;
 import com.android.documentsui.ActionHandler;
 import com.android.documentsui.R;
 import com.android.documentsui.base.RootInfo;
+import com.android.documentsui.base.State;
 
 /**
  * An {@link Item} for each root provided by {@link DocumentsProvider}s
@@ -58,6 +59,11 @@ class RootAndAppItem extends RootItem {
     boolean showAppDetails() {
         getActionHandler().showAppDetails(resolveInfo, userId);
         return true;
+    }
+
+    @Override
+    boolean supportsShowAppDetails(State state) {
+        return state.action == State.ACTION_GET_CONTENT;
     }
 
     @Override

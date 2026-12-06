@@ -26,6 +26,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import static com.android.documentsui.StubProvider.ROOT_0_ID;
 import static com.android.documentsui.flags.Flags.FLAG_DESKTOP_UX_PHASE_2_RO;
+import static com.android.documentsui.flags.Flags.FLAG_HIDE_NON_SEARCH_CHIPS;
 import static com.android.documentsui.flags.Flags.FLAG_INCLUDE_REMOTE_ROOTS_IN_RECENTS;
 import static com.android.documentsui.flags.Flags.FLAG_USE_ALLFILES_ROOT_FOR_RECENTS;
 import static com.android.documentsui.flags.Flags.FLAG_USE_MATERIAL3;
@@ -33,11 +34,8 @@ import static com.android.documentsui.flags.Flags.FLAG_USE_SEARCH_V2_READ_ONLY;
 
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.not;
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
 import android.net.Uri;
 import android.os.RemoteException;
@@ -48,10 +46,9 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.view.View;
+import android.widget.HorizontalScrollView;
 
 import androidx.test.filters.LargeTest;
-import androidx.test.uiautomator.UiObject;
-import androidx.test.uiautomator.UiObjectNotFoundException;
 
 import com.android.documentsui.actions.WaitForCheckState;
 import com.android.documentsui.base.DocumentInfo;
@@ -63,7 +60,6 @@ import com.android.documentsui.files.FilesActivity;
 import com.android.documentsui.queries.SearchViewManager;
 import com.android.documentsui.rules.ExternalStorageProviderTestFilesRule;
 import com.android.documentsui.rules.OverrideFlagsRule;
-import com.android.documentsui.rules.TestFilesRule;
 
 import junit.framework.AssertionFailedError;
 
@@ -72,9 +68,6 @@ import org.junit.Before;
 import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
-
-import java.util.HashMap;
-import java.util.Map;
 
 @LargeTest
 public class RecentsViewUiTest extends ActivityTestJunit4<FilesActivity> {
@@ -85,9 +78,38 @@ public class RecentsViewUiTest extends ActivityTestJunit4<FilesActivity> {
     public final CheckFlagsRule mCheckFlagsRule =
             DeviceFlagsValueProvider.createCheckFlagsRule();
 
+    private String mFileImagePng;
+    private String mFileDocumentPdf;
+    private String mFileAudioMp3;
+    private String mFileVideoMp4;
+    private String mFileOctetStream;
+    private String mFileZip;
+
     @Rule
     public final ExternalStorageProviderTestFilesRule mTestFilesRule =
-            new ExternalStorageProviderTestFilesRule();
+            new ExternalStorageProviderTestFilesRule()
+                    .createTestFilesWithRule(
+                            rule -> {
+                                final String tempDir =
+                                        ExternalStorageProviderTestFilesRule
+                                                .TEMPORARY_FILES_DIR_NAME;
+                                mFileImagePng =
+                                        rule.createRandomFile("image/png", tempDir, "png", "photo");
+                                mFileDocumentPdf =
+                                        rule.createRandomFile(
+                                                "text/plain", tempDir, "txt", "document");
+                                mFileAudioMp3 =
+                                        rule.createRandomFile(
+                                                "audio/mpeg", tempDir, "mp3", "audio");
+                                mFileVideoMp4 =
+                                        rule.createRandomFile("video/mp4", tempDir, "mp4", "video");
+                                mFileOctetStream =
+                                        rule.createRandomFile(
+                                                "application/octet-stream", tempDir, "bin", "data");
+                                mFileZip =
+                                        rule.createRandomFile(
+                                                "application/zip", tempDir, "zip", "archive");
+                            });
 
     private DocumentsProviderHelper mCloudDocsHelper;
 
@@ -115,45 +137,42 @@ public class RecentsViewUiTest extends ActivityTestJunit4<FilesActivity> {
     @RequiresFlagsEnabled({FLAG_USE_ALLFILES_ROOT_FOR_RECENTS, FLAG_USE_MATERIAL3,
             FLAG_USE_SEARCH_V2_READ_ONLY})
     public void testRecentsContainsAllFileTypes() throws Exception {
-        bots.roots.openRoot("Recent");
+        switchRoot("Recent");
 
-        assertTrue(bots.directory.findDocument(TestFilesRule.FILE_NAME_2, true).exists());
-        assertTrue(bots.directory.findDocument(TestFilesRule.FILE_NAME_4, true).exists());
-        assertTrue(bots.directory.findDocument(TestFilesRule.FILE_NAME_5, true).exists());
-        assertTrue(bots.directory.findDocument(TestFilesRule.FILE_NAME_6, true).exists());
-        assertTrue(bots.directory.findDocument(TestFilesRule.FILE_NAME_7, true).exists());
-        assertTrue(bots.directory.findDocument(TestFilesRule.FILE_NAME_8, true).exists());
+        bots.directory.waitForDocument(mFileImagePng);
+        bots.directory.waitForDocument(mFileDocumentPdf);
+        bots.directory.waitForDocument(mFileAudioMp3);
+        bots.directory.waitForDocument(mFileVideoMp4);
+        bots.directory.waitForDocument(mFileOctetStream);
+        bots.directory.waitForDocument(mFileZip);
     }
 
     @Test
     @DisableFlags({FLAG_USE_ALLFILES_ROOT_FOR_RECENTS})
     public void testRecentsDoesNotContainAllFileTypes() throws Exception {
-        bots.roots.openRoot("Recent");
+        switchRoot("Recent");
 
         // When the flag is disabled, DocumentsUI Recents should continue using the old combination
         // of multiple MediaDocumentsProvider and DownloadStorageProvider roots, which means that
         // some file types will not be available.
-        assertTrue(bots.directory.findDocument(TestFilesRule.FILE_NAME_2, true).exists());
-        assertTrue(bots.directory.findDocument(TestFilesRule.FILE_NAME_4, true).exists());
-        assertFalse(bots.directory.findDocument(TestFilesRule.FILE_NAME_5, true).exists());
-        assertTrue(bots.directory.findDocument(TestFilesRule.FILE_NAME_6, true).exists());
-        assertFalse(bots.directory.findDocument(TestFilesRule.FILE_NAME_7, true).exists());
-        assertFalse(bots.directory.findDocument(TestFilesRule.FILE_NAME_8, true).exists());
+        bots.directory.waitForDocument(mFileImagePng);
+        bots.directory.waitForDocument(mFileDocumentPdf);
+        bots.directory.waitUntilDocumentDoesNotExist(mFileAudioMp3);
+        bots.directory.waitForDocument(mFileVideoMp4);
+        bots.directory.waitUntilDocumentDoesNotExist(mFileOctetStream);
+        bots.directory.waitUntilDocumentDoesNotExist(mFileZip);
     }
 
     @Test
     @DisableFlags({FLAG_USE_SEARCH_V2_READ_ONLY})
     public void testRecentsDoesNotContainEntriesFromAllFilesRootWithSearchV1() throws Exception {
-        bots.roots.openRoot("Recent");
+        switchRoot("Recent");
 
         // When SearchV2 is disabled, the old loaders are used: check that they're not picking up
         // anything from the new "all files" root if it's enabled in MediaProvider. If they were,
         // we could see two copies of each file.
         onView(withId(R.id.dir_list))
-                .check(
-                        matches(
-                                DirectoryListBot.withDisplayedFilenameCount(
-                                        TestFilesRule.FILE_NAME_2, 1)));
+                .check(matches(DirectoryListBot.withDisplayedFilenameCount(mFileImagePng, 1)));
     }
 
     /**
@@ -161,16 +180,15 @@ public class RecentsViewUiTest extends ActivityTestJunit4<FilesActivity> {
      * when this is true), we should now see a "Rename" option on files in Recents.
      */
     @Test
-    @RequiresFlagsEnabled({FLAG_USE_ALLFILES_ROOT_FOR_RECENTS, FLAG_USE_MATERIAL3,
-            FLAG_USE_SEARCH_V2_READ_ONLY})
-    public void testRecentFilesShowRenameOptions() throws Exception {
-        bots.roots.openRoot("Recent");
-        bots.directory.rightClickDocument(TestFilesRule.FILE_NAME_2);
-
-        final Map<String, Boolean> menuItems = new HashMap<>();
-        menuItems.put("Rename", true);
-
-        bots.menu.assertPresentMenuItems(menuItems);
+    @RequiresFlagsEnabled({
+        FLAG_USE_ALLFILES_ROOT_FOR_RECENTS,
+        FLAG_USE_MATERIAL3,
+        FLAG_USE_SEARCH_V2_READ_ONLY
+    })
+    public void testRecentFilesShowRenameOptions() {
+        switchRoot("Recent");
+        bots.directory.rightClickDocument(mFileImagePng);
+        bots.menu.assertListMenuItemsVisibleAndEnabled(R.string.menu_rename);
     }
 
     /**
@@ -180,13 +198,10 @@ public class RecentsViewUiTest extends ActivityTestJunit4<FilesActivity> {
      */
     @Test
     @DisableFlags({FLAG_USE_ALLFILES_ROOT_FOR_RECENTS})
-    public void testRecentFilesDoNotShowRenameOptions() throws Exception {
-        bots.roots.openRoot("Recent");
-        bots.directory.rightClickDocument(TestFilesRule.FILE_NAME_2);
-
-        final Map<String, Boolean> menuItems = new HashMap<>();
-        menuItems.put("Rename", false);
-        bots.menu.assertPresentMenuItems(menuItems);
+    public void testRecentFilesDoNotShowRenameOptions() {
+        switchRoot("Recent");
+        bots.directory.rightClickDocument(mFileImagePng);
+        bots.menu.assertListMenuItemsGone(R.string.menu_rename);
     }
 
     @Test
@@ -200,7 +215,7 @@ public class RecentsViewUiTest extends ActivityTestJunit4<FilesActivity> {
         // found by the new Recents implementation.
         final String testFileName = mTestFilesRule.createRandomFile("application/octet-stream");
 
-        bots.roots.openRoot("Recent");
+        switchRoot("Recent");
         bots.search.doSearch(testFileName);
 
         bots.directory.waitForDocument(testFileName);
@@ -215,7 +230,7 @@ public class RecentsViewUiTest extends ActivityTestJunit4<FilesActivity> {
         final String testFileNamePrefix = mTestFilesRule.createRandomFile("image/jpeg", "Pictures");
         final String testFileName = testFileNamePrefix.concat(".jpg");
 
-        bots.roots.openRoot("Recent");
+        switchRoot("Recent");
 
         // Even pre-M3, DocsUI can run in large screen or small layout, and the way to activate
         // Search in Recent view differs between the two.
@@ -226,7 +241,7 @@ public class RecentsViewUiTest extends ActivityTestJunit4<FilesActivity> {
         }
 
         bots.search.setInputText(testFileName);
-        bots.keyboard.pressEnter();
+        bots.keyboard.pressImeActionButtonOnEditText();
 
         // When SearchV2 is disabled, the old loaders are used: check that they're not picking up
         // anything from the new "all files" root if it's enabled in MediaProvider. If they were,
@@ -244,55 +259,44 @@ public class RecentsViewUiTest extends ActivityTestJunit4<FilesActivity> {
         final String testFileName = testFileNamePrefix.concat(".jpg");
 
         // Check: the random test file is visible in Recents.
-        bots.roots.openRoot("Recent");
-        UiObject fileInRecents = bots.directory.findDocument(testFileName, true);
-        assertTrue(fileInRecents.exists());
+        switchRoot("Recent");
 
         // Check: the file can be successfully deleted.
         bots.directory.selectDocument(testFileName, 1);
         device.waitForIdle();
-        bots.main.clickDelete();
+        bots.keyboard.performDeleteAction();
         bots.main.clickDialogOkButton(/* closeSoftKeyboard */ false);
-        device.waitForIdle();
-        fileInRecents = bots.directory.findDocument(testFileName, true);
-        assertFalse(fileInRecents.exists());
+        bots.directory.waitUntilDocumentDoesNotExist(testFileName);
     }
 
     /** When using the new Search stack, files in Recents are movable. */
     @Test
-    @Ignore
     @EnableFlags({FLAG_USE_MATERIAL3, FLAG_USE_SEARCH_V2_READ_ONLY})
+    @Ignore("b/497608982 - Test is deterministically failing, re-enable once train boarded")
     public void testMoveToInRecentsWithSearchV2() throws Exception {
         final String testFileNamePrefix = mTestFilesRule.createRandomFile("image/jpeg", "Pictures");
         final String testFileName = testFileNamePrefix.concat(".jpg");
 
         // Check: the random test file is visible in Recents.
-        bots.roots.openRoot("Recent");
-        UiObject fileInRecents = bots.directory.findDocument(testFileName, true);
-        assertTrue(fileInRecents.exists());
+        switchRoot("Recent");
+        bots.directory.waitForDocument(testFileName);
 
         // Check: the random test file is not yet in Downloads.
-        bots.roots.openRoot("Downloads");
-        try {
-            bots.directory.findDocument(testFileName, true);
-            fail("File " + testFileName + " must not be present in Downloads yet");
-        } catch (UiObjectNotFoundException e) {
-            // Working as intended.
-        }
+        switchRoot("Downloads");
+        bots.directory.waitUntilDocumentDoesNotExist(testFileName);
 
         // Move the file to Downloads.
-        bots.roots.openRoot("Recent");
+        switchRoot("Recent");
         bots.directory.selectDocument(testFileName, 1);
         device.waitForIdle();
         bots.main.doMove(
                 () -> {
-                    bots.roots.openRoot("Downloads");
+                    switchRoot("Downloads");
                 });
 
         // Check: the random test file is now in Downloads.
-        bots.roots.openRoot("Downloads");
-        UiObject fileInDownloads = bots.directory.findDocument(testFileName, true);
-        assertTrue(fileInDownloads.exists());
+        switchRoot("Downloads");
+        bots.directory.waitForDocument(testFileName);
     }
 
     /**
@@ -307,19 +311,15 @@ public class RecentsViewUiTest extends ActivityTestJunit4<FilesActivity> {
         final String testFileName = testFileNamePrefix.concat(".jpg");
 
         // Check: the random test file is visible in Recents.
-        bots.roots.openRoot("Recent");
-        UiObject fileInRecents = bots.directory.findDocument(testFileName, true);
-        assertTrue(fileInRecents.exists());
+        switchRoot("Recent");
+        bots.directory.waitForDocument(testFileName);
 
         // Check: the "Move to" item is not visible in the context menu.
-        bots.roots.openRoot("Recent");
+        switchRoot("Recent");
         bots.directory.selectDocument(testFileName, 1);
         device.waitForIdle();
         bots.main.openOverflowMenu();
-
-        final Map<String, Boolean> menuItems = new HashMap<>();
-        menuItems.put(context.getResources().getString(R.string.menu_move), false);
-        bots.menu.assertPresentMenuItems(menuItems);
+        bots.menu.assertListMenuItemsGone(R.string.menu_move);
     }
 
     private Uri createFileInDownloads(String fileName, String mimeType) throws Exception {
@@ -346,8 +346,7 @@ public class RecentsViewUiTest extends ActivityTestJunit4<FilesActivity> {
             fileUri = createFileInDownloads(newFileName, "text/plain");
 
             // Move to the Recent view and wait for things to quiet down.
-            bots.roots.openRoot("Recent");
-            device.waitForIdle();
+            switchRoot("Recent");
 
             // Select the newly created file and check the expected path.
             bots.directory.selectDocument(newFileName, 1);
@@ -372,6 +371,7 @@ public class RecentsViewUiTest extends ActivityTestJunit4<FilesActivity> {
     }
 
     @Test
+    @DisableFlags({FLAG_HIDE_NON_SEARCH_CHIPS})
     public void testSearchRecentUsingVideoChips() throws Exception {
         Uri fileUri = null;
         try {
@@ -379,7 +379,7 @@ public class RecentsViewUiTest extends ActivityTestJunit4<FilesActivity> {
             fileUri = createFileInDownloads(fileName, "video/mp4");
 
             // Move to the Recent view and wait for things to quiet down.
-            bots.roots.openRoot("Recent");
+            switchRoot("Recent");
             bots.search
                     .clickChip(R.string.chip_title_videos)
                     .perform(new WaitForCheckState(true, 1000L));
@@ -389,7 +389,7 @@ public class RecentsViewUiTest extends ActivityTestJunit4<FilesActivity> {
             int delayMs = SearchViewManager.SEARCH_DELAY_MS + 250;
             SystemClock.sleep(delayMs);
             // Select the newly created file and check the expected path.
-            bots.directory.assertDocumentsPresent(fileName);
+            bots.directory.waitForDocument(fileName);
         } finally {
             deleteFileByUri(fileUri);
         }
@@ -405,7 +405,6 @@ public class RecentsViewUiTest extends ActivityTestJunit4<FilesActivity> {
             switchRoot("Recent");
 
             bots.directory.selectFirstDocument();
-            bots.directory.assertSelection(1);
 
             // Until MediaStore code is propagated to every test device we can either have
             // the old style path Downloads > fileName, in which case the test ends.
@@ -521,28 +520,33 @@ public class RecentsViewUiTest extends ActivityTestJunit4<FilesActivity> {
         mCloudDocsHelper.createDocument(cloudRoot, "text/plain", fileName);
 
         // Is the file present in the root of the provider?
-        bots.roots.openRoot("Test Cloud Provider");
-        assertTrue(bots.directory.findDocument(fileName, true).exists());
+        switchRoot("Test Cloud Provider");
+        bots.directory.waitForDocument(fileName);
 
         // Is the file also present in recents?
-        bots.roots.openRoot("Recent");
-        assertEquals(shouldBePresent, bots.directory.findDocument(fileName, true).exists());
+        switchRoot("Recent");
+        if (shouldBePresent) {
+            bots.directory.waitForDocument(fileName);
+        } else {
+            bots.directory.waitUntilDocumentDoesNotExist(fileName);
+        }
     }
 
     @Test
     @EnableFlags({FLAG_USE_SEARCH_V2_READ_ONLY, FLAG_USE_MATERIAL3})
     public void testReSelectingRootClosesSearch() throws Exception {
-        EspressoBotsKt.openRoot(context, "Recent", getActivityLayoutId());
+        switchRoot("Recent");
         bots.search.doSearch("query");
         device.waitForIdle();
         // Dropdown options should be visible when search is active.
         bots.search.findDropdownTrigger(R.id.search_location_trigger).check(matches(isDisplayed()));
 
         // Re-select the Recent view; this should cancel the search.
+        // Explicitly clicking the root (i.e. no `switchRoot`) because we want to test the root
+        // switch actually cancels the search.
         EspressoBotsKt.openRoot(context, "Recent", getActivityLayoutId());
         device.waitForIdle();
         onView(withId(R.id.search_location_trigger)).check(matches(not(isDisplayed())));
-        bots.search.findChip(R.string.chip_title_images).check(matches(isDisplayed()));
         bots.search.assertSearchIsClosed();
     }
 
@@ -550,7 +554,7 @@ public class RecentsViewUiTest extends ActivityTestJunit4<FilesActivity> {
     @EnableFlags({FLAG_USE_SEARCH_V2_READ_ONLY, FLAG_USE_MATERIAL3})
     public void testSelectionBeRestoredAfterConfigurationChange() throws Exception {
         switchRoot("Recent");
-        bots.directory.selectDocument(TestFilesRule.FILE_NAME_2, 1);
+        bots.directory.selectDocument(mFileImagePng, 1);
 
         // Recreate activity scenario to simulate configuration changes.
         mActivityScenario.recreate();
@@ -568,7 +572,7 @@ public class RecentsViewUiTest extends ActivityTestJunit4<FilesActivity> {
     @EnableFlags({FLAG_USE_SEARCH_V2_READ_ONLY, FLAG_USE_MATERIAL3})
     public void testSelectionBeRestoredAfterConfigurationChange_allFilesRoot() throws Exception {
         switchRoot("Recent");
-        bots.directory.selectDocument(TestFilesRule.FILE_NAME_2, 1);
+        bots.directory.selectDocument(mFileImagePng, 1);
 
         // Recreate activity scenario to simulate configuration changes.
         mActivityScenario.recreate();
@@ -585,9 +589,50 @@ public class RecentsViewUiTest extends ActivityTestJunit4<FilesActivity> {
                                 // "Virtual SD Card" (on emulator with SD cards).
                                 ".*",
                                 ExternalStorageProviderTestFilesRule.TEMPORARY_FILES_DIR_NAME,
-                                TestFilesRule.FILE_NAME_2));
+                                mFileImagePng));
         if (bots.main.inDrawerLayout()) {
             onView(withId(R.id.breadcrumb_top_divider)).check(matches(isDisplayed()));
+        }
+    }
+
+    @Test
+    @EnableFlags({FLAG_USE_SEARCH_V2_READ_ONLY, FLAG_USE_MATERIAL3})
+    @RequiresFlagsEnabled(FLAG_USE_ALLFILES_ROOT_FOR_RECENTS)
+    public void testNoScrollbarInBreadcrumbV2() throws Exception {
+        Uri folder1 = null;
+        try {
+            DocumentsProviderHelper storageHelper = mTestFilesRule.docsHelper;
+            RootInfo primaryRoot = storageHelper.getRoot(Providers.ROOT_ID_DEVICE);
+            DocumentInfo download = storageHelper.findFile(primaryRoot.documentId, "Download");
+            assertNotNull(download);
+
+            // Create nested folders to trigger a long breadcrumb path. This should stretch beyond
+            // the screen on small layouts, e.g. phones.
+            folder1 = storageHelper.createFolder(download.derivedUri, "folder1");
+            Uri folder2 = storageHelper.createFolder(folder1, "folder2");
+            Uri folder3 = storageHelper.createFolder(folder2, "folder3");
+            String fileName = "nestedFile.txt";
+            storageHelper.createDocument(folder3, "text/plain", fileName);
+
+            // Select the nested file to get a long breadcrumb.
+            switchRoot("Recent");
+            bots.directory.selectDocument(fileName, 1);
+            bots.breadcrumb.waitForBreadcrumbVisibility(R.id.breadcrumb_view_v2, View.VISIBLE);
+
+            // Check that the HorizontalScrollView does not have a visible scroll bar.
+            onView(withId(R.id.breadcrumb_horizontal_scroll_view))
+                    .check(
+                            (view, noViewFoundException) -> {
+                                if (noViewFoundException != null) {
+                                    throw noViewFoundException;
+                                }
+                                HorizontalScrollView scrollView = (HorizontalScrollView) view;
+                                assertFalse(
+                                        "Horizontal scrollbar should be disabled",
+                                        scrollView.isHorizontalScrollBarEnabled());
+                            });
+        } finally {
+            deleteFileByUri(folder1);
         }
     }
 }

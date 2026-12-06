@@ -16,35 +16,31 @@
 
 package com.android.documentsui.demoapp.screens
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.DocumentsContract
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.android.documentsui.base.Providers
+import com.android.documentsui.demoapp.DemoAppViewModel
 import com.android.documentsui.demoapp.R
+import com.android.documentsui.demoapp.components.BaseProviderScreen
 import com.android.documentsui.demoapp.components.NoteSection
-import com.android.documentsui.demoapp.components.ResultSection
-import com.android.documentsui.demoapp.components.TodoSection
-import com.android.documentsui.demoapp.models.PickerState
-import com.android.documentsui.demoapp.models.PickerStateSaver
-import com.android.documentsui.demoapp.utils.rememberDocumentLauncher
+import com.android.documentsui.demoapp.utils.launchSafely
+import com.android.documentsui.demoapp.utils.rememberProviderDocumentLauncher
 
-private const val AUTHORITY_MEDIA = "com.android.providers.media.documents"
+@Composable
+private fun MediaButton(title: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Button(onClick = onClick, modifier = modifier.fillMaxWidth()) { Text(title) }
+}
 
 /**
  * A screen that demonstrates using the Media Documents Provider (MDP) for picking different types
@@ -55,89 +51,48 @@ private const val AUTHORITY_MEDIA = "com.android.providers.media.documents"
  * the result of the picker operation using [ResultSection].
  *
  * @param modifier Modifier to be applied to the layout.
+ * @param viewModel The view model to handle state and logic.
  */
 @Composable
-fun MdpScreen(modifier: Modifier = Modifier) {
+fun MdpScreen(modifier: Modifier = Modifier, viewModel: DemoAppViewModel = viewModel()) {
     val context = LocalContext.current
-    var pickerState by
-        rememberSaveable(stateSaver = PickerStateSaver) { mutableStateOf(PickerState.Idle) }
+    val openDocumentLauncher =
+        rememberProviderDocumentLauncher(tabKey = DemoAppViewModel.KEY_MDP, viewModel = viewModel)
 
-    val openDocumentLauncher = rememberDocumentLauncher { state -> pickerState = state }
+    val launchMediaPicker = { mimeType: String, rootId: String ->
+        viewModel.mimeType.value = mimeType
+        viewModel.customMimeType.value = ""
 
-    Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        NoteSection(stringResource(R.string.note_mdp))
-
-        TodoSection(stringResource(R.string.todo_config_options))
-
-        Button(
-            onClick = {
-                val uri = DocumentsContract.buildDocumentUri(AUTHORITY_MEDIA, "images_root")
-                val intent =
-                    Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "image/*"
-                        putExtra(DocumentsContract.EXTRA_INITIAL_URI, uri)
-                    }
-                try {
-                    openDocumentLauncher.launch(intent)
-                } catch (e: ActivityNotFoundException) {
-                    pickerState =
-                        PickerState.Error(
-                            "${context.getString(R.string.error_no_activity)}\n${e.message}"
-                        )
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.btn_pick_mdp_images))
-        }
-
-        Button(
-            onClick = {
-                val uri = DocumentsContract.buildDocumentUri(AUTHORITY_MEDIA, "audio_root")
-                val intent =
-                    Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "audio/*"
-                        putExtra(DocumentsContract.EXTRA_INITIAL_URI, uri)
-                    }
-                try {
-                    openDocumentLauncher.launch(intent)
-                } catch (e: ActivityNotFoundException) {
-                    pickerState =
-                        PickerState.Error(
-                            "${context.getString(R.string.error_no_activity)}\n${e.message}"
-                        )
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.btn_pick_mdp_audio))
-        }
-
-        Button(
-            onClick = {
-                val uri = DocumentsContract.buildDocumentUri(AUTHORITY_MEDIA, "videos_root")
-                val intent =
-                    Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "video/*"
-                        putExtra(DocumentsContract.EXTRA_INITIAL_URI, uri)
-                    }
-                try {
-                    openDocumentLauncher.launch(intent)
-                } catch (e: ActivityNotFoundException) {
-                    pickerState =
-                        PickerState.Error(
-                            "${context.getString(R.string.error_no_activity)}\n${e.message}"
-                        )
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.btn_pick_mdp_videos))
-        }
-
-        ResultSection(pickerState)
+        val uri = DocumentsContract.buildRootUri(Providers.AUTHORITY_MEDIA, rootId)
+        val intent =
+            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                setType(mimeType)
+                putExtra(DocumentsContract.EXTRA_INITIAL_URI, uri)
+            }
+        openDocumentLauncher.launchSafely(context, intent)
     }
+
+    BaseProviderScreen(
+        tabKey = DemoAppViewModel.KEY_MDP,
+        viewModel = viewModel,
+        showMimeTypeFilter = false,
+        note = { NoteSection(stringResource(R.string.note_mdp)) },
+        actions = {
+            MediaButton(
+                title = stringResource(R.string.btn_pick_mdp_images),
+                onClick = { launchMediaPicker("image/*", Providers.ROOT_ID_IMAGES) },
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            MediaButton(
+                title = stringResource(R.string.btn_pick_mdp_audio),
+                onClick = { launchMediaPicker("audio/*", Providers.ROOT_ID_AUDIO) },
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            MediaButton(
+                title = stringResource(R.string.btn_pick_mdp_videos),
+                onClick = { launchMediaPicker("video/*", Providers.ROOT_ID_VIDEOS) },
+            )
+        },
+    )
 }

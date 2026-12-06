@@ -16,6 +16,7 @@
 package com.android.documentsui.loaders
 
 import android.os.Bundle
+import android.provider.DocumentsContract
 import java.time.Duration
 import java.util.Objects
 
@@ -23,6 +24,13 @@ import java.util.Objects
  * The constant to be used for the maxResults parameter, if we wish to get all (unlimited) results.
  */
 const val ALL_RESULTS: Int = -1
+
+/**
+ * The constant to be used for the last modified before argument. This is not part of the
+ * [DocumentsContract] API, unlike [DocumentsContract.QUERY_ARG_LAST_MODIFIED_AFTER], but is
+ * required for certain filtering which must be handled manually with the returned result.
+ */
+const val QUERY_ARG_LAST_MODIFIED_BEFORE: String = "android:query-arg-last-modified-before"
 
 /**
  * Common query options. These are:
@@ -70,15 +78,28 @@ data class QueryOptions(
 
     /**
      * Helper method that computes the earliest valid last modified timestamp. Converts last
-     * modified duration to milliseconds past now. If the maxLastModifiedDelta is negative this
-     * method returns 0L.
+     * modified duration to milliseconds past now. It also checks if the bundle of other query
+     * arguments contains a last modified restriction. If both are present, the more restrictive
+     * (the later) timestamp is returned.
      */
-    fun getRejectBeforeTimestamp() =
-        if (maxLastModifiedDelta == null) {
-            0L
-        } else {
-            System.currentTimeMillis() - maxLastModifiedDelta.toMillis()
-        }
+    fun getRejectBeforeTimestamp(): Long {
+        val deltaTimestamp =
+            if (maxLastModifiedDelta == null) {
+                0L
+            } else {
+                System.currentTimeMillis() - maxLastModifiedDelta.toMillis()
+            }
+        val bundleTimestamp =
+            otherQueryArgs.getLong(DocumentsContract.QUERY_ARG_LAST_MODIFIED_AFTER, 0L)
+
+        return Math.max(deltaTimestamp, bundleTimestamp)
+    }
+
+    /**
+     * Helper method that computes the latest valid last modified timestamp. It returns the value of
+     * the internal last modified before threshold if present in otherQueryArgs, or 0L otherwise.
+     */
+    fun getRejectAfterTimestamp() = otherQueryArgs.getLong(QUERY_ARG_LAST_MODIFIED_BEFORE, 0L)
 
     /**
      * Helper function that indicates if query time is unlimited. Due to internal reliance on Java's

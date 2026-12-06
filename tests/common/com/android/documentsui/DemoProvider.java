@@ -50,12 +50,7 @@ public class DemoProvider extends TestRootProvider {
     private static final String ROOT_DOC_ID = "root0";
 
     public DemoProvider() {
-        super(
-                NAME,
-                ROOT_ID,
-                DocumentsContract.Root.FLAG_SUPPORTS_SEARCH
-                        | DocumentsContract.Root.FLAG_SUPPORTS_RECENTS,
-                ROOT_DOC_ID);
+        super(NAME, ROOT_ID, DocumentsContract.Root.FLAG_SUPPORTS_SEARCH, ROOT_DOC_ID);
     }
 
     @Override

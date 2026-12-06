@@ -117,6 +117,7 @@ public class CreateDirectoryFragment extends DocumentsUIDialogFragment {
         mDialog = dialog;
         Button button = ((AlertDialog) dialog).getButton(AlertDialog.BUTTON_POSITIVE);
         button.setOnClickListener(this::onClickDialog);
+        DocumentsUIDialogFragment.Companion.makeEscapeKeyDismissTheDialog(mDialog, mEditText);
     }
 
     private void onClickDialog(View view) {

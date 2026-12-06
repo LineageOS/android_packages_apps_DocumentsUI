@@ -166,6 +166,11 @@
         <item name="fontFamily">@string/config_fontFamilyMedium</item>
     </style>
 
+    <style name="MenuItemShortcutAppearanceM3" parent="@style/TextAppearance.DocumentsUI.LabelLarge">
+        <item name="android:textColor">@color/menu_item_shortcut_color_m3</item>
+        <item name="fontFamily">@string/config_fontFamilyMedium</item>
+    </style>
+
     <style name="SubheadM3" parent="@style/TextAppearance.DocumentsUI.BodyLarge" />
 
     <style name="NavRailItemTextAppearance" parent="@style/TextAppearance.DocumentsUI.LabelMedium" />

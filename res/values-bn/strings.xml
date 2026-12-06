@@ -17,6 +17,7 @@
 <resources xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="missing_rename_error" msgid="9098952207447981103">"আপনাকে নতুন করে এর নাম দিতে হবে"</string>
+    <string name="empty_string_rename_error" msgid="2758796092556148316">"কোনও নাম লিখুন"</string>
     <string name="hidden_file_rename_warning" msgid="5427365657393208836">"নামের শুরুতে . থাকা ফাইলগুলি লুকানো আছে"</string>
     <string name="rename_invalid_character" msgid="5795828095376129943">"ভুল অক্ষর: "</string>
     <string name="add_folder_name_error" msgid="6014615052491406810">"আপনাকে ফোল্ডারের নাম যোগ করতে হবে"</string>
@@ -27,8 +28,8 @@
     <string name="summary_consent_title" msgid="649526095415341516"></string>
     <string name="summary_consent_message" msgid="5608129539202973666"></string>
     <string name="summary_consent_ok_button" msgid="7813177426978382632">"চালু করুন"</string>
-    <string name="summary_consent_cancel_button" msgid="2971058893677958570">"এই প্রশ্ন আর দেখতে চাই না"</string>
-    <string name="summary_consent_remind_later_button" msgid="1499532238918418225">"এখন নয়"</string>
+    <string name="summary_consent_cancel_button" msgid="2040886337024654711">"না থাক"</string>
+    <string name="summary_consent_remind_later_button" msgid="696862535537336103">"পরে কখনও জিজ্ঞাসা করো"</string>
     <!-- no translation found for launcher_label (799410258349837668) -->
     <skip />
     <string name="title_open" msgid="3165686459158020921">"এখান থেকে খুলুন"</string>
@@ -45,7 +46,7 @@
     <string name="menu_save" msgid="5195367497138965168">"সেভ করুন"</string>
     <string name="menu_share" msgid="4307140947108068356">"শেয়ার করুন"</string>
     <string name="menu_delete" msgid="1022254131543256626">"মুছুন"</string>
-    <string name="menu_permanently_delete" msgid="7144967435018939304">"স্থায়ীভাবে মুছুন"</string>
+    <string name="menu_permanently_delete" msgid="981952018203371863">"মুছুন"</string>
     <string name="menu_move_to_trash" msgid="1809017212900920775">"ট্র্যাশে পাঠান"</string>
     <string name="menu_restore_from_trash" msgid="6335501796145576127">"ফিরিয়ে আনুন"</string>
     <string name="menu_select_all" msgid="7600576812185570403">"সবগুলি বেছে নিন"</string>
@@ -62,6 +63,7 @@
     <string name="menu_browse" msgid="6007716414766674967">"ব্রাউজ করুন"</string>
     <string name="menu_rename" msgid="1883113442688817554">"পুনঃনামকরণ"</string>
     <string name="menu_inspect" msgid="7279855349299446224">"তথ্য পান"</string>
+    <string name="menu_preview" msgid="3341023513495462000">"প্রিভিউ দেখুন"</string>
     <string name="menu_show_hidden_files" msgid="5140676344684492769">"লুকানো ফাইল দেখুন"</string>
     <string name="menu_hide_hidden_files" msgid="5654495713350153702">"লুকানো ফাইল দেখাবেন না"</string>
     <string name="menu_refresh" msgid="1724946627254685997">"রিফ্রেশ করুন"</string>
@@ -149,6 +151,7 @@
     <string name="no_application_dialog_message" msgid="5444094365658346573">"কাজ করে এমন কোনও অ্যাপ ইনস্টল করা নেই। Play Store থেকে একটি ইনস্টল করার চেষ্টা করুন।"</string>
     <string name="no_application_dialog_button" msgid="5317480122655874659">"Play Store-এ সার্চ করুন"</string>
     <string name="share_via" msgid="8725082736005677161">"এর মাধ্যমে শেয়ার করুন"</string>
+    <string name="homescreen_operations_notification_label" msgid="216955963017815961">"হোম স্ক্রিনে ফাইল"</string>
     <string name="copy_notification_title" msgid="52256435625098456">"ফাইলগুলি কপি করা হচ্ছে"</string>
     <string name="compress_notification_title" msgid="6830195148113751021">"ফাইলগুলি"</string>
     <string name="zip_notification_title" msgid="2858653527172763548">"ফাইল জিপ করা হচ্ছে"</string>
@@ -263,11 +266,14 @@
     <string name="job_progress_panel_title" msgid="1640388840961608168">"ফাইল প্রোগ্রেস"</string>
     <string name="job_progress_panel_dismiss_all" msgid="5858398094668912463">"সব বাতিল করুন"</string>
     <string name="job_progress_item_completed" msgid="3933347715328014840">"সম্পূর্ণ হয়েছে"</string>
+    <string name="job_progress_item_failed" msgid="9045663083185427837">"করা যায়নি"</string>
     <string name="job_progress_item_canceled" msgid="8915289522101993231">"বাতিল করা হয়েছে"</string>
     <string name="job_progress_item_see_details" msgid="2069387639574541325">"বিবরণ দেখুন"</string>
     <string name="job_progress_item_byte_progress" msgid="5457665342067136443">"<xliff:g id="TOTALBYTES">%2$s</xliff:g>-এর মধ্যে <xliff:g id="CURRENTBYTES">%1$s</xliff:g>"</string>
     <string name="copy_completed" msgid="3749037014674785400">"কপি করা হয়েছে"</string>
+    <string name="copy_completed_with_skipped" msgid="2074747401321923428">"{count,plural, =1{১টি ফাইল এড়িয়ে গিয়ে কপি করা সম্পূর্ণ হয়েছে।}one{#টি ফাইল এড়িয়ে গিয়ে কপি করা সম্পূর্ণ হয়েছে।}other{#টি ফাইল এড়িয়ে গিয়ে কপি করা সম্পূর্ণ হয়েছে।}}"</string>
     <string name="move_completed" msgid="3981250605092729273">"সরানো হয়েছে"</string>
+    <string name="move_completed_with_skipped" msgid="2193540070385616554">"{count,plural, =1{১টি ফাইল এড়িয়ে গিয়ে মুভ করা সম্পূর্ণ হয়েছে।}one{#টি ফাইল এড়িয়ে গিয়ে মুভ করা সম্পূর্ণ হয়েছে।}other{#টি ফাইল এড়িয়ে গিয়ে মুভ করা সম্পূর্ণ হয়েছে।}}"</string>
     <string name="delete_completed" msgid="4149401155614626199">"মোছা হয়েছে"</string>
     <string name="compress_completed" msgid="6522047921428919799">"জিপ করা হয়েছে"</string>
     <string name="extract_completed" msgid="8824595789915249972">"এক্সট্র্যাক্ট করা হয়েছে"</string>
@@ -280,6 +286,16 @@
     <string name="extract_failed" msgid="8372397499452831323">"এক্সট্র্যাক্ট করা যায়নি"</string>
     <string name="trash_failed" msgid="4655759218201171408">"ট্র্যাশে পাঠানো যায়নি"</string>
     <string name="restore_failed" msgid="1967876571708544126">"ফিরিয়ে আনা যায়নি"</string>
+    <string name="pasted_announcement" msgid="4207907416308911424">"আইটেম পেস্ট করা হয়েছে"</string>
+    <string name="moved_announcement" msgid="6288639145039009481">"আইটেম সরানো হয়েছে"</string>
+    <string name="deleted_announcement" msgid="9223114041456144122">"আইটেম মুছে ফেলা হয়েছে"</string>
+    <string name="zipped_announcement" msgid="2927367965988919341">"আইটেম জিপ করা হয়েছে"</string>
+    <string name="extracted_announcement" msgid="2060181752878692274">"আইটেম এক্সট্র্যাক্ট করা হয়েছে"</string>
+    <string name="paste_failed_announcement" msgid="2596582402385689243">"আইটেম পেস্ট করা যায়নি"</string>
+    <string name="move_failed_announcement" msgid="1492255379875813662">"আইটেম সরানো যায়নি"</string>
+    <string name="delete_failed_announcement" msgid="8070812303844415565">"আইটেম মোছা যায়নি"</string>
+    <string name="zip_failed_announcement" msgid="2489055640343814484">"আইটেম জিপ করা যায়নি"</string>
+    <string name="extract_failed_announcement" msgid="7344310239548781802">"আইটেম এক্সট্র্যাক্ট করা যায়নি"</string>
     <string name="expand_label" msgid="5683357671239615207">"বড় করুন"</string>
     <string name="collapse_label" msgid="4530974883269531062">"আড়াল করুন"</string>
     <string name="open_external_dialog_request" msgid="8173558471322861268">"<xliff:g id="APPNAME"><b>^1</b></xliff:g> কে <xliff:g id="STORAGE"><i>^3</i></xliff:g> এ <xliff:g id="DIRECTORY"><i>^2</i></xliff:g> সংগ্রহ অ্যাক্সেস করার অনুমতি দেবেন?"</string>
@@ -297,6 +313,7 @@
     <string name="document_long_click_action" msgid="3789836661597702666">"বেছে নিন"</string>
     <string name="selected_document_long_click_action" msgid="666372407184527109">"টেনে আনুন"</string>
     <string name="document_long_click_action_picker" msgid="943888101827856784">"একাধিক বেছে নিন"</string>
+    <string name="document_context_menu_action" msgid="24442745128358262">"কন্টেক্সট মেনু খুলুন"</string>
     <plurals name="elements_dragged" formatted="false" msgid="5932571296037626279">
       <item quantity="one"><xliff:g id="COUNT_1">%1$d</xliff:g>টি আইটেম</item>
       <item quantity="other"><xliff:g id="COUNT_1">%1$d</xliff:g>টি আইটেম</item>
@@ -304,6 +321,10 @@
     <string name="delete_forever_dialog_title" msgid="799779565921010957">"চিরদিনের জন্য মুছে ফেলতে চান?"</string>
     <string name="delete_forever_confirmation_message" msgid="514849549688443881">"{count,plural, =1{“<xliff:g id="NAME">{name}</xliff:g>” চিরদিনের জন্য মুছে ফেলা হবে। এটি আগের অবস্থায় ফেরানো যাবে না।}one{#টি আইটেম চিরদিনের জন্য মুছে ফেলা হবে। এটি আগের অবস্থায় ফেরানো যাবে না।}other{#টি আইটেম চিরদিনের জন্য মুছে ফেলা হবে। এটি আগের অবস্থায় ফেরানো যাবে না।}}"</string>
     <string name="delete_forever_from_trash_confirmation_message" msgid="2152471525710826703">"{count,plural, =1{“<xliff:g id="NAME">{name}</xliff:g>” চিরদিনের জন্য মুছে ফেলা হবে। এটি আগের অবস্থায় ফেরানো যাবে না।}one{ট্র্যাশে থাকা #টি আইটেম চিরদিনের জন্য মুছে যাবে। এটি আগের অবস্থায় ফেরানো যাবে না।}other{ট্র্যাশে থাকা #টি আইটেম চিরদিনের জন্য মুছে যাবে। এটি আগের অবস্থায় ফেরানো যাবে না।}}"</string>
+    <string name="delete_confirmation_title_non_local_roots" msgid="4495498157364082591">"{count,plural, =1{আইটেম মুছতে চান?}one{আইটেম মুছতে চান?}other{আইটেম মুছতে চান?}}"</string>
+    <string name="delete_confirmation_message_non_local_roots" msgid="2436874284470655082">"{count,plural, =1{“<xliff:g id="NAME">{name}</xliff:g>” ট্র্যাশে সরানো হবে অথবা এটি কোথায় সেভ করা আছে তার উপর নির্ভর করে স্থায়ীভাবে মুছে ফেলা হবে।}one{#টি আইটেম ট্র্যাশে সরানো হবে অথবা সেগুলি যেখানে সেভ করা আছে তার উপর নির্ভর করে স্থায়ীভাবে মুছে ফেলা হবে।}other{#টি আইটেম ট্র্যাশে সরানো হবে অথবা সেগুলি যেখানে সেভ করা আছে তার উপর নির্ভর করে স্থায়ীভাবে মুছে ফেলা হবে।}}"</string>
+    <string name="committal_deletion_dialog_action_button" msgid="4629291448726548316">"স্থায়ীভাবে মুছে ফেলুন"</string>
+    <string name="non_committal_deletion_dialog_action_button" msgid="7263211436244133340">"মুছুন"</string>
     <string name="images_shortcut_label" msgid="2545168016070493574">"ছবি"</string>
     <string name="archive_loading_failed" msgid="7243436722828766996">"ব্রাউজ করার জন্য আর্কাইভ খোলা গেল না৷ হয় ফাইলটি ক্ষতিগ্রস্ত বা কোনো অসমর্থিত বিন্যাসে রয়েছে৷"</string>
     <string name="name_conflict" msgid="28407269328862986">"এই নামে আগেই আর একটি ফাইল আছে।"</string>
@@ -359,11 +380,15 @@
     <string name="search_bar_clear" msgid="2072000748823434188">"টেক্সট মুছুন"</string>
     <string name="search_location_root_folder" msgid="4280523560213522303">"রুট ফোল্ডার"</string>
     <string name="search_location_everywhere" msgid="747799487494833887">"সব জায়গায়"</string>
+    <string name="search_location_this_folder" msgid="6458835123175563013">"এই ফোল্ডার"</string>
     <string name="search_last_modified_any_time" msgid="6027501367865939696">"যেকোনও সময়"</string>
     <string name="search_last_modified_1_day" msgid="7775353928859139915">"আজ"</string>
     <string name="search_last_modified_2_days" msgid="7885735119033678756">"গতকাল"</string>
-    <string name="search_last_modified_7_days" msgid="7634290601544418836">"গত সপ্তাহ"</string>
-    <string name="search_last_modified_30_days" msgid="4936787546211708940">"গত মাস"</string>
+    <string name="search_last_modified_7_days" msgid="2196848438553364656">"গত ৭ দিন"</string>
+    <string name="search_last_modified_last_week" msgid="4091781619567116170">"গত সপ্তাহ"</string>
+    <string name="search_last_modified_30_days" msgid="1908328924623630931">"গত ৩০ দিন"</string>
+    <string name="search_last_modified_last_month" msgid="2599783690911771529">"গত মাস"</string>
+    <string name="search_last_modified_this_year" msgid="7255990517864657031">"এই বছর"</string>
     <string name="search_last_modified_365_days" msgid="7147134152974373466">"গত বছর"</string>
     <string name="search_file_type_all" msgid="6613664493134355781">"সব ধরনের"</string>
     <string name="delete_search_history" msgid="2202015025607694515">"সার্চের ইতিহাস মুছুন <xliff:g id="TEXT">%1$s</xliff:g>"</string>
@@ -378,6 +403,7 @@
     <string name="peek_no_preview" msgid="8717084152736749464">"কোনও প্রিভিউ নেই"</string>
     <string name="peek_metadata_header_title" msgid="6196387248590120756">"বিবরণ"</string>
     <string name="peek_metadata_general_info_title" msgid="5805064715498467299">"সাধারণ তথ্য"</string>
+    <string name="peek_metadata_description" msgid="7421899754020596517">"বিবরণ"</string>
     <string name="peek_metadata_size" msgid="2377426288276139988">"সাইজ"</string>
     <string name="peek_metadata_type" msgid="1386923517471758392">"ধরন"</string>
     <string name="peek_metadata_date_modified" msgid="5403086549396155362">"তারিখ পরিবর্তন করা হয়েছে"</string>
@@ -385,8 +411,16 @@
     <string name="get_info_unknown_file_type" msgid="7976646447316381912">"অজানা"</string>
     <string name="a11y_peek_navigation_icon" msgid="6692873662104342476">"ফাইলের প্রিভিউ লুকান"</string>
     <string name="a11y_peek_image_preview" msgid="3917148390186060263">"<xliff:g id="FILENAME">%s</xliff:g>-এর ছবির প্রিভিউ"</string>
+    <string name="a11y_peek_pdf_preview" msgid="8053711864075442979">"<xliff:g id="FILENAME">%s</xliff:g>-এর PDF প্রিভিউ"</string>
+    <string name="a11y_peek_video_preview" msgid="4432201242281529647">"<xliff:g id="FILENAME">%s</xliff:g>-এর ভিডিও প্রিভিউ"</string>
+    <string name="a11y_peek_web_preview" msgid="4170322062848705260">"<xliff:g id="FILENAME">%s</xliff:g>-এর ওয়েব ভিউ প্রিভিউ"</string>
+    <string name="a11y_peek_thumbnail_preview" msgid="1886156775171853301">"<xliff:g id="FILENAME">%s</xliff:g>-এর থাম্বনেল প্রিভিউ"</string>
+    <string name="a11y_peek_no_preview" msgid="2877599335047126779">"<xliff:g id="FILENAME">%s</xliff:g>-এর জন্য কোনও প্রিভিউ উপলভ্য নেই"</string>
     <string name="a11y_peek_hide_info_button" msgid="918293386310947930">"তথ্যের প্যানেল লুকান"</string>
     <string name="a11y_peek_show_info_button" msgid="9028075652389911413">"তথ্যের প্যানেল দেখান"</string>
+    <string name="spacebar_peek_action" msgid="8810914376944019481">"বেছে নেওয়া ফাইলের প্রিভিউ দেখতে স্পেস বার প্রেস করুন"</string>
+    <string name="a11y_action_alternative_separator" msgid="1452394899855625908">", অথবা "</string>
+    <string name="a11y_action_peek" msgid="1105336422573524158">"ফাইল প্রিভিউ করুন"</string>
     <string name="trash_page_empty_title" msgid="7738038596025884023">"ট্র্যাশে কিছু নেই"</string>
     <string name="empty_trash_banner_message" msgid="2993707579621525486">"ট্র্যাশে ৩০ দিনের বেশি থাকা আইটেমগুলি অটোমেটিক মুছে দেওয়া হবে।"</string>
     <string name="empty_trash_banner_button" msgid="1519946484798771236">"ট্র্যাশ খালি করুন"</string>
@@ -397,4 +431,13 @@
     <string name="file_open_in_trash_dialog_message" msgid="907046525752260366">"{count,plural, =1{এই আইটেম অ্যাক্সেস করতে, এটি ফিরিয়ে আনুন অথবা ট্র্যাশ থেকে টেনে বের করুন}one{এইসব আইটেম অ্যাক্সেস করতে, এগুলি ফিরিয়ে আনুন অথবা ট্র্যাশ থেকে টেনে বের করুন}other{এইসব আইটেম অ্যাক্সেস করতে, এগুলি ফিরিয়ে আনুন অথবা ট্র্যাশ থেকে টেনে বের করুন}}"</string>
     <string name="file_open_in_trash_dialog_restore_action_button" msgid="3361861500466913305">"ফিরিয়ে আনুন"</string>
     <string name="you_are_offline_banner_message" msgid="4188603129472293852">"আপনি বর্তমানে অফলাইন আছেন। কিছু ফাইল ও ফাংশনালিটি উপলভ্য নেই। সম্পূর্ণ অ্যাক্সেস পেতে ইন্টারনেটের সাথে কানেক্ট করুন।"</string>
+    <string name="keyboard_key_enter" msgid="7023277394515935244">"Enter"</string>
+    <string name="keyboard_key_backspace" msgid="7465158587538266635">"Backspace"</string>
+    <string name="dialog_done" msgid="5473319490770279004">"হয়ে গেছে"</string>
+    <string name="storage_unmount_success" msgid="3655361784644479550">"<xliff:g id="NAME">%1$s</xliff:g> নিরাপদে সরিয়ে দেওয়া হয়েছে"</string>
+    <string name="storage_unmount_failure" msgid="9058420973958042506">"<xliff:g id="NAME">%1$s</xliff:g> নিরাপদে সরানো যায়নি"</string>
+    <string name="confirm_eject_title" msgid="8230219073325113862">"স্টোরেজ ডিভাইস সরিয়ে দিতে চান?"</string>
+    <string name="confirm_eject_body" msgid="7827598289578799833">"এই ডিভাইস ব্যবহৃত হচ্ছে। এটি সরিয়ে দিলে ডেটা হারিয়ে যেতে পারে।"</string>
+    <string name="storage_device_disconnected" msgid="537489103119188771">"স্টোরেজ ডিভাইস ডিসকানেক্ট করা হয়েছে"</string>
+    <string name="unmountable_root_summary" msgid="3357638365463568646">"এই ডিভাইসে কাজ করে না"</string>
 </resources>

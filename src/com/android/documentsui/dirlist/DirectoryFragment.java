@@ -33,7 +33,9 @@ import static com.android.documentsui.base.State.MODE_LIST;
 import static com.android.documentsui.dirlist.SummaryProviderManagerKt.displaySummaryForRoot;
 import static com.android.documentsui.services.FileOperationService.ACTION_PROGRESS;
 import static com.android.documentsui.services.FileOperationService.EXTRA_PROGRESS;
+import static com.android.documentsui.services.FileOperationService.OPERATION_COPY;
 import static com.android.documentsui.services.FileOperationService.OPERATION_DELETE;
+import static com.android.documentsui.services.FileOperationService.OPERATION_MOVE;
 import static com.android.documentsui.services.FileOperationService.OPERATION_TRASH;
 import static com.android.documentsui.services.FileOperationService.OPERATION_UNPACK;
 import static com.android.documentsui.services.Job.STATE_COMPLETED;
@@ -43,9 +45,11 @@ import static com.android.documentsui.util.FlagUtils.isHomeScreenFilesFlagEnable
 import static com.android.documentsui.util.FlagUtils.isSearchV2Enabled;
 import static com.android.documentsui.util.FlagUtils.isSyncStateEnabled;
 import static com.android.documentsui.util.FlagUtils.isTrashFlowEnabled;
+import static com.android.documentsui.util.FlagUtils.isUseCustomMenuEnabled;
 import static com.android.documentsui.util.FlagUtils.isUseFileSummaryEnabled;
 import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isUseNewOpenWithEnabled;
+import static com.android.documentsui.util.FlagUtils.isUsePeekPreviewFlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isZipNgFlagEnabled;
 import static com.android.documentsui.util.Material3Config.getRes;
 
@@ -75,6 +79,7 @@ import android.util.SparseArray;
 import android.view.ContextMenu;
 import android.view.InputDevice;
 import android.view.LayoutInflater;
+import android.view.Menu;
 import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.MotionEvent;
@@ -83,6 +88,7 @@ import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.ImageView;
+import android.widget.PopupMenu;
 
 import androidx.annotation.DimenRes;
 import androidx.annotation.FractionRes;
@@ -134,6 +140,7 @@ import com.android.documentsui.base.DocumentFilters;
 import com.android.documentsui.base.DocumentInfo;
 import com.android.documentsui.base.DocumentStack;
 import com.android.documentsui.base.EventListener;
+import com.android.documentsui.base.Events;
 import com.android.documentsui.base.Features;
 import com.android.documentsui.base.PathExtractor;
 import com.android.documentsui.base.RootInfo;
@@ -147,7 +154,9 @@ import com.android.documentsui.clipping.DocumentClipper;
 import com.android.documentsui.clipping.UrisSupplier;
 import com.android.documentsui.dirlist.AnimationView.AnimationType;
 import com.android.documentsui.dirlist.AnimationView.OnSizeChangedListener;
+import com.android.documentsui.peek.PeekController;
 import com.android.documentsui.picker.PickActivity;
+import com.android.documentsui.prefs.LocalPreferences;
 import com.android.documentsui.services.FileOperation;
 import com.android.documentsui.services.FileOperationService;
 import com.android.documentsui.services.FileOperationService.OpType;
@@ -162,6 +171,7 @@ import com.android.modules.utils.build.SdkLevel;
 
 import com.google.common.base.Objects;
 
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -169,6 +179,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -194,6 +205,8 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
 
     static final String TAG = "DirectoryFragment";
 
+    private static final int MAX_SAVED_SELECTION_SIZE = 1000;
+
     private static final int CACHE_EVICT_LIMIT = 100;
     private static final int REFRESH_SPINNER_TIMEOUT = 500;
     private static final int PROVIDER_MAX_RETRIES = 10;
@@ -203,6 +216,11 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
     private static final String ACTION_MEDIA_EJECT = "android.intent.action.MEDIA_EJECT";
 
     @VisibleForTesting public static final int TICK_VISIBLE_DURATION_MS = 1200;
+
+    // A workaround (in com.android.documentsui code) for the fact that SelectionTracker (in
+    // androidx.recyclerview.selection code) only has public fooBar methods (and its fooBarQuietly
+    // are non-public).
+    public static int sIgnoreOnSelectionChanged;
 
     private BaseActivity mActivity;
 
@@ -239,7 +257,7 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
 
     private DocDetailsLookup mDetailsLookup;
     private SelectionMetadata mSelectionMetadata;
-    private KeyInputHandler mKeyListener;
+    private KeyboardEventListener<ItemDetails<String>> mKeyListener;
     private @Nullable DragHoverListener mDragHoverListener;
     private AnimationView mRootView;
     private IconHelper mIconHelper;
@@ -257,6 +275,8 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
     // ensures the second one is not kicked off if the first has happened.
     private boolean mDocumentsInitialLoad = false;
 
+    private @Nullable RecyclerView.OnItemTouchListener mMousyDetectorListener;
+
     private float mLiveScale = 1.0f;
     private @ViewMode int mMode;
     private int mAppBarHeight;
@@ -269,7 +289,7 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
     private Handler mHandler;
     private Runnable mProviderTestRunnable;
 
-    private @Nullable PathExtractor mPathExtractor;
+    @VisibleForTesting protected @Nullable PathExtractor mPathExtractor;
     private @Nullable String mSelectedItemKey = null;
 
     private AtomicInteger mVersion = new AtomicInteger(0);
@@ -298,12 +318,26 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
     @VisibleForTesting @Nullable ItemDecorationInvalidator mItemDecorationInvalidator;
     private long mLastActivationTapTime;
 
-    private SortModel.UpdateListener mSortListener = (model, updateType) -> {
-        // Only when sort order has changed do we need to trigger another loading.
-        if ((updateType & SortModel.UPDATE_TYPE_SORTING) != 0) {
-            mActions.loadDocumentsForCurrentStack();
-        }
-    };
+    private SortModel.UpdateListener mSortListener =
+            (sortModel, updateType) -> {
+                // Only when sort order has changed do we need to trigger another loading.
+                if ((updateType & SortModel.UPDATE_TYPE_SORTING) != 0) {
+                    if (!isLastModifiedSortPreferred()) {
+                        LocalPreferences.setSortingOrder(
+                                getContext(),
+                                sortModel.getSortedDimensionId(),
+                                sortModel.getCurrentSortDirection());
+                    }
+                    // Attempt to re-sort the model in-place. If the model is backed by an
+                    // InMemorySortingCursorWrapper, this will update the view immediately without
+                    // requiring a background loader refresh.
+                    if (mModel.reSort(sortModel.getSortedDimension())) {
+                        return;
+                    }
+
+                    mActions.loadDocumentsForCurrentStack();
+                }
+            };
 
     private final Runnable mOnDisplayStateChanged = this::onDisplayStateChanged;
 
@@ -372,8 +406,8 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
 
     /**
      * This observer ensures that, when the enclosing DirectoryFragment is showing some search
-     * results and when a destructive job (file deletion or trashing) finishes, the search results
-     * are refreshed.
+     * results and when a file operation (file deletion, trashing, copy, or move) finishes, the
+     * search results are refreshed.
      */
     @VisibleForTesting
     protected final BroadcastReceiver mJobProgressObserver =
@@ -393,7 +427,9 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
                     for (JobProgress p : progresses) {
                         if (p.state == STATE_COMPLETED
                                 && (p.operationType == OPERATION_DELETE
-                                        || p.operationType == OPERATION_TRASH)) {
+                                        || p.operationType == OPERATION_TRASH
+                                        || p.operationType == OPERATION_COPY
+                                        || p.operationType == OPERATION_MOVE)) {
                             onRefresh();
                             return;
                         }
@@ -566,6 +602,40 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
                         cancelThumbnailTask(holder.itemView);
                     }
                 });
+        if (isUseMaterial3FlagEnabled()) {
+            // We need to hide the focus ring for mousy interactions, create a custom touch listener
+            // to monitor the mousy interactions and remove the focus ring immediately, so when the
+            // focus ring is active (e.g. Ctrl+Arrow), mousy interactions like single click, double
+            // click, drag will remove the focus ring as expected.
+            // Note: ideally recycler view's isInTouchMode() should do the work, but it's not
+            // reliable.
+            mMousyDetectorListener =
+                    new RecyclerView.OnItemTouchListener() {
+                        @Override
+                        public boolean onInterceptTouchEvent(
+                                @NonNull RecyclerView rv, @NonNull MotionEvent e) {
+                            if (Events.isMousyEvent(e)) {
+                                mFocusManager.setFocusRingActive(false);
+                            }
+                            // Always return false because we don't want to intercept the event.
+                            return false;
+                        }
+
+                        @Override
+                        public void onTouchEvent(
+                                @NonNull RecyclerView rv, @NonNull MotionEvent e) {}
+
+                        @Override
+                        public void onRequestDisallowInterceptTouchEvent(
+                                boolean disallowIntercept) {}
+                    };
+            mRecView.addOnItemTouchListener(mMousyDetectorListener);
+        }
+
+        // Set a vertical scrollbar on the files directory list if required.
+        boolean showFilesListScrollbar =
+                getResources().getBoolean(R.bool.show_files_list_scrollbar);
+        mRecView.setVerticalScrollBarEnabled(showFilesListScrollbar);
 
         mRefreshLayout = (SwipeRefreshLayout) mRootView.findViewById(getRes(R.id.refresh_layout));
         mRefreshLayout.setOnRefreshListener(this);
@@ -632,6 +702,9 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
 
         if (isUseMaterial3FlagEnabled()) {
             getContext().unregisterReceiver(mJobProgressObserver);
+            if (mMousyDetectorListener != null) {
+                mRecView.removeOnItemTouchListener(mMousyDetectorListener);
+            }
         }
 
         if (mState.supportsCrossProfile()) {
@@ -753,9 +826,13 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
         }
 
         mRecView.setAccessibilityDelegateCompat(
-                new AccessibilityEventRouter(mRecView,
-                        (View child) -> onAccessibilityClick(child),
-                        (View child) -> onAccessibilityLongClick(child), mState.action));
+                new AccessibilityEventRouter(
+                        mRecView,
+                        this::onAccessibilityClick,
+                        mState.action,
+                        this::onAccessibilityLongClick,
+                        isUseMaterial3FlagEnabled() ? this::showContextMenuForView : null,
+                        isUsePeekPreviewFlagEnabled() ? this::onAccessibilityPeek : null));
         mSelectionMetadata =
                 new SelectionMetadata(
                         mModel::getItem,
@@ -782,7 +859,8 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
                                 mRecView::findChildViewUnder,
                                 mAdapterEnv::isContentAvailable,
                                 DocumentsApplication.getDragAndDropManager(mActivity),
-                                mActivity.getDocumentsAccess())
+                                mActivity.getDocumentsAccess(),
+                                mActivity::isSearching)
                         : DragStartListener.STUB;
 
         {
@@ -814,6 +892,9 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
                     new SelectionTracker.SelectionObserver<>() {
                         @Override
                         public void onSelectionChanged() {
+                            if (isUseMaterial3FlagEnabled() && (sIgnoreOnSelectionChanged > 0)) {
+                                return;
+                            }
                             handleSearchResultSelection();
                         }
 
@@ -830,16 +911,18 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
         // Construction of the input handlers is non trivial, so to keep logic clear,
         // and code flexible, and DirectoryFragment small, the construction has been
         // moved off into a separate class.
-        InputHandlers handlers = new InputHandlers(
-                mActions,
-                mSelectionMgr,
-                selectionPredicate,
-                mFocusManager,
-                mRecView);
+        InputHandlers handlers =
+                new InputHandlers(
+                        mActions,
+                        mSelectionMgr,
+                        selectionPredicate,
+                        mFocusManager,
+                        mRecView,
+                        this::tryUnpackArchive);
 
         // This little guy gets added to each Holder, so that we can be notified of key events
         // on RecyclerView items.
-        mKeyListener = handlers.createKeyHandler();
+        mKeyListener = handlers.createKeyHandler(mActivity.getPeekController(), mModel);
 
         if (DEBUG) {
             new ScaleHelper(this.getContext(), mInjector.features, this::scaleLayout)
@@ -870,15 +953,8 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
         boolean svelte = am.isLowRamDevice() && (mState.stack.isRecents());
         mIconHelper.setThumbnailsEnabled(!svelte);
 
-        // If mDocument is null, we sort it by last modified by default because it's in Recents.
-        final boolean prefersLastModified =
-                (mLocalState.mDocument == null)
-                        || mLocalState.mDocument.prefersSortByLastModified();
-        // Call this before adding the listener to avoid restarting the loader one more time
-        mState.sortModel.setDefaultDimension(
-                prefersLastModified
-                        ? SortModel.SORT_DIMENSION_ID_DATE
-                        : SortModel.SORT_DIMENSION_ID_TITLE);
+        // Call this before adding the listener to avoid restarting the loader one more time.
+        setSortingOrder();
 
         // Kick off loader at least once
         mActions.loadDocumentsForCurrentStack();
@@ -909,6 +985,57 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
         }
 
         getContext().registerReceiver(mSdCardBroadcastReceiver, getSdCardStateChangeFilter());
+    }
+
+    private void setSortingOrder() {
+        final boolean prefersLastModified = isLastModifiedSortPreferred();
+        if (!isUseMaterial3FlagEnabled()) {
+            mState.sortModel.setDefaultDimension(
+                    prefersLastModified
+                            ? SortModel.SORT_DIMENSION_ID_DATE
+                            : SortModel.SORT_DIMENSION_ID_TITLE);
+            return;
+        }
+
+        if (prefersLastModified) {
+            // Do not use setDefaultDimension() here because it does nothing once the sort order
+            // has already been changed by the user (`mIsUserSpecified` in `SortModel`). What we
+            // want here is whether the user has changed sorting or not, we always force the sorting
+            // to Date in certain roots.
+            SortDimension dateDimension =
+                    mState.sortModel.getDimensionById(SortModel.SORT_DIMENSION_ID_DATE);
+            mState.sortModel.sortByUser(
+                    dateDimension.getId(), dateDimension.getDefaultSortDirection());
+            return;
+        }
+        // Read saved sorting order from the local preference.
+        boolean useSavedSortingOrder = false;
+        int savedDimensionId =
+                LocalPreferences.getSortDimensionId(
+                        getContext(), SortModel.SORT_DIMENSION_ID_UNKNOWN);
+        if (savedDimensionId != SortModel.SORT_DIMENSION_ID_UNKNOWN) {
+            SortDimension savedDimension = mState.sortModel.getDimensionById(savedDimensionId);
+            if (savedDimension == null) {
+                Log.w(TAG, "invalid sorting dimension saved in local preference, clearing it.");
+                LocalPreferences.clearSortingOrder(getContext());
+            } else {
+                useSavedSortingOrder = true;
+                int savedDirection =
+                        LocalPreferences.getSortDirection(
+                                getContext(), savedDimension.getDefaultSortDirection());
+                mState.sortModel.sortByUser(savedDimensionId, savedDirection);
+            }
+        }
+        if (!useSavedSortingOrder) {
+            // No Saved sorting preference or the saved preference is not valid, fallback to
+            // default sorting.
+            mState.sortModel.setDefaultDimension(SortModel.SORT_DIMENSION_ID_TITLE);
+        }
+    }
+
+    private boolean isLastModifiedSortPreferred() {
+        // If mDocument is null, we sort it by last modified by default because it's in Recents.
+        return (mLocalState.mDocument == null) || mLocalState.mDocument.prefersSortByLastModified();
     }
 
     private DocumentsAdapter getModelBackedDocumentsAdapter() {
@@ -956,14 +1083,24 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
         super.onSaveInstanceState(outState);
 
         mLocalState.save(outState);
-        mSelectionMgr.onSaveInstanceState(outState);
+
+        Selection<String> selection = mSelectionMgr.getSelection();
+        if (selection.size() <= MAX_SAVED_SELECTION_SIZE) {
+            mSelectionMgr.onSaveInstanceState(outState);
+        }
+        if (isUseMaterial3FlagEnabled()) {
+            mFocusManager.onSaveInstanceState(outState);
+        }
     }
 
     @Override
-    public void onCreateContextMenu(ContextMenu menu,
-            View v,
-            ContextMenu.ContextMenuInfo menuInfo) {
+    public void onCreateContextMenu(
+            ContextMenu menu, View v, ContextMenu.ContextMenuInfo menuInfo) {
         super.onCreateContextMenu(menu, v, menuInfo);
+        inflateContextMenu(menu, v);
+    }
+
+    private void inflateContextMenu(Menu menu, View v) {
         final MenuInflater inflater = getBaseActivity().getMenuInflater();
 
         final String modelId = getModelId(v);
@@ -1056,7 +1193,7 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
                                 if (DEBUG) {
                                     Log.d(TAG, "Failed to get stack for " + info, e);
                                 }
-                                setSearchResultBreadcrumbHidden(controller);
+                                mHandler.post(() -> setSearchResultBreadcrumbHidden(controller));
                             }
                         });
     }
@@ -1137,10 +1274,26 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
             View view = holder.itemView;
             float x = e.getX() - view.getLeft();
             float y = e.getY() - view.getTop();
+            // The system built-in context menu will be inflated in onCreateContextMenu() which is
+            // called only after v.showContextMenu() (inside mInjector.menuManager.showContextMenu).
+            // When use_custom_menu is ON, we don't call v.showContextMenu() because we want to
+            // inject our custom popup menus, so we need to explicitly inflate the context menu.
+            if (isUseCustomMenuEnabled()) {
+                // Passing empty menu is okay because the actual menu items will be inflated inside
+                // the MenuManager.
+                final PopupMenu emptyMenu = new PopupMenu(getContext(), view);
+                inflateContextMenu(emptyMenu.getMenu(), view);
+            }
             mInjector.menuManager.showContextMenu(this, view, x, y);
             return true;
         }
 
+        if (isUseCustomMenuEnabled()) {
+            // Passing empty menu is okay because the actual menu items will be inflated inside
+            // the MenuManager.
+            final PopupMenu emptyMenu = new PopupMenu(getContext(), mRecView);
+            inflateContextMenu(emptyMenu.getMenu(), mRecView);
+        }
         mInjector.menuManager.showContextMenu(this, mRecView, e.getX(), e.getY());
         return true;
     }
@@ -1179,6 +1332,17 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
     }
 
     /**
+     * Helper method to attempt unpacking an archive when an item is activated via keyboard. This
+     * keeps the InputHandlers instantiation clean while maintaining encapsulation.
+     */
+    private boolean tryUnpackArchive(ItemDetails<String> item) {
+        if (item instanceof DocumentItemDetails) {
+            return startUnpackingArchive((DocumentItemDetails) item);
+        }
+        return false;
+    }
+
+    /**
      * If the zip_ng_ro flag is enabled, and if DocsUI is in file manager mode (i.e. not in file
      * picker mode), and if the activated item is a supported archive, and if this archive is
      * located in a writable folder, then this method starts unpacking the archive.
@@ -1194,17 +1358,36 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
         final DocumentInfo doc = mModel.getDocument(key);
         if (doc == null || !doc.isArchive()) return false;
 
-        final DocumentInfo dir = mState.stack.peek();
-        if (!dir.isCreateSupported()) {
-            Log.e(TAG, "Cannot extract archive in read-only folder");
-            Snackbars.showError(mActivity, R.string.cannot_extract_in_read_only_folder);
+        try {
+            final DocumentStack stack = getParentFolderStack(doc);
+            final DocumentInfo dir = stack.peek();
+
+            if (!dir.isCreateSupported()) {
+                Log.e(TAG, "Cannot extract archive in read-only folder " + redact(dir));
+                Snackbars.showError(mActivity, R.string.cannot_extract_in_read_only_folder);
+                return true;
+            }
+
+            final MutableSelection<String> selected = new MutableSelection<>();
+            selected.add(key);
+            transferDocuments(selected, stack, OPERATION_UNPACK);
+        } catch (FileNotFoundException | NoSuchElementException e) {
+            Log.e(TAG, "Cannot find parent folder stack to extract " + redact(doc), e);
             return true;
         }
-
-        final MutableSelection<String> selected = new MutableSelection<>();
-        selected.add(key);
-        transferDocuments(selected, mState.stack, OPERATION_UNPACK);
         return true;
+    }
+
+    /** Gets the DocumentStack of the parent folder of the given document. */
+    @VisibleForTesting
+    protected DocumentStack getParentFolderStack(DocumentInfo doc) throws FileNotFoundException {
+        DocumentStack stack = mState.stack;
+        if ((mActivity.isSearching() || mActivity.isInRecents()) && mPathExtractor != null) {
+            // Get the stack of the folder containing the archive to extract.
+            stack = mPathExtractor.getDocumentStack(doc);
+            stack.pop();
+        }
+        return stack;
     }
 
     public void onViewModeChanged() {
@@ -1550,7 +1733,10 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
             transferDocuments(selection, null, FileOperationService.OPERATION_MOVE);
             return true;
         } else if (id == getRes(R.id.action_menu_inspect) || id == getRes(R.id.dir_menu_inspect)) {
-            closeSelectionBar();
+            // File selection should remain for Peek preview.
+            if (!isUsePeekPreviewFlagEnabled()) {
+                closeSelectionBar();
+            }
             assert selection.size() <= 1;
             DocumentInfo doc = selection.isEmpty()
                     ? mActivity.getCurrentDirectory()
@@ -1656,6 +1842,21 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
     private boolean onAccessibilityLongClick(View child) {
         selectItem(child);
         return true;
+    }
+
+    private boolean onAccessibilityPeek(View child) {
+        String modelId = getModelId(child);
+        if (modelId != null) {
+            DocumentInfo doc = mModel.getDocument(modelId);
+            if (doc != null && !doc.isDirectory()) {
+                PeekController peekController = mActivity.getPeekController();
+                if (peekController != null) {
+                    peekController.peekDocument(doc);
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private void selectItem(View child) {
@@ -1852,6 +2053,45 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
     }
 
     /**
+     * Show context menu for a certain view, used outside the class to trigger context menu.
+     *
+     * @param view the view to show context menu on, if null the currently selected item view will
+     *     be used (i.e. show context menu on the selected item).
+     */
+    public boolean showContextMenuForView(@Nullable View view) {
+        View itemView = view;
+        // Find the selected item's view.
+        if (view == null) {
+            if (!mRecView.hasFocus()) {
+                return false;
+            }
+            Selection<String> selectedItems = mSelectionMgr.getSelection();
+            if (selectedItems.isEmpty()) {
+                return false;
+            }
+            String modelId = selectedItems.iterator().next();
+            int pos = mAdapter.getAdapterPosition(modelId);
+            if (pos == RecyclerView.NO_POSITION) {
+                return false;
+            }
+            RecyclerView.ViewHolder vh = mRecView.findViewHolderForAdapterPosition(pos);
+            if (vh == null) {
+                return false;
+            }
+            itemView = vh.itemView;
+        }
+
+        if (isUseCustomMenuEnabled()) {
+            final PopupMenu emptyMenu = new PopupMenu(getContext(), itemView);
+            inflateContextMenu(emptyMenu.getMenu(), itemView);
+        }
+        // Make the anchor point in the middle of the item view.
+        mInjector.menuManager.showContextMenu(
+                this, itemView, (float) itemView.getWidth() / 2, (float) itemView.getHeight() / 2);
+        return true;
+    }
+
+    /**
      * Displays the "Rename" dialog box for the first selected document. Does nothing if there are
      * no selected documents. Does nothing if the selected document is a shortcut folder. Does
      * nothing if the selected document does not support the rename operation.
@@ -1901,6 +2141,7 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
         // stack. No need for a destination DocumentInfo.
         mClipper.copyFromClipboard(
                 mState.stack,
+                mActivity.getDocumentsAccess(),
                 (status, opType, docCount) -> {
                     mInjector.dialogs.showFileOperationStatus(status, opType, docCount);
                     Trace.endAsyncSection("DirectoryFragment#pasteFromClipboard", cookie);
@@ -1924,6 +2165,7 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
         mClipper.copyFromClipboard(
                 destination,
                 mState.stack,
+                mActivity.getDocumentsAccess(),
                 mInjector.dialogs::showFileOperationStatus);
         getBaseActivity().invalidateOptionsMenu();
     }
@@ -2138,7 +2380,7 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
                 Log.d(TAG, "Received model update. Loading=" + mModel.isLoading());
             }
 
-            mProgressBar.setVisibility(mModel.isLoading() ? View.VISIBLE : View.GONE);
+            mProgressBar.setVisibility(mModel.isLoading() ? View.VISIBLE : View.INVISIBLE);
 
             updateLayout(mState.derivedMode);
 
@@ -2168,6 +2410,9 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
             }
             if (shouldRestoreSelection) {
                 mSelectionMgr.onRestoreInstanceState(mRestoredState);
+                if (isUseMaterial3FlagEnabled()) {
+                    mFocusManager.onRestoreInstanceState(mRestoredState);
+                }
                 mRestoredState = null;
             }
 
@@ -2187,7 +2432,11 @@ public class DirectoryFragment extends Fragment implements SwipeRefreshLayout.On
                     || mLocalState.mLastSortDimensionId == SortModel.SORT_DIMENSION_ID_UNKNOWN
                     || mLocalState.mLastSortDirection != curSortedDimension.getSortDirection()) {
                 // Scroll to the top if the sort order actually changed.
-                mRecView.smoothScrollToPosition(0);
+                // Scrolling is prevented only if Material 3 is enabled AND the model is empty.
+                boolean preventScroll = isUseMaterial3FlagEnabled() && mModel.isEmpty();
+                if (!preventScroll) {
+                    mRecView.smoothScrollToPosition(0);
+                }
             }
 
             mLocalState.mLastSortDimensionId = curSortedDimension.getId();

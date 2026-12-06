@@ -41,6 +41,7 @@ import com.android.documentsui.util.VersionUtils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Interface to query user ids.
@@ -86,7 +87,8 @@ public interface UserIdManager {
         private final boolean mIsDeviceSupported;
 
         @GuardedBy("mUserIds")
-        private final List<UserId> mUserIds = new ArrayList<>();
+        private final List<UserId> mUserIds = new CopyOnWriteArrayList<>();
+
         @GuardedBy("mUserIds")
         private UserId mSystemUser = null;
         @GuardedBy("mUserIds")
@@ -133,8 +135,8 @@ public interface UserIdManager {
                 if (mUserIds.isEmpty()) {
                     mUserIds.addAll(getUserIdsInternal());
                 }
+                return mUserIds;
             }
-            return mUserIds;
         }
 
         @Override

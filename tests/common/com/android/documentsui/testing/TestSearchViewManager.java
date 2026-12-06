@@ -18,12 +18,19 @@ package com.android.documentsui.testing;
 
 import static org.mockito.Mockito.mock;
 
+import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
 
 import com.android.documentsui.base.DocumentStack;
+import com.android.documentsui.base.RootInfo;
 import com.android.documentsui.queries.CommandInterceptor;
 import com.android.documentsui.queries.SearchViewManager;
+import com.android.documentsui.queries.SearchableLocation;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 
 /**
  * Test copy of {@link com.android.documentsui.queries.SearchViewManager}
@@ -34,6 +41,7 @@ import com.android.documentsui.queries.SearchViewManager;
 public class TestSearchViewManager extends SearchViewManager {
 
     public boolean isSearching;
+    public Bundle queryArgs;
 
     private boolean mUpdateMenuCalled;
     private boolean mShowMenuCalled;
@@ -47,6 +55,14 @@ public class TestSearchViewManager extends SearchViewManager {
     @Override
     public boolean isSearching() {
         return isSearching;
+    }
+
+    @Override
+    public Bundle buildQueryArgs() {
+        if (queryArgs != null) {
+            return queryArgs;
+        }
+        return super.buildQueryArgs();
     }
 
     @Override
@@ -65,5 +81,22 @@ public class TestSearchViewManager extends SearchViewManager {
 
     public boolean updateMenuCalled() {
         return mUpdateMenuCalled;
+    }
+
+    @Override
+    public Collection<SearchableLocation> getSearchLocations(
+            Collection<RootInfo> roots, DocumentStack stack) {
+        if (!isSearching) {
+            return super.getSearchLocations(roots, stack);
+        }
+
+        List<SearchableLocation> locs = new ArrayList<>();
+        for (RootInfo r : roots) {
+            if (r.authority != null && r.authority.contains("localsearch")) {
+                locs.add(new SearchableLocation(r));
+            }
+        }
+
+        return !locs.isEmpty() ? locs : super.getSearchLocations(roots, stack);
     }
 }

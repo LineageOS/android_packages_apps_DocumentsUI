@@ -51,6 +51,8 @@ class TrashFileLoader(
     private val mUserId: UserId,
 ) : MultiRootDocumentsLoader(context, providers, state, executors, fileTypeMap) {
 
+    val myInstance = ++instanceCounter
+
     /**
      * <p>Before loading, this method checks if interaction with the specified user is permitted and
      * if the user's profile is in quiet mode. If either of these conditions is not met, it returns
@@ -156,5 +158,9 @@ class TrashFileLoader(
                         DocumentsContract.Document.FLAG_SUPPORTS_MOVE)
                     .inv()
         }
+    }
+
+    companion object {
+        private var instanceCounter = 0
     }
 }

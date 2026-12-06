@@ -18,6 +18,7 @@ package com.android.documentsui.files;
 
 import static com.android.documentsui.base.SharedMinimal.DEBUG;
 import static com.android.documentsui.util.FlagUtils.isDesktopFileHandlingFlagEnabled;
+import static com.android.documentsui.util.FlagUtils.isEnableFlagUnmountable;
 import static com.android.documentsui.util.FlagUtils.isHomeScreenFilesFlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isSyncStateEnabled;
 import static com.android.documentsui.util.FlagUtils.isTrashFlowEnabled;
@@ -31,6 +32,7 @@ import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Bundle;
 import android.os.Trace;
 import android.provider.DocumentsContract;
 import android.util.Log;
@@ -38,6 +40,8 @@ import android.view.DragEvent;
 
 import androidx.annotation.VisibleForTesting;
 import androidx.fragment.app.FragmentActivity;
+import androidx.loader.app.LoaderManager;
+import androidx.loader.content.Loader;
 import androidx.recyclerview.selection.ItemDetailsLookup.ItemDetails;
 import androidx.recyclerview.selection.Selection;
 
@@ -65,18 +69,24 @@ import com.android.documentsui.base.SidebarEntryItemInfo;
 import com.android.documentsui.base.State;
 import com.android.documentsui.base.UserId;
 import com.android.documentsui.clipping.ClipStore;
+import com.android.documentsui.clipping.ClipperSupportedDestination;
 import com.android.documentsui.clipping.DocumentClipper;
 import com.android.documentsui.clipping.UrisSupplier;
 import com.android.documentsui.dirlist.AnimationView;
-import com.android.documentsui.peek.PeekViewManager;
+import com.android.documentsui.loaders.LoaderIds;
+import com.android.documentsui.peek.PeekController;
 import com.android.documentsui.queries.SearchViewManager;
 import com.android.documentsui.roots.ProvidersAccess;
+import com.android.documentsui.roots.RootsLoader;
+import com.android.documentsui.roots.ShortcutsLoader;
 import com.android.documentsui.services.FileOperation;
 import com.android.documentsui.services.FileOperationService;
 import com.android.documentsui.services.FileOperations;
 import com.android.documentsui.util.FlagUtils;
+import com.android.modules.utils.build.SdkLevel;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Executor;
@@ -99,6 +109,8 @@ public class ActionHandler<T extends FragmentActivity & AbstractActionHandler.Co
     private final DocumentClipper mClipper;
     private final DragAndDropManager mDragAndDropManager;
 
+    private boolean mHasLoadedShortcuts = false;
+
     ActionHandler(
             T activity,
             State state,
@@ -111,7 +123,7 @@ public class ActionHandler<T extends FragmentActivity & AbstractActionHandler.Co
             DocumentClipper clipper,
             ClipStore clipStore,
             DragAndDropManager dragAndDropManager,
-            @Nullable PeekViewManager peekViewManager,
+            @Nullable PeekController peekController,
             Injector injector) {
 
         super(
@@ -122,7 +134,7 @@ public class ActionHandler<T extends FragmentActivity & AbstractActionHandler.Co
                 searchMgr,
                 executors,
                 injector,
-                peekViewManager,
+                peekController,
                 actionModeAddons,
                 closeSelectionBar,
                 clipStore);
@@ -214,17 +226,23 @@ public class ActionHandler<T extends FragmentActivity & AbstractActionHandler.Co
 
     private void pasteIntoFolder(RootInfo root, @Nullable DocumentInfo doc) {
         DocumentStack stack = new DocumentStack(root, doc);
-        mClipper.copyFromClipboard(doc, stack, mDialogs::showFileOperationStatus);
+        mClipper.copyFromClipboard(doc, stack, mDocs, mDialogs::showFileOperationStatus);
     }
 
     @Override
     public void openRoot(RootInfo root) {
+        // Attempting to open an unmountable root will redirect to the Storage Format Wizard.
+        if (isEnableFlagUnmountable() && root.isUnmountable()) {
+            openSettings(root);
+            return;
+        }
         Metrics.logRootVisited(MetricConsts.FILES_SCOPE, root);
         mActivity.onRootPicked(root);
     }
 
     @Override
     public void openShortcut(ShortcutInfo shortcut) {
+        Metrics.logRootVisited(MetricConsts.FILES_SCOPE, shortcut);
         mActivity.onShortcutPicked(shortcut);
     }
 
@@ -246,9 +264,18 @@ public class ActionHandler<T extends FragmentActivity & AbstractActionHandler.Co
         return result;
     }
 
+    @Override
+    public boolean openMultipleItems(
+            Iterable<String> selectionKeys, @ViewType int type, @ViewType int fallback) {
+        return false;
+    }
+
     // TODO: Make this private and make tests call openDocument(DocumentDetails, int, int) instead.
     @VisibleForTesting
     public boolean openDocument(DocumentInfo doc, @ViewType int type, @ViewType int fallback) {
+        if (isUseMaterial3FlagEnabled() && !doc.isContainer()) {
+            Metrics.logFileOpenSampled(doc, mSearchMgr.getSearchResultType(doc));
+        }
         // Opening an item in the trash root is not allowed.
         if (mState.stack.isTrashRoot() && !doc.isDirectory()) {
             showFileOpenFromTrashDialog(doc);
@@ -328,10 +355,22 @@ public class ActionHandler<T extends FragmentActivity & AbstractActionHandler.Co
             mSelectionMgr.clearSelection();
         }
 
-        mClipper.clipDocumentsForCut(
-                mModel::getItemUri, selection, mState.stack.peek(), mState.stack.isRecents());
+        String supportedDestinationAuthority =
+                ClipperSupportedDestination.getSupportedDestinationAuthority(
+                        mModel.getDocuments(selection));
 
-        mDialogs.showDocumentsClipped(selection.size());
+        mClipper.clipDocumentsForCut(
+                mModel::getItemUri,
+                selection,
+                (isUseMaterial3FlagEnabled() && mSearchMgr.isSearching())
+                        ? null
+                        : mState.stack.peek(),
+                mState.stack.isRecents(),
+                supportedDestinationAuthority);
+
+        if (!SdkLevel.isAtLeastT() || !isUseMaterial3FlagEnabled()) {
+            mDialogs.showDocumentsClipped(selection.size());
+        }
     }
 
     @Override
@@ -365,9 +404,16 @@ public class ActionHandler<T extends FragmentActivity & AbstractActionHandler.Co
             mSelectionMgr.clearSelection();
         }
 
-        mClipper.clipDocumentsForCopy(mModel::getItemUri, selection);
+        String supportedDestinationAuthority =
+                ClipperSupportedDestination.getSupportedDestinationAuthority(
+                        mModel.getDocuments(selection));
 
-        mDialogs.showDocumentsClipped(selection.size());
+        mClipper.clipDocumentsForCopy(mModel::getItemUri, selection, supportedDestinationAuthority);
+
+        // Rely on standard visual confirmation of copying to clipboard when using material3
+        if (!SdkLevel.isAtLeastT() || !isUseMaterial3FlagEnabled()) {
+            mDialogs.showDocumentsClipped(selection.size());
+        }
     }
 
     /** Base method for creating a share intent. */
@@ -450,10 +496,6 @@ public class ActionHandler<T extends FragmentActivity & AbstractActionHandler.Co
         }
 
         intent.setComponent(handler);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        if (isDesktopFileHandlingFlagEnabled()) {
-            intent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
-        }
         return intent;
     }
 
@@ -617,6 +659,13 @@ public class ActionHandler<T extends FragmentActivity & AbstractActionHandler.Co
             return;
         }
 
+        if (launchToScreenshots(intent)) {
+            if (DEBUG) {
+                Log.d(TAG, "Launched to screenshots.");
+            }
+            return;
+        }
+
         if (launchToStackLocation(intent)) {
             if (DEBUG) {
                 Log.d(TAG, "Launched to location from stack.");
@@ -641,6 +690,13 @@ public class ActionHandler<T extends FragmentActivity & AbstractActionHandler.Co
         if (launchToDownloads(intent)) {
             if (DEBUG) {
                 Log.d(TAG, "Launched to a downloads.");
+            }
+            return;
+        }
+
+        if (launchToTrash(intent)) {
+            if (DEBUG) {
+                Log.d(TAG, "Launched to trash.");
             }
             return;
         }
@@ -731,11 +787,40 @@ public class ActionHandler<T extends FragmentActivity & AbstractActionHandler.Co
         return true;
     }
 
+    private boolean launchToScreenshots(Intent intent) {
+        if (!isHomeScreenFilesFlagEnabled()) {
+            return false;
+        }
+        String action = intent.getAction();
+        if (Intent.ACTION_VIEW.equals(action)) {
+            Uri uri = intent.getData();
+            if (uri != null && uri.equals(Uri.parse(Providers.SCREENSHOTS_URI))) {
+                if (!mHasLoadedShortcuts) {
+                    loadRootsAndShortcuts(
+                            () -> {
+                                mHasLoadedShortcuts = true;
+                                loadShortcut(intent.getData(), UserId.DEFAULT_USER);
+                            });
+                } else {
+                    loadShortcut(uri, UserId.DEFAULT_USER);
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean launchToRoot(Intent intent) {
         String action = intent.getAction();
         if (Intent.ACTION_VIEW.equals(action)) {
             Uri uri = intent.getData();
-            if (DocumentsContract.isRootUri(mActivity, uri)) {
+            final boolean hideMediaRoots =
+                    isUseMaterial3FlagEnabled()
+                            && !mActivity.getResources().getBoolean(R.bool.show_media_roots);
+            if (hideMediaRoots && (Providers.isMediaDocumentsProviderUri(uri))) {
+                loadDeviceRoot();
+                return true;
+            } else if (DocumentsContract.isRootUri(mActivity, uri)) {
                 if (DEBUG) {
                     Log.d(TAG, "Launching with root URI.");
                 }
@@ -810,6 +895,18 @@ public class ActionHandler<T extends FragmentActivity & AbstractActionHandler.Co
         return false;
     }
 
+    private boolean launchToTrash(Intent intent) {
+        if (isTrashFlowEnabled() && Shared.ACTION_VIEW_TRASH.equals(intent.getAction())) {
+            RootInfo trashRoot = mProviders.getTrashRoot(UserId.CURRENT_USER);
+            if (trashRoot != null) {
+                mState.stack.changeRoot(trashRoot);
+                mActivity.refreshCurrentRootAndDirectory(AnimationView.ANIM_NONE);
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Trashes the selected documents if the trash feature is enabled and all documents support it.
      * Otherwise, it initiates the delete flow for the selected documents.
@@ -831,6 +928,10 @@ public class ActionHandler<T extends FragmentActivity & AbstractActionHandler.Co
     @Override
     public void showChooserForDoc(DocumentInfo doc) {
         assert(!doc.isDirectory());
+
+        if (isUseMaterial3FlagEnabled()) {
+            Metrics.logFileOpenSampled(doc, mSearchMgr.getSearchResultType(doc));
+        }
 
         if (manageDocument(doc)) {
             Log.w(TAG, "Open with is not yet supported for managed doc.");
@@ -881,5 +982,46 @@ public class ActionHandler<T extends FragmentActivity & AbstractActionHandler.Co
         List<DocumentInfo> documentInfos = new ArrayList<>();
         documentInfos.add(doc);
         FileOpenFromTrashDialogFragment.show(mActivity.getSupportFragmentManager(), documentInfos);
+    }
+
+    private void loadRootsAndShortcuts(Runnable callback) {
+        final LoaderManager.LoaderCallbacks<Collection<ShortcutInfo>> shortcutsCallbacks =
+                new LoaderManager.LoaderCallbacks<>() {
+                    @Override
+                    public Loader<Collection<ShortcutInfo>> onCreateLoader(int id, Bundle args) {
+                        return new ShortcutsLoader(mActivity, mProviders, getSelectedUser());
+                    }
+
+                    @Override
+                    public void onLoadFinished(
+                            Loader<Collection<ShortcutInfo>> loader,
+                            Collection<ShortcutInfo> shortcuts) {
+                        callback.run();
+                    }
+
+                    @Override
+                    public void onLoaderReset(Loader<Collection<ShortcutInfo>> loader) {}
+                };
+
+        final LoaderManager.LoaderCallbacks<Collection<RootInfo>> rootsCallbacks =
+                new LoaderManager.LoaderCallbacks<>() {
+                    @Override
+                    public Loader<Collection<RootInfo>> onCreateLoader(int id, Bundle args) {
+                        return new RootsLoader(mActivity, mProviders, mState);
+                    }
+
+                    @Override
+                    public void onLoadFinished(
+                            Loader<Collection<RootInfo>> loader, Collection<RootInfo> roots) {
+                        mActivity
+                                .getSupportLoaderManager()
+                                .restartLoader(LoaderIds.SHORTCUTS, null, shortcutsCallbacks);
+                    }
+
+                    @Override
+                    public void onLoaderReset(Loader<Collection<RootInfo>> loader) {}
+                };
+
+        mActivity.getSupportLoaderManager().restartLoader(LoaderIds.ROOTS, null, rootsCallbacks);
     }
 }

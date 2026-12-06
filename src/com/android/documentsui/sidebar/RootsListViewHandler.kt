@@ -32,119 +32,122 @@ import com.android.documentsui.ItemDragListener
 import com.android.documentsui.base.State
 
 /**
- * ListView implementation of RootsListHandler.
- * This class is only used when use_material3 flag is OFF, it's intended to be removed after
- * the use_material3 flag is fully launched.
+ * ListView implementation of RootsListHandler. This class is only used when use_material3 flag is
+ * OFF, it's intended to be removed after the use_material3 flag is fully launched.
  */
 internal class RootsListViewHandler(private val listView: ListView) : RootsListHandler {
 
-  private lateinit var baseActivity: BaseActivity
-  private var adapter: RootsAdapter? = null
+    private lateinit var baseActivity: BaseActivity
+    private var adapter: RootsAdapter? = null
 
-  private val itemClickListener: OnItemClickListener =
-    OnItemClickListener { parent, view, position, id ->
-      val item: Item? = adapter?.getItem(position)
-      item?.open()
+    private val itemClickListener: OnItemClickListener =
+        OnItemClickListener { parent, view, position, id ->
+            val item: Item? = adapter?.getItem(position)
+            item?.open()
 
-      baseActivity.setRootsDrawerOpen(false)
+            baseActivity.setRootsDrawerOpen(false)
+        }
+
+    private val itemLongClickListener: OnItemLongClickListener =
+        OnItemLongClickListener { parent, view, position, id ->
+            val item: Item? = adapter?.getItem(position)
+            item?.showAppDetails() ?: false
+        }
+
+    override fun setup(activity: BaseActivity) {
+        baseActivity = activity
+        listView.onItemClickListener = itemClickListener
+        listView.choiceMode = ListView.CHOICE_MODE_SINGLE
+        listView.selector = Color.TRANSPARENT.toDrawable()
     }
 
-  private val itemLongClickListener: OnItemLongClickListener =
-    OnItemLongClickListener { parent, view, position, id ->
-      val item: Item? = adapter?.getItem(position)
-      item?.showAppDetails() ?: false
+    override fun setOnGenericMotionListener(listener: OnGenericMotionListener) {
+        listView.setOnGenericMotionListener(listener)
     }
 
-  override fun setup(activity: BaseActivity) {
-    baseActivity = activity
-    listView.onItemClickListener = itemClickListener
-    listView.choiceMode = ListView.CHOICE_MODE_SINGLE
-    listView.selector = Color.TRANSPARENT.toDrawable()
-  }
-
-  override fun setOnGenericMotionListener(listener: OnGenericMotionListener) {
-    listView.setOnGenericMotionListener(listener)
-  }
-
-  override fun getItemFromViewUnder(x: Int, y: Int): Item? {
-    val pos = listView.pointToPosition(x, y)
-    return adapter?.getItem(pos)
-  }
-
-  override fun createDragListener(listener: ItemDragListener<DragHost>): OnDragListener {
-    val dragListener = DragHoverListener.create(listener, listView)
-    listView.setOnDragListener(dragListener)
-    return dragListener
-  }
-
-  override fun scrollToFirstVisiblePosition(items: List<Item>, dragListener: OnDragListener?) {
-    // Get the first visible position and offset.
-    val firstPosition: Int = listView.firstVisiblePosition
-    val firstChild: View? = listView.getChildAt(0)
-    val offset = if (firstChild != null) firstChild.top - listView.paddingTop else 0
-    val originalItemCount = getItemCount()
-    adapter = RootsAdapter(baseActivity, items, dragListener)
-    listView.adapter = adapter
-
-    // Recover the position.
-    if (originalItemCount == getItemCount()) {
-      listView.setSelectionFromTop(firstPosition, offset)
+    override fun getItemFromViewUnder(x: Int, y: Int): Item? {
+        val pos = listView.pointToPosition(x, y)
+        return adapter?.getItem(pos)
     }
-  }
 
-  override fun resetAdapter() {
-    adapter = null
-    listView.adapter = null
-  }
-
-  override fun onDisplayStateChange() {
-    val state = baseActivity.displayState
-
-    if (state.action == State.ACTION_GET_CONTENT) {
-      listView.onItemLongClickListener = itemLongClickListener
-    } else {
-      listView.onItemLongClickListener = null
-      listView.isLongClickable = false
+    override fun createDragListener(listener: ItemDragListener<DragHost>): OnDragListener {
+        val dragListener = DragHoverListener.create(listener, listView)
+        listView.setOnDragListener(dragListener)
+        return dragListener
     }
-  }
 
-  override fun isAdapterInitialized(): Boolean {
-    return adapter != null
-  }
+    override fun scrollToFirstVisiblePosition(items: List<Item>, dragListener: OnDragListener?) {
+        // Get the first visible position and offset.
+        val firstPosition: Int = listView.firstVisiblePosition
+        val firstChild: View? = listView.getChildAt(0)
+        val offset = if (firstChild != null) firstChild.top - listView.paddingTop else 0
+        val originalItemCount = getItemCount()
+        adapter = RootsAdapter(baseActivity, items, dragListener)
+        listView.adapter = adapter
 
-  override fun getItem(position: Int): Item? {
-    return adapter?.getItem(position)
-  }
-
-  override fun getItemCount(): Int {
-    return adapter?.count ?: 0
-  }
-
-  override fun selectItem(position: Int) {
-    listView.setItemChecked(position, true)
-  }
-
-  override fun requestListFocus(): Boolean {
-    return listView.requestFocus()
-  }
-
-  override fun getItemForContextMenu(menuInfo: ContextMenu.ContextMenuInfo?): Item? {
-    // There is a possibility that this is called from DirectoryFragment since
-    // all fragments' onContextItemSelected gets called when any menu item is selected
-    // This is to guard against it since DirectoryFragment's RecyclerView does not have a
-    // menuInfo.
-    if (menuInfo == null) {
-      return null
+        // Recover the position.
+        if (originalItemCount == getItemCount()) {
+            listView.setSelectionFromTop(firstPosition, offset)
+        }
     }
-    val adapterMenuInfo = menuInfo as AdapterView.AdapterContextMenuInfo
-    return adapter?.getItem(adapterMenuInfo.position)
-  }
 
-  override fun getItemViewForContextMenu(menuInfo: ContextMenu.ContextMenuInfo?): View? {
-    if (menuInfo == null) {
-      return null
+    override fun resetAdapter() {
+        adapter = null
+        listView.adapter = null
     }
-    val adapterMenuInfo = menuInfo as AdapterView.AdapterContextMenuInfo
-    return adapterMenuInfo.targetView
-  }
+
+    override fun onDisplayStateChange() {
+        val state = baseActivity.displayState
+
+        if (state.action == State.ACTION_GET_CONTENT) {
+            listView.onItemLongClickListener = itemLongClickListener
+        } else {
+            listView.onItemLongClickListener = null
+            listView.isLongClickable = false
+        }
+    }
+
+    override fun isAdapterInitialized(): Boolean {
+        return adapter != null
+    }
+
+    override fun getItem(position: Int): Item? {
+        return adapter?.getItem(position)
+    }
+
+    override fun getItemCount(): Int {
+        return adapter?.count ?: 0
+    }
+
+    override fun selectItem(position: Int) {
+        listView.setItemChecked(position, true)
+    }
+
+    override fun requestListFocus(): Boolean {
+        return listView.requestFocus()
+    }
+
+    override fun getItemForContextMenu(menuInfo: ContextMenu.ContextMenuInfo?): Item? {
+        // There is a possibility that this is called from DirectoryFragment since
+        // all fragments' onContextItemSelected gets called when any menu item is selected
+        // This is to guard against it since DirectoryFragment's RecyclerView does not have a
+        // menuInfo.
+        if (menuInfo == null) {
+            return null
+        }
+        val adapterMenuInfo = menuInfo as AdapterView.AdapterContextMenuInfo
+        return adapter?.getItem(adapterMenuInfo.position)
+    }
+
+    override fun getItemViewForContextMenu(menuInfo: ContextMenu.ContextMenuInfo?): View? {
+        if (menuInfo == null) {
+            return null
+        }
+        val adapterMenuInfo = menuInfo as AdapterView.AdapterContextMenuInfo
+        return adapterMenuInfo.targetView
+    }
+
+    override fun setOnLongClickContextMenuListener(listener: OnLongClickContextMenuListener) {
+        // No-op for legacy ListView
+    }
 }

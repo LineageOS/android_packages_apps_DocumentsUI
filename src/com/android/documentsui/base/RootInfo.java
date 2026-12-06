@@ -17,12 +17,14 @@
 package com.android.documentsui.base;
 
 import static android.provider.DocumentsContract.QUERY_ARG_MIME_TYPES;
+import static android.provider.Flags.enableFlagUnmountable;
 
 import static com.android.documentsui.base.DocumentInfo.getCursorInt;
 import static com.android.documentsui.base.DocumentInfo.getCursorLong;
 import static com.android.documentsui.base.DocumentInfo.getCursorString;
 import static com.android.documentsui.base.Shared.compareToIgnoreCaseNullable;
 import static com.android.documentsui.base.SharedMinimal.VERBOSE;
+import static com.android.documentsui.util.FlagUtils.isEnableFlagUnmountable;
 import static com.android.documentsui.util.FlagUtils.isSyncStateEnabled;
 import static com.android.documentsui.util.FlagUtils.isTrashFlowEnabled;
 import static com.android.documentsui.util.Material3Config.getRes;
@@ -41,10 +43,10 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 
 import com.android.documentsui.IconUtils;
 import com.android.documentsui.R;
+import com.android.documentsui.util.VersionUtils;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -60,9 +62,8 @@ public class RootInfo implements Durable, Parcelable, SidebarEntryItemInfo {
     private static final String TAG = "RootInfo";
     public static final int LOAD_FROM_CONTENT_RESOLVER = -1;
 
-    // TODO(b/457843307): Delete this and use Root.FLAG_SUPPORTS_QUERY_TRASH instead when it
-    //  exists in the SDK.
-    @VisibleForTesting public static final int FLAG_QUERY_SUPPORTS_TRASH = 1 << 20;
+    // TODO(b/522075975): Update this to the Root.FLAG_UNMOUNTABLE when the API has rolled out.
+    public static final int FLAG_UNMOUNTABLE = 1 << 22;
 
     // private static final int VERSION_INIT = 1; // Not used anymore
     private static final int VERSION_DROP_TYPE = 2;
@@ -240,6 +241,9 @@ public class RootInfo implements Durable, Parcelable, SidebarEntryItemInfo {
         } else if (isDownloads()) {
             derivedType = TYPE_DOWNLOADS;
             derivedIcon = getRes(R.drawable.ic_root_download);
+        } else if (isLinuxVm()) {
+            derivedType = TYPE_LINUX_VM;
+            derivedIcon = 0; // 0 means load the icon from its package (GuestDocumentsProvider)
         } else if (isImages()) {
             derivedType = TYPE_IMAGES;
             derivedIcon = LOAD_FROM_CONTENT_RESOLVER;
@@ -343,6 +347,10 @@ public class RootInfo implements Durable, Parcelable, SidebarEntryItemInfo {
         return Providers.AUTHORITY_DOWNLOADS.equals(authority);
     }
 
+    public boolean isLinuxVm() {
+        return Providers.AUTHORITY_VM.equals(authority);
+    }
+
     public boolean isImages() {
         return Providers.AUTHORITY_MEDIA.equals(authority)
                 && Providers.ROOT_ID_IMAGES.equals(rootId);
@@ -400,7 +408,7 @@ public class RootInfo implements Durable, Parcelable, SidebarEntryItemInfo {
                 || derivedType == TYPE_SD;
     }
 
-    public boolean isPhoneStorage() {
+    public boolean isInternalStorage() {
         return derivedType == TYPE_LOCAL;
     }
 
@@ -473,7 +481,7 @@ public class RootInfo implements Durable, Parcelable, SidebarEntryItemInfo {
 
     /** Return true if the root is one of the local providers. */
     public boolean isLocalProvider() {
-        return isExternalStorage()
+        return isInternalStorage()
                 || isDownloads()
                 || isImages()
                 || isVideos()
@@ -494,11 +502,25 @@ public class RootInfo implements Durable, Parcelable, SidebarEntryItemInfo {
         return (flags & Root.FLAG_REMOVABLE_USB) != 0;
     }
 
+    /** Returns true if this root is unmountable. */
+    public boolean isUnmountable() {
+        if (!VersionUtils.isAtLeastC()) {
+            return false;
+        }
+        if (enableFlagUnmountable()) {
+            return (flags & Root.FLAG_UNMOUNTABLE) != 0;
+        }
+        if (isEnableFlagUnmountable() && Providers.isSystemProvider(authority)) {
+            return (flags & FLAG_UNMOUNTABLE) != 0;
+        }
+        return false;
+    }
+
     /**
      * Returns true if this root supports cross profile.
      */
     public boolean supportsCrossProfile() {
-        return isLibrary() || isDownloads() || isPhoneStorage();
+        return isLibrary() || isDownloads() || isInternalStorage();
     }
 
     private Drawable loadMimeTypeIcon(Context context) {
@@ -532,7 +554,13 @@ public class RootInfo implements Durable, Parcelable, SidebarEntryItemInfo {
         } else if (derivedIcon != 0) {
             return IconUtils.applyTintColor(context, derivedIcon, getRes(R.color.item_root_icon));
         } else {
-            return IconUtils.loadPackageIcon(context, userId, authority, icon, maybeShowBadge);
+            return IconUtils.loadPackageIcon(
+                    context,
+                    userId,
+                    authority,
+                    icon,
+                    maybeShowBadge,
+                    getRes(R.color.item_root_icon));
         }
     }
 

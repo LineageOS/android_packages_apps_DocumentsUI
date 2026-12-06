@@ -18,6 +18,8 @@ package com.android.documentsui.services;
 
 import static com.android.documentsui.base.Providers.ROOT_ID_DEVICE;
 import static com.android.documentsui.base.Providers.ROOT_ID_DOWNLOADS;
+import static com.android.documentsui.flags.Flags.FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER;
+import static com.android.documentsui.flags.Flags.FLAG_USE_FILE_OPERATION_SPEEDOMETER;
 import static com.android.documentsui.flags.Flags.FLAG_USE_MATERIAL3;
 import static com.android.documentsui.flags.Flags.FLAG_VISUAL_SIGNALS_RO;
 import static com.android.documentsui.services.FileOperationService.OPERATION_COPY;
@@ -28,6 +30,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 
 import android.net.Uri;
+import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.provider.DocumentsContract.Document;
 
@@ -36,21 +39,29 @@ import androidx.test.filters.MediumTest;
 
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.documentsui.DocumentsProviderHelper;
+import com.android.documentsui.StubProvider;
 import com.android.documentsui.base.DocumentInfo;
 import com.android.documentsui.base.DocumentStack;
 import com.android.documentsui.base.RootInfo;
 import com.android.documentsui.clipping.UrisSupplier;
 import com.android.documentsui.rules.OverrideFlagsRule;
+import com.android.documentsui.rules.TestFilesRule;
 import com.android.documentsui.testing.DocsProviders;
 
 import org.junit.Rule;
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @MediumTest
+@DisableFlags(FLAG_USE_FILE_OPERATION_SPEEDOMETER)
 public class CopyJobTest extends AbstractCopyJobTest<CopyJob> {
 
     @Rule
     public final OverrideFlagsRule mOverrideFlagsRule = new OverrideFlagsRule();
+
+    @Rule public final TestFilesRule mTestFilesRule = new TestFilesRule();
 
     public CopyJobTest() {
         super(OPERATION_COPY);
@@ -68,17 +79,43 @@ public class CopyJobTest extends AbstractCopyJobTest<CopyJob> {
     }
 
     @Test
+    @DisableFlags({FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER})
     public void testCopyVirtualTypedFile() throws Exception {
         runCopyVirtualTypedFileTest();
     }
 
     @Test
+    @EnableFlags({FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER})
+    public void testCopyVirtualTypedFile_skip() throws Exception {
+        mDocs.assertChildCount(mDestRoot, 0);
+
+        Uri testFile =
+                mDocs.createVirtualFile(
+                        mSrcRoot,
+                        "/virtual.sth",
+                        "virtual/mime-type",
+                        FRUITY_BYTES,
+                        "application/pdf",
+                        "text/html");
+
+        CopyJob job = createJob(newArrayList(testFile));
+        job.run();
+        waitForJobFinished();
+
+        mDocs.assertChildCount(mDestRoot, 0); // Not copied because skipped
+        assertEquals(1, job.mSkippedDocs.size());
+        mJobListener.assertSucceeded();
+    }
+
+    @Test
     @EnableFlags({FLAG_USE_MATERIAL3, FLAG_VISUAL_SIGNALS_RO})
+    @DisableFlags({FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER})
     public void testCopyVirtualTypedFileWithJobProgress() throws Exception {
         runCopyVirtualTypedFileTestWithJobProgress();
     }
 
     @Test
+    @DisableFlags({FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER})
     public void testCopyVirtualFile_noExtensionForMimeType() throws Exception {
         mDocs.assertChildCount(mDestRoot, 0);
 
@@ -99,6 +136,7 @@ public class CopyJobTest extends AbstractCopyJobTest<CopyJob> {
 
     @Test
     @EnableFlags({FLAG_USE_MATERIAL3, FLAG_VISUAL_SIGNALS_RO})
+    @DisableFlags({FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER})
     public void testCopyVirtualFile_noExtensionForMimeType_withJobProgress() throws Exception {
         mDocs.assertChildCount(mDestRoot, 0);
 
@@ -124,17 +162,20 @@ public class CopyJobTest extends AbstractCopyJobTest<CopyJob> {
     }
 
     @Test
+    @DisableFlags({FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER})
     public void testCopyVirtualNonTypedFile() throws Exception {
         runCopyVirtualNonTypedFileTest();
     }
 
     @Test
     @EnableFlags({FLAG_USE_MATERIAL3, FLAG_VISUAL_SIGNALS_RO})
+    @DisableFlags({FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER})
     public void testCopyVirtualNonTypedFileWithProgress() throws Exception {
         runCopyVirtualNonTypedFileTestWithJobProgress();
     }
 
     @Test
+    @DisableFlags({FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER})
     public void testCopy_BackendSideVirtualTypedFile_Fallback() throws Exception {
         mDocs.assertChildCount(mDestRoot, 0);
 
@@ -152,6 +193,7 @@ public class CopyJobTest extends AbstractCopyJobTest<CopyJob> {
 
     @Test
     @EnableFlags({FLAG_USE_MATERIAL3, FLAG_VISUAL_SIGNALS_RO})
+    @DisableFlags({FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER})
     public void testCopyWithJobProgress_BackendSideVirtualTypedFile_Fallback() throws Exception {
         mDocs.assertChildCount(mDestRoot, 0);
 
@@ -240,6 +282,60 @@ public class CopyJobTest extends AbstractCopyJobTest<CopyJob> {
     }
 
     @Test
+    public void testCopyLargeAmountOfFiles() throws Exception {
+        DocumentsProviderHelper stubProviderHelper = mTestFilesRule.docsHelper;
+        RootInfo rootDir0 = stubProviderHelper.getRoot(StubProvider.ROOT_0_ID);
+
+        // Create folders "test" and "target".
+        final Uri testUri = stubProviderHelper.createFolder(rootDir0, "test");
+        final Uri targetUri = stubProviderHelper.createFolder(rootDir0, "target");
+
+        try {
+            // Create test files in "test".
+            String nameOfLastFile = "";
+            List<Uri> docs = new ArrayList();
+            int numFiles = 500;
+            for (int i = 0; i < numFiles; ++i) {
+                final String name = i + ".txt";
+                final Uri doc = stubProviderHelper.createDocument(testUri, "text/plain", name);
+                stubProviderHelper.writeDocument(doc, Integer.toString(i).getBytes());
+                nameOfLastFile = nameOfLastFile.compareTo(name) < 0 ? name : nameOfLastFile;
+                docs.add(doc);
+            }
+
+            // Check that "test" has all the files.
+            DocumentInfo testDir = DocumentInfo.fromUri(mResolver, testUri, mUserId);
+            DocumentInfo targetDir = DocumentInfo.fromUri(mResolver, targetUri, mUserId);
+            stubProviderHelper.assertChildCount(testDir.documentId, numFiles);
+            stubProviderHelper.assertChildCount(targetDir.documentId, 0);
+
+            // Copy all files from "test" to "target".
+            UrisSupplier srcs = DocsProviders.createDocsProvider(docs);
+            DocumentStack stack = new DocumentStack(rootDir0, targetDir);
+            FileOperation operation =
+                    new FileOperation.Builder()
+                            .withOpType(OPERATION_COPY)
+                            .withSrcs(srcs)
+                            .withDestination(stack)
+                            .build();
+
+            CopyJob job = createJob(operation);
+            job.run();
+            waitForJobFinished();
+
+            mJobListener.assertSucceeded();
+
+            // Check that "target" has all the files.
+            stubProviderHelper.assertChildCount(testDir.documentId, numFiles);
+            stubProviderHelper.assertChildCount(targetDir.documentId, numFiles);
+        } finally {
+            // Cleanup.
+            stubProviderHelper.deleteDocument(testUri);
+            stubProviderHelper.deleteDocument(targetUri);
+        }
+    }
+
+    @Test
     public void testRecursiveCopy_RealStorage() throws Exception {
         DocumentsProviderHelper storageHelper =
                 DocumentsProviderHelper.setupStorageAuthorityDocsHelper(mContext);
@@ -293,5 +389,22 @@ public class CopyJobTest extends AbstractCopyJobTest<CopyJob> {
 
         storageHelper.cleanUp();
         downloadsHelper.cleanUp();
+    }
+
+    @Test
+    @EnableFlags({FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER})
+    public void testCopyDirRecursively_onlyTopLevelUrisCreated() throws Exception {
+        Uri testDir1 = mDocs.createFolder(mSrcRoot, "dir1");
+        mDocs.createDocument(testDir1, "text/plain", "test1.txt");
+
+        Uri testDir2 = mDocs.createFolder(testDir1, "dir2");
+        mDocs.createDocument(testDir2, "text/plain", "test2.txt");
+
+        CopyJob job = createJob(newArrayList(testDir1));
+        job.run();
+        waitForJobFinished();
+
+        assertEquals(1, job.getCreatedUris().size());
+        assertEquals(1, job.getCreatedSourceUris().size());
     }
 }

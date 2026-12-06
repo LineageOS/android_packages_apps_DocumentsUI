@@ -17,11 +17,12 @@
 package com.android.documentsui.queries;
 
 import static com.android.documentsui.testing.DrawableAsserts.assertDrawablesEqual;
-import static com.android.documentsui.util.FlagUtils.isUseAllfilesRootForRecentsEnabled;
+import static com.android.documentsui.util.Material3Config.getRes;
 
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 import static org.mockito.Mockito.doReturn;
@@ -35,12 +36,15 @@ import android.platform.test.annotations.DesktopTest;
 import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.provider.DocumentsContract;
+import android.view.ContextThemeWrapper;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
+import android.widget.RelativeLayout;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
@@ -54,7 +58,9 @@ import com.android.documentsui.flags.Flags;
 import com.android.documentsui.rules.OverrideFlagsRule;
 import com.android.documentsui.util.VersionUtils;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -354,6 +360,91 @@ public final class SearchChipViewManagerTest {
             lastChip.performClick();
             assertEquals(0, grandparent.getScrollX());
         });
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_HIDE_NON_SEARCH_CHIPS)
+    @EnableFlags({Flags.FLAG_USE_MATERIAL3})
+    public void testUpdateArrowVisibility() {
+        doTestUpdateArrowVisibility(false);
+    }
+
+    @Test
+    @EnableFlags({
+        Flags.FLAG_HIDE_NON_SEARCH_CHIPS,
+        Flags.FLAG_USE_SEARCH_V2_READ_ONLY,
+        Flags.FLAG_USE_MATERIAL3
+    })
+    public void testHideNonSearchChips() {
+        doTestUpdateArrowVisibility(true);
+    }
+
+    private void doTestUpdateArrowVisibility(boolean hideNonSearchChips) {
+        Context themedContext =
+                new ContextThemeWrapper(mContext, getRes(R.style.DocumentsDefaultTheme));
+        LayoutInflater inflater = LayoutInflater.from(themedContext);
+        View inflatedView = inflater.inflate(R.layout.search_chip_row_m3, null);
+        ChipGroup chipGroup = inflatedView.findViewById(R.id.search_chip_group);
+        assertNotNull(chipGroup);
+        SearchChipViewManager manager = new SearchChipViewManager(chipGroup);
+
+        manager.initChipSets(
+                new String[] {"image/*", "video/*", "audio/*", "text/*", "application/pdf"});
+        manager.updateChips(new String[] {"*/*"});
+
+        MaterialButton leftArrow = manager.getChipBarLeftArrow();
+        assertNotNull(leftArrow);
+        MaterialButton rightArrow = manager.getChipBarRightArrow();
+        assertNotNull(rightArrow);
+
+        // Find the scroll view inside which chip group is nested.
+        HorizontalScrollView scrollView = inflatedView.findViewById(R.id.search_chip_scroll_view);
+        assertNotNull(scrollView);
+        // Trigger visibility update.
+        assertTrue(chipGroup.getChildCount() > 1);
+        manager.setChipsRowVisible(true);
+        if (hideNonSearchChips) {
+            assertEquals("chipGroup should not be visible", View.GONE, chipGroup.getVisibility());
+            return;
+        }
+        assertEquals("chipGroup should be visible", View.VISIBLE, chipGroup.getVisibility());
+
+        scrollView.setLayoutParams(new RelativeLayout.LayoutParams(200, 800));
+
+        // 2. Force the root to measure and layout with a specific width.
+        // Create a MeasureSpec for the width and height, as specified above.
+        int widthMeasureSpec = View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY);
+        int heightMeasureSpec = View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY);
+
+        // Trigger the measure pass on the scrollView parent.
+        RelativeLayout root = inflatedView.findViewById(R.id.relative_layout_added_for_arrows);
+        assertNotNull(root);
+        root.measure(widthMeasureSpec, heightMeasureSpec);
+        root.layout(0, 0, root.getMeasuredWidth(), root.getMeasuredHeight());
+
+        chipGroup.setVisibility(View.VISIBLE);
+
+        scrollView.scrollTo(0, 0);
+        manager.setChipsRowVisible(true);
+
+        // Right arrow should be visible, left arrow hidden.
+        assertEquals("left arrow should be GONE", View.GONE, leftArrow.getVisibility());
+        assertEquals("right arrow should be VISIBLE", View.VISIBLE, rightArrow.getVisibility());
+
+        scrollView.scrollTo(100, 0);
+        manager.setChipsRowVisible(true);
+
+        // Both arrows should be visible.
+        assertEquals(View.VISIBLE, leftArrow.getVisibility());
+        assertEquals(View.VISIBLE, rightArrow.getVisibility());
+
+        int maxScrollX = chipGroup.getWidth() - scrollView.getWidth();
+        scrollView.scrollTo(maxScrollX, 0);
+        manager.setChipsRowVisible(true);
+
+        // Left arrow should be visible, right arrow hidden.
+        assertEquals(View.VISIBLE, leftArrow.getVisibility());
+        assertEquals(View.GONE, rightArrow.getVisibility());
     }
 
     private static Set<SearchChipData> getFakeSearchChipDataList() {

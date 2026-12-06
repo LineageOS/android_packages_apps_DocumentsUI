@@ -24,22 +24,33 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.media.MediaMetadata
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.LocaleList
 import android.os.Process
+import android.platform.test.annotations.DisableFlags
+import android.platform.test.annotations.EnableFlags
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.provider.DocumentsContract
+import android.provider.Flags.FLAG_ENABLE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API
 import android.provider.Settings
 import android.test.mock.MockContentProvider
 import android.test.mock.MockContentResolver
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.filters.SmallTest
 import com.android.documentsui.R
 import com.android.documentsui.base.DocumentInfo
 import com.android.documentsui.base.Lookup
 import com.android.documentsui.base.Shared
 import com.android.documentsui.base.UserId
+import com.android.documentsui.flags.Flags.FLAG_USE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API
+import com.android.documentsui.flags.Flags.FLAG_USE_MATERIAL3
+import com.android.documentsui.flags.Flags.FLAG_USE_SEARCH_V2_READ_ONLY
 import com.android.documentsui.rules.MainDispatcherRule
+import com.android.documentsui.rules.OverrideFlagsRule
 import java.util.Locale
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collect
@@ -128,6 +139,10 @@ class GetInfoViewModelTest {
 
     @get:Rule private val mainDispatcherRule = MainDispatcherRule(testDispatcher)
 
+    @get:Rule val setFlags = OverrideFlagsRule()
+
+    @get:Rule val checkFlags = DeviceFlagsValueProvider.createCheckFlagsRule()
+
     /**
      * A helper class that matches either a ListItem exactly or just the label of an ListItem.Info.
      */
@@ -198,6 +213,7 @@ class GetInfoViewModelTest {
         // do the same validation.
         `when`(resources.getString(R.string.inspector_debug_section)).thenReturn("Debug Info")
         `when`(resources.getString(R.string.debug_user_id)).thenReturn("User ID")
+        `when`(resources.getString(R.string.debug_supports_search)).thenReturn("Subtree search")
 
         // Mock lookup to return folder type and a default for the remaining types.
         `when`(lookup.lookup(any())).thenReturn("File Type")
@@ -341,6 +357,7 @@ class GetInfoViewModelTest {
     }
 
     @Test
+    @DisableFlags(FLAG_USE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API)
     fun testStandardFile_WithDebug() =
         runTest(testDispatcher) {
             val doc = createDocumentInfo()
@@ -794,6 +811,29 @@ class GetInfoViewModelTest {
                 ExpectedItem.Exact(0, ListItem.Header("General info")),
                 // Verify calculation still works with String inputs
                 ExpectedItem.Exact(6, ListItem.Info("Dimensions", "1920 x 1080 (2.07 MP)")),
+            )
+        }
+
+    @Test
+    @EnableFlags(
+        FLAG_USE_SEARCH_V2_READ_ONLY,
+        FLAG_USE_MATERIAL3,
+        FLAG_USE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API,
+    )
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
+    @RequiresFlagsEnabled(FLAG_ENABLE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API)
+    fun testSubtreeSearchDebugProperty() =
+        runTest(testDispatcher) {
+            val doc = createDocumentInfo(flags = DocumentInfo.FLAG_SUPPORTS_SUBTREE_SEARCH)
+
+            val viewModel = createGetInfoViewModel(doc, showDebug = true)
+            // Expect one more item in debug section when subtree search is enabled.
+            waitAndAssertOrderedItems(
+                viewModel,
+                5 + DEBUG_ITEM_COUNT + 1,
+                ExpectedItem.Exact(0, ListItem.Header("General info")),
+                ExpectedItem.Exact(5, ListItem.Header("Debug Info")),
+                ExpectedItem.InfoLabel(24, "Subtree search"),
             )
         }
 

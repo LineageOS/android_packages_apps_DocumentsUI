@@ -20,6 +20,8 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.MimeTypeFilter;
 import android.content.pm.ProviderInfo;
 import android.database.Cursor;
 import android.database.MatrixCursor;
@@ -33,6 +35,7 @@ import android.provider.DocumentsProvider;
 import android.util.Log;
 
 import com.android.documentsui.base.DocumentInfo;
+import com.android.documentsui.loaders.ObserverRegistrationManager;
 
 import java.io.FileNotFoundException;
 import java.util.HashMap;
@@ -48,6 +51,48 @@ import java.util.concurrent.TimeUnit;
 public class TestDocumentsProvider extends DocumentsProvider {
 
     private static final String TAG = "TestDocumentsProvider";
+
+    private static boolean matchSearchQueryArguments(
+            Bundle queryArgs, String displayName, String mimeType, long lastModified, long size) {
+        if (queryArgs == null) {
+            return true;
+        }
+
+        final String argDisplayName =
+                queryArgs.getString(DocumentsContract.QUERY_ARG_DISPLAY_NAME, "");
+        if (!argDisplayName.isEmpty()) {
+            if (!displayName.toLowerCase().contains(argDisplayName.toLowerCase())) {
+                return false;
+            }
+        }
+
+        final long argFileSize =
+                queryArgs.getLong(
+                        DocumentsContract.QUERY_ARG_FILE_SIZE_OVER, -1 /* defaultValue */);
+        if (argFileSize != -1 && size < argFileSize) {
+            return false;
+        }
+
+        final long argLastModified =
+                queryArgs.getLong(
+                        DocumentsContract.QUERY_ARG_LAST_MODIFIED_AFTER, -1 /* defaultValue */);
+        if (argLastModified != -1 && lastModified < argLastModified) {
+            return false;
+        }
+
+        final String[] argMimeTypes =
+                queryArgs.getStringArray(DocumentsContract.QUERY_ARG_MIME_TYPES);
+        if (argMimeTypes != null && argMimeTypes.length > 0) {
+            mimeType = Intent.normalizeMimeType(mimeType);
+            for (String type : argMimeTypes) {
+                if (MimeTypeFilter.matches(mimeType, Intent.normalizeMimeType(type))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        return true;
+    }
 
     private String[] DOCUMENTS_PROJECTION = new String[] {
             Document.COLUMN_DOCUMENT_ID,
@@ -77,6 +122,12 @@ public class TestDocumentsProvider extends DocumentsProvider {
     /** Artificial delay added before this provider returns its results, 0 means no delay. */
     private long mQueryDelayMs = 0;
 
+    /** The notification URI to set on returned cursors, or null if unset. */
+    private @Nullable Uri mNotificationUri = null;
+
+    /** Optional fake content resolver wrapper used for dispatching URI notifications. */
+    private @Nullable TestContentResolverWrapper mResolverWrapper = null;
+
     /**
      * A Semaphore is used here as a signaling mechanism to allow the main test thread to signal
      * background threads running queryChildDocuments to return immediately. Typically, a Semaphore
@@ -89,8 +140,23 @@ public class TestDocumentsProvider extends DocumentsProvider {
     /** Maps from document ID to a summary, that will be used when querying for summaries. */
     private final Map<String, String> mNextSummaries = new HashMap<>();
 
+    /**
+     * Maps from document ID to a DocumentInfo. Previously queryDocument was coupled to summaries,
+     * this allows setting full metadata directly for specific calls while maintaining fallback.
+     */
+    private final Map<String, DocumentInfo> mExpectedQueryDocuments = new HashMap<>();
+
     /** The last query args passed to {@link #queryChildDocuments()}. */
     private @Nullable Bundle mLastQueryArgs = null;
+
+    /** The last parent document ID passed to subtree search. */
+    private @Nullable String mLastSubtreeSearchParentDocumentId = null;
+
+    /** The last URI passed to any query method. */
+    private @Nullable Uri mLastQueryUri = null;
+
+    /** A custom cursor to be returned by the next query call. */
+    private @Nullable Cursor mNextCursor = null;
 
     /** Latch used to block cursor close operations. */
     private CountDownLatch mCloseLatch = null;
@@ -114,6 +180,36 @@ public class TestDocumentsProvider extends DocumentsProvider {
         mLastQueryArgs = lastQueryArgs;
     }
 
+    @Nullable
+    public Uri getLastQueryUri() {
+        return mLastQueryUri;
+    }
+
+    /** Sets a custom cursor to be returned by the next query call. */
+    public void setNextCursor(@Nullable Cursor cursor) {
+        mNextCursor = cursor;
+    }
+
+    /** Returns the custom cursor if set, and resets the field to null. */
+    private @Nullable Cursor consumeNextCursor() {
+        Cursor cursor = mNextCursor;
+        mNextCursor = null;
+        return cursor;
+    }
+
+    /**
+     * Registers a document to be returned by a subsequent queryDocument call, enabling explicit
+     * metadata testing for scoped searches.
+     */
+    public void setNextExpectedQueryDocumentCall(DocumentInfo doc) {
+        mExpectedQueryDocuments.put(doc.documentId, doc);
+    }
+
+    @Nullable
+    public String getLastSubtreeSearchParentDocumentId() {
+        return mLastSubtreeSearchParentDocumentId;
+    }
+
     /**
      * A latch that will be decremented when a query is about to be delayed. This allows tests to
      * synchronize with the start of the delay.
@@ -122,7 +218,11 @@ public class TestDocumentsProvider extends DocumentsProvider {
     private final String mAuthority;
 
     private Cursor mLastChildDocumentsCursor;
+    private Cursor mPenultimateChildDocumentsCursor;
     private Cursor mLastRecentDocumentsCursor;
+    private Cursor mPenultimateRecentDocumentsCursor;
+    private Cursor mLastSearchDocumentsCursor;
+    private Cursor mPenultimateSearchDocumentsCursor;
 
     // Emulates FileSystemProvider's support for search result limiting.
     private Boolean mSupportsSearchResultLimit = false;
@@ -151,6 +251,10 @@ public class TestDocumentsProvider extends DocumentsProvider {
         maybeThrowException();
         maybeDelayQueryResults();
 
+        if (mExpectedQueryDocuments.containsKey(documentId)) {
+            return createDocumentsCursor(mExpectedQueryDocuments.get(documentId));
+        }
+
         if (projection == null) {
             projection = new String[] {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_SUMMARY};
         }
@@ -175,12 +279,16 @@ public class TestDocumentsProvider extends DocumentsProvider {
     @Override
     public Cursor queryChildDocuments(String parentDocumentId, String[] projection,
             String sortOrder) throws FileNotFoundException {
+        mLastQueryUri = DocumentsContract.buildChildDocumentsUri(mAuthority, parentDocumentId);
+        Cursor nextCursor = consumeNextCursor();
+        if (nextCursor != null) return nextCursor;
+
         maybeThrowException();
         maybeDelayQueryResults();
 
         if (mNextChildDocuments != null) {
             Log.d(TAG, "queryChildDocuments: returning from mNextChildDocuments");
-            mLastChildDocumentsCursor = createDocumentsCursor(mNextChildDocuments);
+            setLastChildCursor(createDocumentsCursor(mNextChildDocuments));
             return mLastChildDocumentsCursor;
         }
 
@@ -196,7 +304,7 @@ public class TestDocumentsProvider extends DocumentsProvider {
                 row.add(Document.COLUMN_SUMMARY, mNextSummaries.getOrDefault(documentId, null));
             }
             Log.d(TAG, "queryChildDocuments: returning from mNextSummaries");
-            mLastChildDocumentsCursor = result;
+            setLastChildCursor(result);
             return result;
         }
         Log.d(TAG, "queryChildDocuments: returning null");
@@ -211,14 +319,58 @@ public class TestDocumentsProvider extends DocumentsProvider {
         return queryChildDocuments(parentDocumentId, projection, (String) null);
     }
 
-    /** Manually triggers a content change notification on the last returned cursor. */
+    /**
+     * Enables notification URI on returned cursors and couples it with the provided fake resolver
+     * wrapper.
+     */
+    public void enableNotificationUriOnCursors(TestContentResolverWrapper resolverWrapper) {
+        mNotificationUri = Uri.parse(String.format("content://%s/notification", mAuthority));
+        mResolverWrapper = resolverWrapper;
+    }
+
+    /** Disables notification URI on returned cursors and uncouples the fake resolver wrapper. */
+    public void disableNotificationUriOnCursors() {
+        mNotificationUri = null;
+        mResolverWrapper = null;
+    }
+
+    /** Manually triggers a content change notification on the last returned cursor or URI. */
     public void dispatchContentChanged() {
-        if (mLastChildDocumentsCursor instanceof TestCursor) {
-            ((TestCursor) mLastChildDocumentsCursor).mockOnChange();
+        if (mNotificationUri != null && mResolverWrapper != null) {
+            mResolverWrapper.notifyObservers(mNotificationUri);
+        } else {
+            if (mLastChildDocumentsCursor instanceof TestCursor) {
+                ((TestCursor) mLastChildDocumentsCursor).mockOnChange();
+            }
+            if (mLastRecentDocumentsCursor instanceof TestCursor) {
+                ((TestCursor) mLastRecentDocumentsCursor).mockOnChange();
+            }
+            if (mLastSearchDocumentsCursor instanceof TestCursor) {
+                ((TestCursor) mLastSearchDocumentsCursor).mockOnChange();
+            }
         }
-        if (mLastRecentDocumentsCursor instanceof TestCursor) {
-            ((TestCursor) mLastRecentDocumentsCursor).mockOnChange();
-        }
+    }
+
+    private void setLastChildCursor(Cursor cursor) {
+        mPenultimateChildDocumentsCursor = mLastChildDocumentsCursor;
+        mLastChildDocumentsCursor = cursor;
+    }
+
+    private void setLastRecentCursor(Cursor cursor) {
+        mPenultimateRecentDocumentsCursor = mLastRecentDocumentsCursor;
+        mLastRecentDocumentsCursor = cursor;
+    }
+
+    private void setLastSearchCursor(Cursor cursor) {
+        mPenultimateSearchDocumentsCursor = mLastSearchDocumentsCursor;
+        mLastSearchDocumentsCursor = cursor;
+    }
+
+    /** Reverts the last returned cursor to the previous one (e.g. after a cancelled load). */
+    public void cancelLastCursor() {
+        mLastChildDocumentsCursor = mPenultimateChildDocumentsCursor;
+        mLastRecentDocumentsCursor = mPenultimateRecentDocumentsCursor;
+        mLastSearchDocumentsCursor = mPenultimateSearchDocumentsCursor;
     }
 
     @Override
@@ -229,8 +381,32 @@ public class TestDocumentsProvider extends DocumentsProvider {
 
     @Override
     public Cursor queryRecentDocuments(String rootId, String[] projection) {
+        mLastQueryUri = DocumentsContract.buildRecentDocumentsUri(mAuthority, rootId);
+
+        maybeThrowException();
+        maybeDelayQueryResults();
+
+        Cursor nextCursor = consumeNextCursor();
+        if (nextCursor != null) return nextCursor;
+
         mLastRecentDocumentsCursor = createDocumentsCursor(mNextRecentDocuments);
+        setLastRecentCursor(mLastRecentDocumentsCursor);
         return mLastRecentDocumentsCursor;
+    }
+
+    @Override
+    public Cursor queryRecentDocuments(
+            String rootId, String[] projection, Bundle queryArgs, CancellationSignal signal) {
+        mLastQueryUri = DocumentsContract.buildRecentDocumentsUri(mAuthority, rootId);
+        mLastQueryArgs = queryArgs;
+
+        maybeThrowException();
+        maybeDelayQueryResults();
+
+        Cursor nextCursor = consumeNextCursor();
+        if (nextCursor != null) return nextCursor;
+
+        return queryRecentDocuments(rootId, projection);
     }
 
     @Nullable
@@ -256,10 +432,26 @@ public class TestDocumentsProvider extends DocumentsProvider {
     @Override
     public Cursor querySearchDocuments(@NonNull String rootId, @Nullable String[] projection,
             @NonNull Bundle queryArgs) {
+        String query = queryArgs.getString(DocumentsContract.QUERY_ARG_DISPLAY_NAME);
+        mLastQueryUri = DocumentsContract.buildSearchDocumentsUri(mAuthority, rootId, query);
         mLastQueryArgs = queryArgs;
+
         maybeThrowException();
         maybeDelayQueryResults();
+
+        Cursor nextCursor = consumeNextCursor();
+        if (nextCursor != null) {
+            setLastSearchCursor(nextCursor);
+            return nextCursor;
+        }
+
         TestCursor cursor = new TestCursor(DOCUMENTS_PROJECTION);
+        if (mNotificationUri != null) {
+            Bundle extras = new Bundle();
+            extras.putParcelable(
+                    ObserverRegistrationManager.EXTRA_NOTIFICATION_URI, mNotificationUri);
+            cursor.setExtras(extras);
+        }
 
         int maxResults = -1;
         if (mSupportsSearchResultLimit) {
@@ -273,6 +465,7 @@ public class TestDocumentsProvider extends DocumentsProvider {
         }
 
         if (mNextChildDocuments == null) {
+            setLastSearchCursor(cursor);
             return cursor;
         }
 
@@ -285,8 +478,7 @@ public class TestDocumentsProvider extends DocumentsProvider {
             long lastModified = getLongColumn(nextDocsCursor, Document.COLUMN_LAST_MODIFIED);
             long size = getLongColumn(nextDocsCursor, Document.COLUMN_SIZE);
 
-            if (DocumentsContract.matchSearchQueryArguments(queryArgs, displayName, mimeType,
-                    lastModified, size)) {
+            if (matchSearchQueryArguments(queryArgs, displayName, mimeType, lastModified, size)) {
                 cursor.newRow()
                         .add(
                                 Document.COLUMN_DOCUMENT_ID,
@@ -316,20 +508,57 @@ public class TestDocumentsProvider extends DocumentsProvider {
         }
         Log.d(TAG, "Delivering " + cursor.getCount() + " results");
         cursor.setCloseLatch(mCloseLatch);
+        setLastSearchCursor(cursor);
         return cursor;
     }
 
     @Override
+    public Cursor querySearchDocuments(
+            @NonNull String parentDocumentId,
+            @Nullable String[] projection,
+            @NonNull Bundle queryArgs,
+            @Nullable CancellationSignal signal)
+            throws FileNotFoundException {
+        Uri subtreeUri = DocumentsContract.buildDocumentUri(mAuthority, parentDocumentId);
+        String query = queryArgs.getString(DocumentsContract.QUERY_ARG_DISPLAY_NAME);
+        mLastQueryUri = DocumentsContract.buildSearchDocumentsUri(subtreeUri, query);
+        mLastQueryArgs = queryArgs;
+
+        Cursor nextCursor = consumeNextCursor();
+        if (nextCursor != null) {
+            setLastSearchCursor(nextCursor);
+            return nextCursor;
+        }
+
+        mLastSubtreeSearchParentDocumentId = parentDocumentId;
+
+        // Arbitrarily pass "root" as the rootId, since the current test implementation
+        // returns search results provided by the test without validating the root ID.
+        return querySearchDocuments("root", projection, queryArgs);
+    }
+
+    @Override
     public Cursor querySearchDocuments(String rootId, String query, String[] projection) {
+        mLastQueryUri = DocumentsContract.buildSearchDocumentsUri(mAuthority, rootId, query);
+
         maybeThrowException();
         maybeDelayQueryResults();
+
+        Cursor nextCursor = consumeNextCursor();
+        if (nextCursor != null) {
+            setLastSearchCursor(nextCursor);
+            return nextCursor;
+        }
+
         if (mNextChildDocuments == null) {
             return null;
         }
 
         // Note that createDocumentsCursor sets the mCloseLatch on the cursor, thus we do not need
         // to set it again.
-        return filterCursorByString(createDocumentsCursor(mNextChildDocuments), query);
+        Cursor result = filterCursorByString(createDocumentsCursor(mNextChildDocuments), query);
+        setLastSearchCursor(result);
+        return result;
     }
 
     @Override
@@ -462,6 +691,12 @@ public class TestDocumentsProvider extends DocumentsProvider {
         }
 
         cursor.setCloseLatch(mCloseLatch);
+        if (mNotificationUri != null) {
+            Bundle extras = new Bundle();
+            extras.putParcelable(
+                    ObserverRegistrationManager.EXTRA_NOTIFICATION_URI, mNotificationUri);
+            cursor.setExtras(extras);
+        }
 
         return cursor;
     }
@@ -472,6 +707,12 @@ public class TestDocumentsProvider extends DocumentsProvider {
 
         final TestCursor resultCursor = new TestCursor(columnNames);
         resultCursor.setCloseLatch(mCloseLatch);
+        if (mNotificationUri != null) {
+            Bundle extras = new Bundle();
+            extras.putParcelable(
+                    ObserverRegistrationManager.EXTRA_NOTIFICATION_URI, mNotificationUri);
+            resultCursor.setExtras(extras);
+        }
         cursor.moveToPosition(-1);
         for (int i = 0; i < count; i++) {
             cursor.moveToNext();

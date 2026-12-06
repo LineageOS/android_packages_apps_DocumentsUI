@@ -124,6 +124,8 @@
     <string name="debug_supports_remove" translatable="false">Supports remove</string>
     <!-- String label for developer/debug file details, specifying that a file can be renamed. -->
     <string name="debug_supports_rename" translatable="false">Supports rename</string>
+    <!-- String label for developer/debug file details, specifying that a file supports searching within. -->
+    <string name="debug_supports_search" translatable="false">Supports search</string>
     <!-- String label for developer/debug file details, specifying that a file supports the "settings" feature. -->
     <string name="debug_supports_settings" translatable="false">Supports settings</string>
     <!-- String label for developer/debug file details, specifying that a file has a viewable thumbnail. -->
@@ -133,4 +135,26 @@
     <!-- String label for developer/debug file details, specifying that a file is writable. -->
     <string name="debug_supports_write" translatable="false">Supports write</string>
 
+    <!-- Metadata label for the location where the file is stored. -->
+    <string name="metadata_file_location">File location</string>
+    <!-- Metadata label for the original location of a file that is in the trash. -->
+    <string name="metadata_original_location">Original location</string>
+    <!-- When the file location cannot be found, then display this string in the metadata. -->
+    <string name ="metadata_no_location_available">No location available</string>
+
+    <!-- The number of pages in a document (e.g. PDF). [CHAR LIMIT=30] -->
+    <string name="metadata_pages">Pages</string>
+
+    <!-- The width and height of a photo or video without megapixel rating (e.g. 1920 x 1080). -->
+    <string name="metadata_simple_dimensions_format"><xliff:g id="width" example="1920">%1$d</xliff:g> x <xliff:g id="height" example="1080">%2$d</xliff:g></string>
+
+    <!-- Title of the image specific details section. [CHAR LIMIT=30] -->
+    <string name="peek_metadata_image_info_title">Image info</string>
+    <!-- Title of the video specific details section. [CHAR LIMIT=30] -->
+    <string name="peek_metadata_video_info_title">Video info</string>
+    <!-- Title of the audio specific details section. [CHAR LIMIT=30] -->
+    <string name="peek_metadata_audio_info_title">Audio info</string>
+    <!-- Title of the PDF specific details section. [CHAR LIMIT=30] -->
+    <string name="peek_metadata_pdf_info_title">PDF info</string>
 </resources>
+

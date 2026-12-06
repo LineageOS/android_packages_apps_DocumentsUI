@@ -24,6 +24,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.graphics.Point;
 import android.graphics.Rect;
+import android.view.View;
 
 import androidx.recyclerview.selection.testing.TestAdapter;
 import androidx.recyclerview.selection.testing.TestItemKeyProvider;
@@ -47,7 +48,12 @@ import javax.annotation.Nullable;
 @SmallTest
 public class GridModelTest {
 
+    // Represents the spacing (in pixels) applied around the grid items. It's used as the gap
+    // between adjacent items (horizontally and vertically) and also as padding at the edges of
+    // the grid.
     private static final int VIEW_PADDING_PX = 5;
+    // Represents the size (both width and height, in pixels) of each individual item within the
+    // grid. The items are treated as squares in this test setup.
     private static final int CHILD_VIEW_EDGE_PX = 100;
     private static final int VIEWPORT_HEIGHT = 500;
 
@@ -55,6 +61,12 @@ public class GridModelTest {
     private TestHost mHost;
     private TestAdapter<String> mAdapter;
     private Set<String> mLastSelection;
+    // The width of the grid view, for example, if there are 3 items in the row, the width will be:
+    // VIEW_PADDING_PX (grid left spacing) +
+    // CHILD_VIEW_EDGE_PX (item1 width) + VIEW_PADDING_PX (item 1 right padding)
+    // CHILD_VIEW_EDGE_PX (item2 width) + VIEW_PADDING_PX (item 2 right padding)
+    // CHILD_VIEW_EDGE_PX (item3 width) +
+    // VIEW_PADDING_PX (grid right spacing)
     private int mViewWidth;
 
     // TLDR: Don't call model.{start|resize}Selection; use the local #startSelection and
@@ -90,6 +102,7 @@ public class GridModelTest {
         resizeSelection(new Point(1, 11));
         assertNoSelection();
         assertEquals(NOT_SET, mModel.getPositionNearestOrigin());
+        assertEquals(NOT_SET, mModel.getPositionNearestPointer());
     }
 
     @Test
@@ -99,6 +112,7 @@ public class GridModelTest {
         resizeSelection(new Point(1, 11));
         assertNoSelection();
         assertEquals(NOT_SET, mModel.getPositionNearestOrigin());
+        assertEquals(NOT_SET, mModel.getPositionNearestPointer());
     }
 
     @Test
@@ -108,6 +122,7 @@ public class GridModelTest {
         resizeSelection(new Point(mViewWidth - 2, 11));
         assertNoSelection();
         assertEquals(NOT_SET, mModel.getPositionNearestOrigin());
+        assertEquals(NOT_SET, mModel.getPositionNearestPointer());
     }
 
     @Test
@@ -117,6 +132,7 @@ public class GridModelTest {
         resizeSelection(new Point(11, 1));
         assertNoSelection();
         assertEquals(NOT_SET, mModel.getPositionNearestOrigin());
+        assertEquals(NOT_SET, mModel.getPositionNearestPointer());
     }
 
     @Test
@@ -126,6 +142,7 @@ public class GridModelTest {
         resizeSelection(new Point(11, VIEWPORT_HEIGHT - 2));
         assertNoSelection();
         assertEquals(NOT_SET, mModel.getPositionNearestOrigin());
+        assertEquals(NOT_SET, mModel.getPositionNearestPointer());
     }
 
     @Test
@@ -135,6 +152,7 @@ public class GridModelTest {
         resizeSelection(new Point(107, 200));
         assertNoSelection();
         assertEquals(NOT_SET, mModel.getPositionNearestOrigin());
+        assertEquals(NOT_SET, mModel.getPositionNearestPointer());
     }
 
     @Test
@@ -144,6 +162,7 @@ public class GridModelTest {
         resizeSelection(new Point(200, 106));
         assertNoSelection();
         assertEquals(NOT_SET, mModel.getPositionNearestOrigin());
+        assertEquals(NOT_SET, mModel.getPositionNearestPointer());
     }
 
     @Test
@@ -188,6 +207,7 @@ public class GridModelTest {
         verifySelection();
 
         assertEquals(NOT_SET, mModel.getPositionNearestOrigin());
+        assertEquals(NOT_SET, mModel.getPositionNearestPointer());
     }
 
     @Test
@@ -209,7 +229,18 @@ public class GridModelTest {
 
         // This is manually figured and will need to be adjusted if the separator position is
         // changed.
+        //                      | Col 0 | Col 1 | Col 2 | Col 3 | Row Coordinate (Y)
+        // -------------------- | ----- | ----- | ----- | ----- |-------------------
+        // Row 0                |   0   |   1   |   2   |   3   |     5
+        // Row 1                |   4   |partial row (separator)|   110
+        // Row 2                |   5   |   6   |   7   |   8   |   215
+        // Row 3                |   9   |  10   |  11   |  12   |   320
+        // Row 4                |  13   |  14   |  15   |       |   425
+        // Column Coordinate (X)|   5   | 110   | 215   | 320   |
+        // Horizontal range (X coordinates): from 210 to 424 (width - 1) -> covers Col2 to Col3
+        // Vertical range (Y coordinates): from 210 to 420 -> covers Row2 to Row3
         assertEquals(7, mModel.getPositionNearestOrigin());
+        assertEquals(12, mModel.getPositionNearestPointer());
     }
 
     @Test
@@ -235,7 +266,26 @@ public class GridModelTest {
         resizeSelection(new Point(100, VIEWPORT_HEIGHT - 1));
         verifySelection();
 
+        // This is manually figured and will need to be adjusted if the separator position is
+        // changed.
+        //                      | Col 0 | Col 1 | Col 2 | Col 3 | Row Coordinate (Y)
+        // -------------------- | ----- | ----- | ----- | ----- | ------------------
+        // Row 0                |   0   |   1   |   2   |   3   |      5
+        // Row 1                |   4   |partial row (separator)|    110
+        // Row 2                |   5   |   6   |   7   |   8   |    215
+        // Row 3                |   9   |  10   |  11   |  12   |    320
+        // Row 4                |  13   |  14   |  15   |  16   |    425
+        // Row 5                |  17   |  18   |  19   |  20   |    530
+        // Row 6                |  21   |  22   |  23   |  24   |    635
+        // Row 7                |  25   |  26   |  27   |  28   |    740
+        // Row 8                |  29   |  30   |  31   |  32   |    845
+        // Row 9                |  33   |  34   |  35   |  36   |    950
+        // Row 10               |  37   |  38   |  39   |       |   1055
+        // Column Coordinate (X)|   5   | 110   | 215   | 320   |
+        // Horizontal range (X coordinates): from 0 to 100 -> covers Col0
+        // Vertical range (Y coordinates): from 0 to 499 -> covers Row0 to Row4
         assertEquals(0, mModel.getPositionNearestOrigin());
+        assertEquals(13, mModel.getPositionNearestPointer());
     }
 
     @SuppressWarnings("unchecked")
@@ -461,6 +511,12 @@ public class GridModelTest {
 
         @Override
         public void hideBand() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        @Nullable
+        View getItemViewAtPos(int position) {
             throw new UnsupportedOperationException();
         }
 

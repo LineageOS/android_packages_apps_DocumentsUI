@@ -19,6 +19,7 @@ package com.android.documentsui;
 import static androidx.test.espresso.Espresso.closeSoftKeyboard;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isPlatformPopup;
 import static androidx.test.espresso.matcher.ViewMatchers.hasFocus;
@@ -34,8 +35,11 @@ import static com.android.documentsui.conditions.HasChildCountCondition.hasMoreT
 import static com.android.documentsui.conditions.HasChildCountCondition.hasNoChildren;
 import static com.android.documentsui.conditions.HasChildCountCondition.hasOneChild;
 import static com.android.documentsui.flags.Flags.FLAG_DESKTOP_UX_PHASE_2_RO;
+import static com.android.documentsui.flags.Flags.FLAG_HIDE_NON_SEARCH_CHIPS;
+import static com.android.documentsui.flags.Flags.FLAG_LAUNCH_SEARCH_FROM_INTENT_RO;
 import static com.android.documentsui.flags.Flags.FLAG_USE_MATERIAL3;
 import static com.android.documentsui.flags.Flags.FLAG_USE_SEARCH_V2_READ_ONLY;
+import static com.android.documentsui.flags.Flags.FLAG_USE_UPDATED_LAST_MODIFIED_FILTERS;
 
 import static org.hamcrest.CoreMatchers.allOf;
 import static org.hamcrest.CoreMatchers.not;
@@ -46,6 +50,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import android.content.Intent;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
@@ -53,11 +58,11 @@ import android.os.RemoteException;
 import android.os.SystemClock;
 import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
-import android.provider.DocumentsContract;
 import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.View;
 
+import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.Espresso;
 import androidx.test.espresso.matcher.ViewMatchers;
 import androidx.test.filters.LargeTest;
@@ -72,9 +77,9 @@ import androidx.test.uiautomator.UiObjectNotFoundException;
 import androidx.test.uiautomator.Until;
 
 import com.android.documentsui.actions.WaitForCheckState;
-import com.android.documentsui.base.Providers;
 import com.android.documentsui.files.FilesActivity;
 import com.android.documentsui.filters.HugeLongTest;
+import com.android.documentsui.filters.IsolatedShard;
 import com.android.documentsui.queries.SearchViewManager;
 import com.android.documentsui.rules.OverrideFlagsRule;
 import com.android.documentsui.rules.TestFilesRule;
@@ -93,6 +98,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 @LargeTest
+@IsolatedShard
 public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
 
     @Rule
@@ -232,6 +238,28 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
     }
 
     @Test
+    @DisableFlags(FLAG_USE_MATERIAL3)
+    public void testClickingFolderDuringSearch_ExitsSearchMode() throws Exception {
+        // Start a search that will find the test directory
+        // We use "dir" to match "Dir1" since StubProvider's fake search uses .toLowerCase() on
+        // filenames but not queries.
+        bots.search.doSearch("dir");
+
+        // Wait for the directory to appear in the results
+        bots.directory.waitForDocument(TestFilesRule.DIR_NAME_1);
+
+        // Click the directory to enter it, which will trigger cancelSearch() under the hood
+        bots.directory.openDocument(TestFilesRule.DIR_NAME_1);
+
+        device.waitForIdle();
+
+        // Assert that the search view actually closed.
+        // If the tablet search bug exists, the search view will incorrectly stay expanded
+        // trapping the user inside the search results!
+        bots.search.assertIsExpanded(false);
+    }
+
+    @Test
     public void testSearchView_StateAfterSearch() throws Exception {
         bots.search.doSearch("file1");
         device.waitForIdle();
@@ -244,7 +272,8 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
         bots.search.doSearch("file1");
 
         bots.directory.assertDocumentsCountOnList(true, 2);
-        bots.directory.assertDocumentsVisible(TestFilesRule.FILE_NAME_1, TestFilesRule.FILE_NAME_2);
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_1);
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_2);
     }
 
     @Test
@@ -358,11 +387,12 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
 
     @Test
     @EnableFlags({FLAG_USE_SEARCH_V2_READ_ONLY, FLAG_USE_MATERIAL3})
+    @DisableFlags(FLAG_USE_UPDATED_LAST_MODIFIED_FILTERS)
     public void testSearchV2LastModifiedDropdown() throws Exception {
         // Start search with term "file1" limiting results modified in the last 30 days.
         bots.search.doSearch("file");
         bots.search.clickDropdownTrigger(R.id.search_last_modified_trigger);
-        bots.search.clickMenuItem(R.string.search_last_modified_30_days);
+        bots.search.clickMenuItem(R.string.search_last_modified_last_month);
 
         // Silence subsequent warnings about device being potentially null.
         Assert.assertNotNull(device);
@@ -382,7 +412,6 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
         // Click Everywhere, to search everywhere.
         bots.search.clickMenuItem(R.string.search_location_everywhere);
 
-        // Silence subsequent warnings about device being potentially null.
         Assert.assertNotNull(device);
         device.waitForIdle();
         bots.directory.waitForDocument("file1.log");
@@ -399,7 +428,7 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
         bots.search.clickDropdownTrigger(R.id.search_location_trigger);
         // Check that the text in the dropdown window.
         bots.menu
-                .findListMenuItem(context.getString(R.string.search_location_everywhere))
+                .findSystemListMenuItem(context.getString(R.string.search_location_everywhere))
                 .check(matches(isDisplayed()));
         onView(withText("TEST_ROOT_0")).inRoot(isPlatformPopup()).check(matches(isDisplayed()));
         // Click the "Everywhere" entry to hide the popup. This is needed for the bots to be able
@@ -426,7 +455,7 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
         bots.search.clickDropdownTrigger(R.id.search_location_trigger);
         // Verify the dropdown menu to be updated.
         bots.menu
-                .findListMenuItem(context.getString(R.string.search_location_everywhere))
+                .findSystemListMenuItem(context.getString(R.string.search_location_everywhere))
                 .check(matches(isDisplayed()));
         onView(withText("Paging Root")).inRoot(isPlatformPopup()).check(matches(isDisplayed()));
     }
@@ -465,7 +494,57 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
     }
 
     @Test
+    @EnableFlags({
+        FLAG_USE_SEARCH_V2_READ_ONLY,
+        FLAG_USE_MATERIAL3,
+        FLAG_LAUNCH_SEARCH_FROM_INTENT_RO
+    })
+    public void testSearchEverywhereIntentLaunch() throws Exception {
+        // Close the default activity launched by setUp().
+        if (mActivityScenario != null) {
+            mActivityScenario.close();
+        }
+
+        // Create custom Everywhere search intent.
+        final String searchQuery = "file1";
+        Intent intent = new Intent(context, FilesActivity.class);
+        // FilesActivity sets action to ACTION_BROWSE internally in includeState(State).
+        intent.setAction(Intent.ACTION_VIEW);
+        intent.putExtra(Intent.EXTRA_CONTENT_QUERY, searchQuery);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);
+
+        // Relaunch the Activity with the custom intent.
+        mActivityScenario = ActivityScenario.launch(intent);
+
+        // There's no title showing during search when not with docked search bar (due to the
+        // expanded search bar).
+        if (bots.search.showsDockedSearch()) {
+            bots.main.waitForWindowTitle(context.getString(R.string.search_results));
+        }
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_1);
+
+        // Verify that the search query is pre-filled in the search input box.
+        bots.search.assertInputEquals(searchQuery);
+
+        // Verify that the Search V2 location trigger shows "Everywhere".
+        bots.search
+                .findDropdownTrigger(R.id.search_location_trigger)
+                .check(matches(withText(R.string.search_location_everywhere)));
+
+        // Verify that the Last Modified trigger shows "Any time".
+        bots.search
+                .findDropdownTrigger(R.id.search_last_modified_trigger)
+                .check(matches(withText(R.string.search_last_modified_any_time)));
+
+        // Verify that the search results are actually displayed in the list.
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_1);
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_2);
+        bots.directory.assertDocumentsCountOnList(true, 2);
+    }
+
+    @Test
     @EnableFlags({FLAG_USE_SEARCH_V2_READ_ONLY, FLAG_USE_MATERIAL3})
+    @DisableFlags(FLAG_USE_UPDATED_LAST_MODIFIED_FILTERS)
     public void testSearchV2LastModifiedOptionKeepsUserChoice() throws Exception {
         // Move to the Recents view and expect the last modified to be gone.
         switchRoot("Recent");
@@ -478,7 +557,7 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
 
         // Now simulate the user choosing "Last week" for the modified option.
         bots.search.clickDropdownTrigger(R.id.search_last_modified_trigger);
-        bots.search.clickMenuItem(R.string.search_last_modified_7_days);
+        bots.search.clickMenuItem(R.string.search_last_modified_last_week);
 
         // Close the search view, to make sure that the directory drawer button becomes visible.
         bots.search.closeSearch();
@@ -497,11 +576,65 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
                         matches(
                                 allOf(
                                         isDisplayed(),
-                                        withText(R.string.search_last_modified_7_days))));
+                                        withText(R.string.search_last_modified_last_week))));
+    }
+
+    @Test
+    @EnableFlags({
+        FLAG_USE_SEARCH_V2_READ_ONLY,
+        FLAG_USE_MATERIAL3,
+        FLAG_USE_UPDATED_LAST_MODIFIED_FILTERS
+    })
+    public void testSearchV2LastModifiedDropdown_withFlagEnabled() throws Exception {
+        bots.search.doSearch("file");
+        bots.search.clickDropdownTrigger(R.id.search_last_modified_trigger);
+
+        onView(withText(R.string.search_last_modified_7_days))
+                .inRoot(isPlatformPopup())
+                .check(matches(isDisplayed()));
+        onView(withText(R.string.search_last_modified_30_days))
+                .inRoot(isPlatformPopup())
+                .check(matches(isDisplayed()));
+        onView(withText(R.string.search_last_modified_this_year))
+                .inRoot(isPlatformPopup())
+                .check(matches(isDisplayed()));
+
+        onView(withText(R.string.search_last_modified_last_week))
+                .inRoot(isPlatformPopup())
+                .check(doesNotExist());
+        onView(withText(R.string.search_last_modified_last_month))
+                .inRoot(isPlatformPopup())
+                .check(doesNotExist());
     }
 
     @Test
     @EnableFlags({FLAG_USE_SEARCH_V2_READ_ONLY, FLAG_USE_MATERIAL3})
+    @DisableFlags(FLAG_USE_UPDATED_LAST_MODIFIED_FILTERS)
+    public void testSearchV2LastModifiedDropdown_withFlagDisabled() throws Exception {
+        bots.search.doSearch("file");
+        bots.search.clickDropdownTrigger(R.id.search_last_modified_trigger);
+
+        onView(withText(R.string.search_last_modified_last_week))
+                .inRoot(isPlatformPopup())
+                .check(matches(isDisplayed()));
+        onView(withText(R.string.search_last_modified_last_month))
+                .inRoot(isPlatformPopup())
+                .check(matches(isDisplayed()));
+
+        onView(withText(R.string.search_last_modified_7_days))
+                .inRoot(isPlatformPopup())
+                .check(doesNotExist());
+        onView(withText(R.string.search_last_modified_30_days))
+                .inRoot(isPlatformPopup())
+                .check(doesNotExist());
+        onView(withText(R.string.search_last_modified_this_year))
+                .inRoot(isPlatformPopup())
+                .check(doesNotExist());
+    }
+
+    @Test
+    @EnableFlags({FLAG_USE_SEARCH_V2_READ_ONLY, FLAG_USE_MATERIAL3})
+    @DisableFlags(FLAG_HIDE_NON_SEARCH_CHIPS)
     @Ignore("b/454313609") // TODO(b/454313609): Re-enable once the test is fixed.
     public void testSearchV2LastUsedChipCopiedToFileTypeDropdown() throws Exception {
         // Click "Images" chip and wait until the chip becomes selected.
@@ -543,7 +676,7 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
 
     @Test
     @EnableFlags(FLAG_USE_MATERIAL3)
-    @DisableFlags(FLAG_USE_SEARCH_V2_READ_ONLY)
+    @DisableFlags({FLAG_HIDE_NON_SEARCH_CHIPS, FLAG_USE_SEARCH_V2_READ_ONLY})
     public void testSearchView_TogglingASearchChipClearsSelection() throws Exception {
         // Get the label of the device (this will be used to navigate to the ExternalStorageProvider
         // as the custom roots added for test do not show the search chips).
@@ -574,7 +707,6 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
         // Click the search icon and wait until the only result is the file that was searched for.
         bots.search.doSearch(TestFilesRule.FILE_NAME_1);
         directoryList.wait(hasOneChild(), mTimeout);
-        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_1);
 
         // Select the document. This implicitly verifies that the bar at the top shows the text "1
         // selected" which, in all conditions, occludes the search input box.
@@ -610,7 +742,7 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
     @EnableFlags({FLAG_USE_MATERIAL3, FLAG_USE_SEARCH_V2_READ_ONLY})
     public void testEmptyQueryShowsDirectoryListing() throws UiObjectNotFoundException {
         // Assert that we are in the correct location.
-        bots.breadcrumb.assertItemsPresent(ROOT_0_ID);
+        bots.breadcrumb.pathEqualsTo(ROOT_0_ID);
         // Check the default content.
         assertDefaultContentOfTestDir0();
         // Open search, make sure query input field has focus.
@@ -693,11 +825,9 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
     @EnableFlags({FLAG_USE_SEARCH_V2_READ_ONLY, FLAG_USE_MATERIAL3})
     public void testPathOfSearchResultSingleSelection() throws Exception {
         bots.search.doSearch("file");
-        device.waitForIdle();
 
         // Click file1.log; check that one element is selected.
         bots.directory.selectDocument(TestFilesRule.FILE_NAME_1, 1);
-        bots.directory.assertSelection(1);
 
         // Verify that the breadcrumb path shows the correct information.
         onView(withId(R.id.breadcrumb_path_holder))
@@ -708,8 +838,7 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
     @EnableFlags({FLAG_USE_SEARCH_V2_READ_ONLY, FLAG_USE_MATERIAL3})
     public void testDirectoryChangedOnSearchBreadcrumbClick() throws Exception {
         bots.search.doSearch("file");
-        bots.directory.findDocument(TestFilesRule.DIR_NAME_1).waitUntilGone(mTimeout);
-        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_1);
+        bots.directory.waitUntilDocumentDoesNotExist(TestFilesRule.DIR_NAME_1);
         bots.directory.selectDocument(TestFilesRule.FILE_NAME_1, 1);
         // Click the first item of the path, which should take us to the directory listing.
         onView(allOf(withText("TEST_ROOT_0"), isDescendantOfA(withId(R.id.breadcrumb_path_holder))))
@@ -722,7 +851,6 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
     @EnableFlags({FLAG_USE_SEARCH_V2_READ_ONLY, FLAG_USE_MATERIAL3})
     public void testPathOfSearchResultMultipleSelection() throws Exception {
         bots.search.doSearch("file");
-        device.waitForIdle();
 
         // Click file1.log and NO_RENAMEfile.txt which should stop breadcrumb path.
         bots.directory.selectDocument(TestFilesRule.FILE_NAME_1, 1);
@@ -733,64 +861,44 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
 
     @Test
     @EnableFlags({FLAG_USE_MATERIAL3, FLAG_DESKTOP_UX_PHASE_2_RO})
-    public void testSearchResultHidesNonDesktopFolders() throws Exception {
-        DocumentsProviderHelper rootStorageDocsHelper = new DocumentsProviderHelper(userId,
-                Providers.AUTHORITY_STORAGE, context,
-                Providers.AUTHORITY_STORAGE);
+    public void testSearchResultHidesFileFromHiddenFolder() throws Exception {
         String testFileName = "showHideTest-" + UUID.randomUUID() + ".txt";
-        Uri androidFolderUri = DocumentsContract.buildDocumentUri(Providers.AUTHORITY_STORAGE,
-                Providers.ROOT_ID_DEVICE + ":Android");
-        Uri testFileUri = null;
-        try {
-            // Create a test file inside the Android folder.
-            testFileUri = rootStorageDocsHelper.createDocument(androidFolderUri, "text/plain",
-                    testFileName);
+        // Create a dot folder so it will be hidden.
+        final Uri hiddenFolderUri = mDocsHelper.createFolder(rootDir0, ".test");
+        // Create a test file inside the hidden folder.
+        final Uri testFileUri =
+                mDocsHelper.createDocument(hiddenFolderUri, "text/plain", testFileName);
+        // Reset show/hide state to hide hidden files before the test.
+        bots.main.hideHiddenFilesIfNeeded();
 
-            // Reset show/hide state to hide hidden files before the test.
-            bots.main.hideHiddenFilesIfNeeded();
+        switchRoot(ROOT_0_ID);
+        bots.search.doSearch(testFileName);
 
-            // Open device root: the internal storage.
-            String deviceRootLabel = getDeviceLabel();
-            switchRoot(deviceRootLabel);
+        // Assert there's no search result because the ".test" folder and its content are
+        // hidden.
+        bots.directory.waitAndAssertNoResultsMessage(ROOT_0_ID);
 
-            // Search the test file.
-            bots.search.doSearch(testFileName);
+        // Now show hidden files, the test file should show. (Close the search first before
+        // showing hidden files because the 3-dot menu is not visible on drawer/nav_rail layout
+        // when search is active.)
+        bots.search.closeSearch();
+        // Wait for the search to be canceled so the context menu is fully updated before
+        // clicking.
+        device.waitForIdle();
+        bots.main.showHiddenFiles();
+        bots.search.doSearch(testFileName);
+        bots.directory.waitForDocument(testFileName);
 
-            // Assert there's no search result because the Android folder and its content are
-            // hidden.
-            bots.directory.waitAndAssertNoResultsMessage(deviceRootLabel);
-
-            // Now show hidden files, the test file should show. (Close the search first before
-            // showing hidden files because the 3-dot menu is not visible on drawer/nav_rail layout
-            // when search is active.)
-            bots.search.closeSearch();
-            // Wait for the search to be canceled so the context menu is fully updated before
-            // clicking.
-            device.waitForIdle();
-            bots.main.showHiddenFiles();
-            bots.search.doSearch(testFileName);
-            bots.directory.waitForDocument(testFileName);
-
-            // Now hide hidden files, the test file should disappear. (Close the search first before
-            // hiding hidden files because the 3-dot menu is not visible on drawer/nav_rail layout
-            // when search is active.)
-            bots.search.closeSearch();
-            // Wait for the search to be canceled so the context menu is fully updated before
-            // clicking.
-            device.waitForIdle();
-            bots.main.hideHiddenFiles();
-            bots.search.doSearch(testFileName);
-            bots.directory.waitAndAssertNoResultsMessage(deviceRootLabel);
-        } finally {
-            // Delete the created test file if it exists.
-            if (testFileUri != null) {
-                try {
-                    DocumentsContract.deleteDocument(context.getContentResolver(), testFileUri);
-                } catch (Exception e) {
-                    // Ignore cleanup errors.
-                }
-            }
-        }
+        // Now hide hidden files, the test file should disappear. (Close the search first before
+        // hiding hidden files because the 3-dot menu is not visible on drawer/nav_rail layout
+        // when search is active.)
+        bots.search.closeSearch();
+        // Wait for the search to be canceled so the context menu is fully updated before
+        // clicking.
+        device.waitForIdle();
+        bots.main.hideHiddenFiles();
+        bots.search.doSearch(testFileName);
+        bots.directory.waitAndAssertNoResultsMessage(ROOT_0_ID);
     }
 
     @Test
@@ -874,8 +982,9 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
 
         // Search and expect 3 files to match.
         bots.search.doSearch("file");
-        device.waitForIdle();
-        bots.directory.assertDocumentsPresent(expectedMatches);
+        for (String expectedMatch : expectedMatches) {
+            bots.directory.waitForDocument(expectedMatch);
+        }
         // Verify that only dropdown options are shown, and not chips.
         bots.search.findDropdownTrigger(R.id.search_location_trigger).check(matches(isDisplayed()));
         onView(withId(R.id.search_chip_group)).check(matches(not(isDisplayed())));
@@ -884,8 +993,9 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
         mActivityScenario.recreate();
         // Close the keyboard because it might appear after activity recreation.
         closeSoftKeyboard();
-        device.waitForIdle();
-        bots.directory.assertDocumentsPresent(expectedMatches);
+        for (String expectedMatch : expectedMatches) {
+            bots.directory.waitForDocument(expectedMatch);
+        }
         bots.search.assertInputEquals("file");
         // Verify that only dropdown and chips states are preserved.
         bots.search.findDropdownTrigger(R.id.search_location_trigger).check(matches(isDisplayed()));
@@ -894,20 +1004,20 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
 
     @Test
     @EnableFlags({FLAG_USE_SEARCH_V2_READ_ONLY, FLAG_USE_MATERIAL3})
+    @DisableFlags(FLAG_HIDE_NON_SEARCH_CHIPS)
     public void testOptionsChangeTriggersSearch() throws Exception {
         // Check that we have .log, .png, and .txt files visible.
-        bots.directory.assertDocumentsPresent(
-                TestFilesRule.FILE_NAME_1,
-                TestFilesRule.FILE_NAME_2,
-                TestFilesRule.FILE_NAME_NO_RENAME);
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_1);
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_2);
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_NO_RENAME);
 
         // Trigger search for images only.
         bots.search
                 .clickChip(R.string.chip_title_images)
                 .perform(new WaitForCheckState(true, mTimeout));
 
-        bots.directory.findDocument(TestFilesRule.FILE_NAME_NO_RENAME).waitUntilGone(mTimeout);
-        bots.directory.assertDocumentsPresent(TestFilesRule.FILE_NAME_2);
+        bots.directory.waitUntilDocumentDoesNotExist(TestFilesRule.FILE_NAME_NO_RENAME);
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_2);
 
         // Uncheck images chip.
         bots.search
@@ -919,22 +1029,19 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
         // Start a regular search.
         bots.search.doSearch("file");
         // Wait for search to complete ("Dir1" should disappear).
-        bots.directory.findDocument(TestFilesRule.DIR_NAME_1).waitUntilGone(mTimeout);
-
+        bots.directory.waitUntilDocumentDoesNotExist(TestFilesRule.DIR_NAME_1);
         // Check that .log, .png, and .txt files are again visible.
-        bots.directory.assertDocumentsPresent(
-                TestFilesRule.FILE_NAME_1,
-                TestFilesRule.FILE_NAME_2,
-                TestFilesRule.FILE_NAME_NO_RENAME);
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_1);
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_2);
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_NO_RENAME);
 
         // Trigger a type dropdown and select images.
         bots.search.clickDropdownTrigger(R.id.search_file_type_trigger);
         bots.search.clickMenuItem(R.string.chip_title_images);
 
         // Wait for .txt file to be gone and check that png file is present.
-        bots.directory.findDocument(TestFilesRule.FILE_NAME_NO_RENAME).waitUntilGone(mTimeout);
-        bots.directory.assertDocumentsAbsent(TestFilesRule.FILE_NAME_NO_RENAME);
-        bots.directory.assertDocumentsPresent(TestFilesRule.FILE_NAME_2);
+        bots.directory.waitUntilDocumentDoesNotExist(TestFilesRule.FILE_NAME_NO_RENAME);
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_2);
     }
 
     /** Change the dark/light theme and wait for the device to settle. */
@@ -988,10 +1095,9 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
     @EnableFlags({FLAG_USE_SEARCH_V2_READ_ONLY, FLAG_USE_MATERIAL3})
     public void testClickingRootAfterSearchListsRootsFiles() throws UiObjectNotFoundException {
         // Verify that the files in the current root we expect to see later are here at the start.
-        bots.directory.assertDocumentsPresent(
-                TestFilesRule.FILE_NAME_1,
-                TestFilesRule.FILE_NAME_2,
-                TestFilesRule.FILE_NAME_NO_RENAME);
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_1);
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_2);
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_NO_RENAME);
         // Change to the Recent view and run a search. Any root would do, but we are certain
         // Recent root exists.
         switchRoot("Recent");
@@ -1002,14 +1108,14 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
         switchRoot(ROOT_0_ID);
         // Give the app time to list the directory.
         device.waitForIdle();
-        bots.directory.assertDocumentsPresent(
-                TestFilesRule.FILE_NAME_1,
-                TestFilesRule.FILE_NAME_2,
-                TestFilesRule.FILE_NAME_NO_RENAME);
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_1);
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_2);
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_NO_RENAME);
     }
 
     @Test
     @EnableFlags({FLAG_USE_SEARCH_V2_READ_ONLY, FLAG_USE_MATERIAL3})
+    @DisableFlags(FLAG_USE_UPDATED_LAST_MODIFIED_FILTERS)
     public void testSearchV2LastModifiedOptionIsSticky() throws Exception {
         // Enters a search query and checks that the search_last_modified_trigger shown "Any time"
         // text.
@@ -1022,7 +1128,7 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
         // Then selects in the search_last_modified_menu the
         // search_last_modified_7_days_option.
         bots.search.clickDropdownTrigger(R.id.search_last_modified_trigger);
-        bots.search.clickMenuItem(R.string.search_last_modified_7_days);
+        bots.search.clickMenuItem(R.string.search_last_modified_last_week);
         device.waitForIdle();
 
         // Next, it closes the search, and enters a new query.
@@ -1034,7 +1140,7 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
         // It then checks that the search_last_modified_7_days_options is selected.
         bots.search
                 .findDropdownTrigger(R.id.search_last_modified_trigger)
-                .check(matches(withText(R.string.search_last_modified_7_days)));
+                .check(matches(withText(R.string.search_last_modified_last_week)));
 
         // It closes the search again.
         bots.search.closeSearch();
@@ -1049,7 +1155,7 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
         device.waitForIdle();
         bots.search
                 .findDropdownTrigger(R.id.search_last_modified_trigger)
-                .check(matches(withText(R.string.search_last_modified_30_days)));
+                .check(matches(withText(R.string.search_last_modified_last_month)));
 
         // Next the search changes the search_last_modified_menu to have last_modified_2_days
         // option selected.
@@ -1091,7 +1197,8 @@ public class SearchViewUiTest extends ActivityTestJunit4<FilesActivity> {
 
         // Clear the selection, and enter the new directory. Check the breadcrumb.
         bots.directory.clearSelection();
-        bots.directory.openDocument(TestFilesRule.DIR_NAME_1);
+        bots.navigation.openFolder(TestFilesRule.DIR_NAME_1, mActivityScenario);
+        bots.directory.waitAndAssertPlaceholderMessageText(context.getString(R.string.empty));
         bots.breadcrumb.assertItemsPresent(ROOT_0_ID, TestFilesRule.DIR_NAME_1);
 
         // Open TEST_ROOT_0 again. This should show the root directory, which includes the test

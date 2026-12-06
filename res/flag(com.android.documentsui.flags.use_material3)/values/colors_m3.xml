@@ -68,8 +68,8 @@
   <color name="tool_bar_gradient_max_m3">#7f000000</color>
 
   <!-- drag selection box colors -->
-  <color name="band_select_background_m3">?attr/colorPrimaryInverse</color>
-  <color name="band_select_border_m3">?attr/colorPrimaryContainer</color>
+  <color name="band_select_background_m3">?attr/colorPrimary</color>
+  <color name="band_select_border_m3">?attr/colorPrimary</color>
 
   <!-- TODO(b/379776735): remove this after use_material3 flag is launched.
        This is currently used in ic_launcher_downloads.xml (inside non flagged resource folder),

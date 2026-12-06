@@ -50,12 +50,18 @@ public class MessageBuilder {
     }
 
     /**
-     * Generates a confirmation message for deleting the given documents.
+     * Generates a confirmation title for deleting the given documents.
      *
      * @param docs The list of documents to be deleted.
      * @param inTrash Whether the documents are currently in the trash.
+     * @param showNonCommittalDeleteMessage Whether to show a non-committal delete message.
      */
-    public String generateDeleteMessage(List<DocumentInfo> docs, boolean inTrash) {
+    public String generateDeleteTitle(
+            List<DocumentInfo> docs, boolean inTrash, boolean showNonCommittalDeleteMessage) {
+        if (inTrash || !showNonCommittalDeleteMessage) {
+            return mContext.getString(R.string.delete_forever_dialog_title);
+        }
+
         int count = docs.size();
         HashMap<String, Object> args = new HashMap<>();
         args.put("count", count);
@@ -64,10 +70,38 @@ public class MessageBuilder {
             args.put("name", displayName);
         }
 
-        int resourceId =
-                inTrash
-                        ? R.string.delete_forever_from_trash_confirmation_message
-                        : R.string.delete_forever_confirmation_message;
+        return new MessageFormat(
+                        mContext.getString(R.string.delete_confirmation_title_non_local_roots),
+                        Locale.getDefault())
+                .format(args);
+    }
+
+    /**
+     * Generates a confirmation message for deleting the given documents.
+     *
+     * @param docs The list of documents to be deleted.
+     * @param inTrash Whether the documents are currently in the trash.
+     * @param showNonCommittalDeleteMessage Whether to show a non-committal delete message.
+     */
+    public String generateDeleteMessage(
+            List<DocumentInfo> docs, boolean inTrash, boolean showNonCommittalDeleteMessage) {
+        int count = docs.size();
+        HashMap<String, Object> args = new HashMap<>();
+        args.put("count", count);
+        if (count == 1) {
+            String displayName = BidiFormatter.getInstance().unicodeWrap(docs.get(0).displayName);
+            args.put("name", displayName);
+        }
+
+        int resourceId;
+
+        if (inTrash) {
+            resourceId = R.string.delete_forever_from_trash_confirmation_message;
+        } else if (showNonCommittalDeleteMessage) {
+            resourceId = R.string.delete_confirmation_message_non_local_roots;
+        } else {
+            resourceId = R.string.delete_forever_confirmation_message;
+        }
 
         return new MessageFormat(mContext.getString(resourceId), Locale.getDefault()).format(args);
     }

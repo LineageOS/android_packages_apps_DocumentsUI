@@ -53,6 +53,7 @@ import com.android.documentsui.base.Shared;
 import com.android.documentsui.base.State;
 import com.android.documentsui.base.UserId;
 import com.android.documentsui.ui.Views;
+import com.android.documentsui.util.ViewUtils;
 import com.android.modules.utils.build.SdkLevel;
 
 import java.util.ArrayList;
@@ -133,9 +134,24 @@ final class ListDocumentHolder extends DocumentHolder {
             mIconLayout.setPointerIcon(null);
         }
 
+        if (isUseMaterial3FlagEnabled()) {
+            View itemRoot = itemView.findViewById(getRes(R.id.item_root));
+            if (!isNarrowLayout() && (itemRoot != null) && (mTitleContainer != null)) {
+                // For wide (not narrow) layout, we shift some padding from the outer view
+                // (itemRoot) to the inner view (mTitleContainer) so that the parts of the
+                // directory list (the "Name column") that are draggable (in the inDragRegion
+                // sense) have no vertical gaps.
+                ViewUtils.shiftPaddingToChild(itemRoot, mTitleContainer, true, true);
+            }
+        }
+
         if (SdkLevel.isAtLeastT() && !mConfigStore.isPrivateSpaceInDocsUIEnabled()) {
             setUpdatableWorkProfileIcon(context);
         }
+    }
+
+    private boolean isNarrowLayout() {
+        return mMetadataView != null;
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -240,6 +256,19 @@ final class ListDocumentHolder extends DocumentHolder {
             return true;
         }
 
+        if (isUseMaterial3FlagEnabled()) {
+            if (isNarrowLayout()) {
+                return true;
+            }
+            int[] coords = new int[2];
+            mTitleContainer.getLocationOnScreen(coords);
+            int x = (int) event.getRawX() - coords[0];
+            int y = (int) event.getRawY() - coords[1];
+            int w = mTitleContainer.getWidth();
+            int h = mTitleContainer.getHeight();
+            return (0 <= x) && (x < w) && (0 <= y) && (y < h);
+        }
+
         // Do everything in global coordinates - it makes things simpler.
         int[] coords = new int[2];
         mIconLayout.getLocationOnScreen(coords);
@@ -262,7 +291,12 @@ final class ListDocumentHolder extends DocumentHolder {
     public int classifySelectionHotspot(MotionEvent event) {
         boolean showSelectionCheckmark = mIconCheck != null;
 
-        if (mDoc.isDirectory() && (mAction != State.ACTION_BROWSE)) {
+        boolean skipBecauseDisabled = !itemView.isEnabled() && isUseMaterial3FlagEnabled();
+
+        if (skipBecauseDisabled
+                || (!isUseMaterial3FlagEnabled()
+                        && mDoc.isDirectory()
+                        && (mAction != State.ACTION_BROWSE))) {
             // No-op.
 
         } else if (showSelectionCheckmark
@@ -270,7 +304,7 @@ final class ListDocumentHolder extends DocumentHolder {
             return ItemDetails.SELECTION_HOTSPOT_INSIDE_TOGGLE_MULTI;
 
         } else if (Events.isMousyEvent(event) && isSingleClickToSelectEnabled()) {
-            return ItemDetails.SELECTION_HOTSPOT_INSIDE_TOGGLE_SOLO;
+            return ItemDetails.SELECTION_HOTSPOT_INSIDE_CLEAR_AND_THEN_SET;
         }
 
         return ItemDetails.SELECTION_HOTSPOT_OUTSIDE;
@@ -375,7 +409,7 @@ final class ListDocumentHolder extends DocumentHolder {
                 mDetails.setVisibility(View.GONE);
             }
         } else {
-            if (mMetadataView != null) {
+            if (isNarrowLayout()) {
                 // In narrow list view, mMetadataView consolidates the metadata info.
                 boolean hasDetails = false;
 

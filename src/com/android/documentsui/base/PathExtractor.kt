@@ -23,6 +23,7 @@ import android.provider.MediaStore
 import android.util.Log
 import com.android.documentsui.roots.ProvidersAccess
 import com.android.documentsui.util.FlagUtils.Companion.isSearchV2Enabled
+import java.io.FileNotFoundException
 
 /**
  * For MediaDocumentsProvider URIs converts them to an external storage URI. For all other URIs this
@@ -70,9 +71,11 @@ open class PathExtractor(
      * throws NoSuchElementException. It is the responsibility of the caller to correctly handle
      * both success and failure cases.
      *
+     * @throws FileNotFoundException if the given DocumentInfo does not exist.
      * @throws NoSuchElementException if the stack extraction fails.
      */
-    fun getDocumentStack(docInfo: DocumentInfo): DocumentStack {
+    @Throws(FileNotFoundException::class)
+    open fun getDocumentStack(docInfo: DocumentInfo): DocumentStack {
         // MediaDocumentsProvider URIs need special treatment to obtain real path.
         val uri = tryGetExternalStorageUri(context, docInfo.derivedUri)
         val authority = uri.authority ?: docInfo.authority

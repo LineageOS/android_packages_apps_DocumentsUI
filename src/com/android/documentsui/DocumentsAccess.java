@@ -40,6 +40,7 @@ import com.android.documentsui.base.UserId;
 import java.io.FileNotFoundException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Provides synchronous access to {@link DocumentInfo} instances given some identifying information
@@ -176,8 +177,19 @@ public interface DocumentsAccess {
                 // will think the uri is from the current user.
                 // The way to append a userInfo is to use the authority which contains user info
                 // obtained from the parentDoc.getDocumentUri().
-                return UserId.CURRENT_USER.equals(parentDoc.userId)
-                        ? createUri : appendEncodedParentAuthority(parentDoc, createUri);
+                if (createUri == null) {
+                    return null;
+                }
+                if (UserId.CURRENT_USER.equals(parentDoc.userId)) {
+                    if (!Objects.equals(
+                            createUri.getAuthority(), parentDoc.derivedUri.getAuthority())) {
+                        throw new SecurityException(
+                                "Provider returned URI with different authority");
+                    }
+                    return createUri;
+                } else {
+                    return appendEncodedParentAuthority(parentDoc, createUri);
+                }
             } catch (Exception e) {
                 Log.w(TAG, "Failed to create document", e);
                 return null;

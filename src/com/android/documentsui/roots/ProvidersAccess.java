@@ -18,6 +18,7 @@ package com.android.documentsui.roots;
 
 import static com.android.documentsui.base.SharedMinimal.DEBUG;
 import static com.android.documentsui.base.SharedMinimal.VERBOSE;
+import static com.android.documentsui.util.FlagUtils.isEnableFlagUnmountable;
 
 import android.content.pm.ProviderInfo;
 import android.util.Log;
@@ -81,6 +82,9 @@ public interface ProvidersAccess {
      * Returns an empty collection if none found.
      */
     Collection<ShortcutInfo> getShortcutsForUser(UserId userId);
+
+    /** Loads and returns a collection of all the shortcuts for the specified user. */
+    Collection<ShortcutInfo> loadShortcutsForUser(UserId userId);
 
     /** Returns the {@link ProviderInfo} for the specified user and authority. */
     @Nullable
@@ -167,6 +171,16 @@ public interface ProvidersAccess {
             if (state.excludedAuthorities.contains(root.authority)) {
                 if (VERBOSE) Log.v(tag, "Excluding root because: owned by calling package.");
                 continue;
+            }
+
+            // Unmountable roots are only visible when browsing and only when the corresponding
+            // flag is enabled. They are hidden from all system pickers to prevent users from
+            // attempting to select or save files to a volume that is not currently mounted.
+            if (root.isUnmountable()) {
+                if (!isEnableFlagUnmountable() || state.action != State.ACTION_BROWSE) {
+                    if (VERBOSE) Log.v(tag, "Excluding unmountable root.");
+                    continue;
+                }
             }
 
             matching.add(root);

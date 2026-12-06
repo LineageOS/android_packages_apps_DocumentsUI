@@ -23,16 +23,25 @@ import static com.android.documentsui.ActionHandler.VIEW_TYPE_REGULAR;
 import static com.android.documentsui.util.FlagUtils.isDesktopFileHandlingFlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isUseNewOpenWithEnabled;
+import static com.android.documentsui.util.FlagUtils.isUsePeekPreviewFlagEnabled;
 
 import android.view.KeyEvent;
 
+import androidx.annotation.Nullable;
 import androidx.recyclerview.selection.ItemDetailsLookup.ItemDetails;
 import androidx.recyclerview.selection.SelectionTracker;
 import androidx.recyclerview.selection.SelectionTracker.SelectionPredicate;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.RecyclerView.LayoutManager;
 import androidx.recyclerview.widget.RecyclerView.ViewHolder;
 
 import com.android.documentsui.ActionHandler;
+import com.android.documentsui.Model;
+import com.android.documentsui.peek.PeekController;
+import com.android.documentsui.peek.PeekInputHandler;
+
+import java.util.function.Predicate;
 
 /**
  * Helper class dedicated to building gesture input handlers. The construction
@@ -47,13 +56,15 @@ final class InputHandlers {
     private SelectionPredicate<String> mSelectionPredicate;
     private FocusHandler mFocusHandler;
     private RecyclerView mRecView;
+    private @Nullable Predicate<ItemDetails<String>> mUnpackArchiveHandler;
 
     InputHandlers(
             ActionHandler actions,
             SelectionTracker<String> selectionHelper,
             SelectionPredicate<String> selectionPredicate,
             FocusHandler focusHandler,
-            RecyclerView recView) {
+            RecyclerView recView,
+            @Nullable Predicate<ItemDetails<String>> unpackArchiveHandler) {
 
         checkArgument(actions != null);
         checkArgument(selectionHelper != null);
@@ -66,9 +77,15 @@ final class InputHandlers {
         mSelectionPredicate = selectionPredicate;
         mFocusHandler = focusHandler;
         mRecView = recView;
+        mUnpackArchiveHandler = unpackArchiveHandler;
     }
 
-    KeyInputHandler createKeyHandler() {
+    KeyboardEventListener<ItemDetails<String>> createKeyHandler() {
+        return createKeyHandler(null, null);
+    }
+
+    KeyboardEventListener<ItemDetails<String>> createKeyHandler(
+            @Nullable PeekController peekController, @Nullable Model model) {
         KeyInputHandler.Callbacks<ItemDetails<String>> callbacks =
                 new KeyInputHandler.Callbacks<ItemDetails<String>>() {
                     @Override
@@ -81,6 +98,12 @@ final class InputHandlers {
                             case KeyEvent.KEYCODE_ENTER:
                             case KeyEvent.KEYCODE_DPAD_CENTER:
                             case KeyEvent.KEYCODE_BUTTON_A:
+                                if (mUnpackArchiveHandler != null
+                                        && mUnpackArchiveHandler.test(item)) {
+                                    return true;
+                                }
+
+                                int fallback = VIEW_TYPE_PREVIEW;
                                 // This was reverted as desktop file handling was rolling out until
                                 // we have default file opening apps out-of-the box.
                                 // Since the default file opening app uses a build flag, we're using
@@ -88,13 +111,32 @@ final class InputHandlers {
                                 // the revert^2.
                                 if (isDesktopFileHandlingFlagEnabled()
                                         && isUseNewOpenWithEnabled()) {
-                                    return mActions.openItem(
-                                            item, VIEW_TYPE_REGULAR, VIEW_TYPE_NONE);
+                                    fallback = VIEW_TYPE_NONE;
                                 }
-                                return mActions.openItem(
-                                        item, VIEW_TYPE_REGULAR, VIEW_TYPE_PREVIEW);
-                            case KeyEvent.KEYCODE_SPACE:
-                                return mActions.openItem(item, VIEW_TYPE_PREVIEW, VIEW_TYPE_NONE);
+
+                                return mActions.openItem(item, VIEW_TYPE_REGULAR, fallback);
+                        }
+
+                        return false;
+                    }
+
+                    public boolean onMultipleItemsActivated(Iterable<String> items, KeyEvent e) {
+                        if (isUseMaterial3FlagEnabled() && !e.hasNoModifiers()) {
+                            return false;
+                        }
+
+                        switch (e.getKeyCode()) {
+                            case KeyEvent.KEYCODE_ENTER:
+                            case KeyEvent.KEYCODE_DPAD_CENTER:
+                            case KeyEvent.KEYCODE_BUTTON_A:
+                                int fallback = VIEW_TYPE_PREVIEW;
+                                if (isDesktopFileHandlingFlagEnabled()
+                                        && isUseNewOpenWithEnabled()) {
+                                    fallback = VIEW_TYPE_NONE;
+                                }
+
+                                return mActions.openMultipleItems(
+                                        items, VIEW_TYPE_REGULAR, fallback);
                         }
 
                         return false;
@@ -112,6 +154,25 @@ final class InputHandlers {
                     }
                 };
 
-        return new KeyInputHandler(mSelectionHelper, mSelectionPredicate, mFocusHandler, callbacks);
+        KeyInputHandler keyHandler =
+                new KeyInputHandler(
+                        mSelectionHelper, mSelectionPredicate, mFocusHandler, callbacks);
+        if (isUsePeekPreviewFlagEnabled() && peekController != null && model != null) {
+            PeekInputHandler peekHandler =
+                    peekController.getOrCreateInputHandler(
+                            model,
+                            mSelectionHelper,
+                            mFocusHandler,
+                            () -> {
+                                LayoutManager layout = mRecView.getLayoutManager();
+                                if (layout instanceof GridLayoutManager) {
+                                    return ((GridLayoutManager) layout).getSpanCount();
+                                }
+                                return 1;
+                            });
+            peekHandler.setDelegate(keyHandler);
+            return peekHandler;
+        }
+        return keyHandler;
     }
 }

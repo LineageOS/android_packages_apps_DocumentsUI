@@ -22,23 +22,26 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isPlatformPopup;
+import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
 import static androidx.test.espresso.matcher.ViewMatchers.hasFocus;
 import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.isRoot;
 import static androidx.test.espresso.matcher.ViewMatchers.withClassName;
 import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import static com.android.documentsui.util.FlagUtils.isTrashFlowEnabled;
+import static com.android.documentsui.util.FlagUtils.isUseCustomMenuEnabled;
 import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
 import static com.android.documentsui.util.Material3Config.getRes;
 
 import static junit.framework.Assert.assertEquals;
 import static junit.framework.Assert.assertNotNull;
-import static junit.framework.Assert.assertNull;
 
 import static org.hamcrest.CoreMatchers.allOf;
+import static org.hamcrest.CoreMatchers.anyOf;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.not;
@@ -66,7 +69,9 @@ import androidx.test.uiautomator.UiSelector;
 import androidx.test.uiautomator.Until;
 
 import com.android.documentsui.R;
+import com.android.documentsui.actions.WaitUntilDoesNotExist;
 import com.android.documentsui.actions.WaitUntilExistsInRecyclerView;
+import com.android.documentsui.actions.WaitUntilGoneFromRecyclerView;
 
 import com.google.android.material.appbar.MaterialToolbar;
 
@@ -74,9 +79,6 @@ import junit.framework.AssertionFailedError;
 
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
-
-import java.util.Iterator;
-import java.util.List;
 
 /**
  * A test helper class that provides support for controlling DocumentsUI activities
@@ -221,16 +223,6 @@ public class UiBot extends Bots.BaseBot {
         onView(withId(R.id.search_file_type_trigger)).check(matches(isDisplayed()));
     }
 
-    public void assertMenuEnabled(int id, boolean enabled) {
-        UiObject2 menu = findMenuWithName(mContext.getString(id));
-        if (enabled) {
-            assertNotNull(menu);
-            assertEquals(enabled, menu.isEnabled());
-        } else {
-            assertNull(menu);
-        }
-    }
-
     public void assertInActionMode(boolean inActionMode) {
         assertEquals(inActionMode, waitForActionModeBarToAppear());
     }
@@ -269,11 +261,18 @@ public class UiBot extends Bots.BaseBot {
         assertNotNull(listModeBtn);
     }
 
-    /** Checks that the current view state is in grid mode. */
+    /** Checks if the current view state is in grid mode. */
     public boolean isInGridMode() {
-        // In grid mode, there should be the list mode button that is visible.
-        final UiObject2 listModeBtn = menuListMode();
-        return listModeBtn != null;
+        try {
+            // In grid mode, there should be the list mode button. This may or may not be visible
+            // (e.g. during selection the toolbar is gone and so it is hidden).
+            onView(withId(R.id.sub_menu_list))
+                    .check(matches(anyOf(isDisplayed(), not(isDisplayed()))));
+            return true;
+        } catch (Throwable t) {
+            // It must be in list mode.
+            return false;
+        }
     }
 
     public void switchToListMode() {
@@ -334,15 +333,21 @@ public class UiBot extends Bots.BaseBot {
             onView(toolbarOrSelectionBarMatcher).perform(clickAndRetryOnLongPress());
             try {
                 // Wait for the menu popup window to appear.
-                onView(withClassName(endsWith("MenuDropDownListView")))
-                        .inRoot(isPlatformPopup())
-                        .check(matches(isDisplayed()));
+                if (isUseCustomMenuEnabled()) {
+                    onView(withId(R.id.menu_recycler_view))
+                            .inRoot(isPlatformPopup())
+                            .check(matches(isDisplayed()));
+                } else {
+                    onView(withClassName(endsWith("MenuDropDownListView")))
+                            .inRoot(isPlatformPopup())
+                            .check(matches(isDisplayed()));
+                }
                 // Exit loop if the above succeeds: the popup is displayed.
                 break;
             } catch (NoMatchingViewException | NoMatchingRootException | AssertionFailedError e) {
                 if (i == MAX_ATTEMPTS) {
                     throw new AssertionError(
-                            "Failed to find menup popup after " + i + " attempts", e);
+                            "Failed to find menu popup after " + i + " attempts", e);
                 }
             }
         }
@@ -479,29 +484,14 @@ public class UiBot extends Bots.BaseBot {
         button.click();
     }
 
+    /** Waits for the dialog to disappear. */
+    public void waitForDialogToDisappear() {
+        onView(isRoot()).perform(new WaitUntilDoesNotExist(withId(android.R.id.button2), mTimeout));
+    }
+
     public UiObject findMenuLabelWithName(String label) {
         UiSelector selector = new UiSelector().text(label);
         return mDevice.findObject(selector);
-    }
-
-    UiObject2 findMenuWithName(String label) {
-        UiObject2 list = mDevice.findObject(By.clazz("android.widget.ListView"));
-        List<UiObject2> menuItems = list.getChildren();
-        Iterator<UiObject2> it = menuItems.iterator();
-
-        UiObject2 menuItem = null;
-        while (it.hasNext()) {
-            menuItem = it.next();
-            UiObject2 text = menuItem.findObject(By.text(label));
-            if (text != null) {
-                return menuItem;
-            }
-        }
-        return null;
-    }
-
-    boolean hasMenuWithName(String label) {
-        return findMenuWithName(label) != null;
     }
 
     UiObject findMenuMoreOptions() {
@@ -572,12 +562,16 @@ public class UiBot extends Bots.BaseBot {
                         withText(
                                 mContext.getString(
                                         getRes(R.string.you_are_offline_banner_message))));
-        return allOf(ViewMatchers.withId(R.id.item_root), ViewMatchers.hasDescendant(textMessage));
+        return allOf(withId(R.id.item_root), hasDescendant(textMessage));
     }
 
-    /** Asserts that the "You're offline" banner does not exist. */
+    /**
+     * Asserts that the "You're offline" banner does not exist, waiting for it to be gone from the
+     * recycler view if necessary.
+     */
     public void assertOfflineBannerDoesNotExist() {
-        onView(getOfflineBannerMatcher()).check(doesNotExist());
+        onView(withId(R.id.dir_list))
+                .perform(new WaitUntilGoneFromRecyclerView(getOfflineBannerMatcher(), mTimeout));
     }
 
     /** Asserts that the "You're offline" banner is currently visible. */
@@ -599,6 +593,24 @@ public class UiBot extends Bots.BaseBot {
                                 withText(mContext.getString(R.string.empty_trash_banner_message)),
                                 isDisplayed()))
                 .check(matches(isDisplayed()));
+    }
+
+    /**
+     * Asserts that the "Empty Trash" banner does not exist.
+     */
+    public void assertEmptyTrashBannerDoesNotExist() {
+        onView(withText(mContext.getString(R.string.empty_trash_banner_message)))
+                .check(doesNotExist());
+    }
+
+    /** Waits for the "Trash is empty" message to appear in the directory list. */
+    public void waitForTrashIsEmptyMessage() {
+        Matcher<View> trashIsEmptyMessage =
+                withText(mContext.getString(R.string.trash_page_empty_title));
+        onView(withId(R.id.dir_list))
+                .perform(
+                        new WaitUntilExistsInRecyclerView(
+                                hasDescendant(trashIsEmptyMessage), mTimeout));
     }
 
     /**

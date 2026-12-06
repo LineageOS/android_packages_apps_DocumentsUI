@@ -16,19 +16,49 @@
 
 package com.android.documentsui.base;
 
+import static android.provider.Flags.FLAG_ENABLE_FLAG_UNMOUNTABLE;
+
 import static com.google.common.truth.Truth.assertThat;
 
+import android.os.Build;
 import android.os.Bundle;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.provider.DocumentsContract.Root;
 
+import androidx.test.filters.SdkSuppress;
 import androidx.test.filters.SmallTest;
 import androidx.test.runner.AndroidJUnit4;
 
+import com.android.documentsui.flags.Flags;
+import com.android.documentsui.rules.OverrideFlagsRule;
+
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 @SmallTest
 public class RootInfoTest {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    @Rule public final OverrideFlagsRule mOverrideFlagsRule = new OverrideFlagsRule();
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
+    @RequiresFlagsEnabled(FLAG_ENABLE_FLAG_UNMOUNTABLE)
+    @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_FLAG_UNMOUNTABLE})
+    public void testIsUnmountable() {
+        RootInfo root = new RootInfo();
+        root.flags = Root.FLAG_UNMOUNTABLE;
+        assertThat(root.isUnmountable()).isTrue();
+
+        root.flags = 0;
+        assertThat(root.isUnmountable()).isFalse();
+    }
 
     @Test
     public void testEquals_sameUser() {

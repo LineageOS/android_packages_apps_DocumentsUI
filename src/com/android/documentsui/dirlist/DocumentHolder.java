@@ -114,6 +114,18 @@ public abstract class DocumentHolder
         itemView.setSelected(selected);
     }
 
+    /**
+     * Set the state_focus_ring custom drawable state for the List/Grid DocumentView. This controls
+     * the focus ring style together with the focused state.
+     */
+    public void setFocusRingActive(boolean active) {
+        if (itemView instanceof ListDocumentView) {
+            ((ListDocumentView) itemView).setFocusRingActive(active);
+        } else if (itemView instanceof GridDocumentView) {
+            ((GridDocumentView) itemView).setFocusRingActive(active);
+        }
+    }
+
     public void setEnabled(boolean enabled) {
         setEnabledRecursive(itemView, enabled);
     }

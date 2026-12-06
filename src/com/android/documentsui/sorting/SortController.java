@@ -45,9 +45,20 @@ public final class SortController {
         mTableHeaderController = tableHeaderController;
     }
 
-    public void onViewModeChanged(@ViewMode int mode) {
+    /**
+     * Called when the view mode or the root changes.
+     *
+     * @param mode current view mode.
+     * @param shouldHideHeader true if the table header should be hidden.
+     */
+    public void onViewModeChanged(@ViewMode int mode, boolean shouldHideHeader) {
         // in phone layouts we only ever have the dropdown sort controller.
         if (mTableHeaderController == null) {
+            return;
+        }
+
+        if (shouldHideHeader) {
+            mTableHeaderController.setVisibility(View.GONE);
             return;
         }
 
@@ -91,7 +102,8 @@ public final class SortController {
                         TableHeaderController.create(
                                 sortModel, activity.findViewById(getRes(R.id.table_header))));
 
-        controller.onViewModeChanged(initialMode);
+        controller.onViewModeChanged(
+                initialMode, ((BaseActivity) activity).shouldHideTableHeader());
         return controller;
     }
 

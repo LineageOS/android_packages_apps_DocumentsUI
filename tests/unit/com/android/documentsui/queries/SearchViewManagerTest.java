@@ -21,18 +21,23 @@ import static android.provider.DocumentsContract.QUERY_ARG_FILE_SIZE_OVER;
 import static android.provider.DocumentsContract.QUERY_ARG_LAST_MODIFIED_AFTER;
 import static android.provider.DocumentsContract.QUERY_ARG_MIME_TYPES;
 import static android.provider.DocumentsContract.Root.FLAG_SUPPORTS_SEARCH;
-import static android.provider.Flags.FLAG_ENABLE_DOCUMENTS_TRASH_API;
+import static android.provider.Flags.FLAG_ENABLE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API;
 
 import static com.android.documentsui.base.State.ACTION_GET_CONTENT;
+import static com.android.documentsui.flags.Flags.FLAG_LAUNCH_SEARCH_FROM_INTENT_RO;
+import static com.android.documentsui.flags.Flags.FLAG_USE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API;
 import static com.android.documentsui.flags.Flags.FLAG_USE_MATERIAL3;
+import static com.android.documentsui.flags.Flags.FLAG_USE_SEARCH_V2_READ_ONLY;
 
 import static com.google.common.truth.Truth.assertThat;
 
 import static junit.framework.Assert.assertEquals;
 import static junit.framework.Assert.assertFalse;
+import static junit.framework.Assert.assertNull;
 import static junit.framework.Assert.assertTrue;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
@@ -52,10 +57,14 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DocumentsContract;
 import android.text.TextUtils;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 
 import androidx.annotation.Nullable;
+import androidx.appcompat.widget.SearchView;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -68,6 +77,7 @@ import com.android.documentsui.base.DocumentStack;
 import com.android.documentsui.base.EventHandler;
 import com.android.documentsui.base.Providers;
 import com.android.documentsui.base.RootInfo;
+import com.android.documentsui.base.State;
 import com.android.documentsui.flags.Flags;
 import com.android.documentsui.queries.SearchViewManager.SearchManagerListener;
 import com.android.documentsui.rules.OverrideFlagsRule;
@@ -85,6 +95,7 @@ import org.junit.runner.RunWith;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -234,6 +245,36 @@ public final class SearchViewManagerTest {
         return spyRoot;
     }
 
+    private EditText setupDockedSearch() {
+        Menu menu = mock(Menu.class);
+        MenuItem searchMenuItem = mock(MenuItem.class);
+        SearchView searchView = mock(SearchView.class);
+
+        MenuItem dockedSearchItem = mock(MenuItem.class);
+        View dockedSearchView = mock(View.class);
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        EditText dockedSearchEditText = spy(new EditText(context));
+        View dockedSearchClear = mock(View.class);
+
+        when(menu.findItem(anyInt())).thenAnswer(invocation -> {
+            int id = invocation.getArgument(0);
+            if (id == R.id.option_menu_docked_search) {
+                return dockedSearchItem;
+            }
+            return searchMenuItem;
+        });
+
+        when(searchMenuItem.getActionView()).thenReturn(searchView);
+        when(dockedSearchItem.getActionView()).thenReturn(dockedSearchView);
+        when(dockedSearchView.findViewById(R.id.docked_search_text))
+                .thenReturn(dockedSearchEditText);
+        when(dockedSearchView.findViewById(R.id.docked_search_clear))
+                .thenReturn(dockedSearchClear);
+
+        mSearchViewManager.install(menu, true, false, true);
+        return dockedSearchEditText;
+    }
+
     @Test
     public void testParseQueryContent_ActionIsNotMatched_NotParseQueryContent() {
         final String queryString = "query";
@@ -252,6 +293,57 @@ public final class SearchViewManagerTest {
 
         mSearchViewManager.parseQueryContentFromIntent(intent, ACTION_GET_CONTENT);
         assertEquals(queryString, mSearchViewManager.getQueryContentFromIntent());
+    }
+
+    @Test
+    @EnableFlags({
+        FLAG_USE_SEARCH_V2_READ_ONLY,
+        FLAG_USE_MATERIAL3,
+        FLAG_LAUNCH_SEARCH_FROM_INTENT_RO
+    })
+    public void testParseQueryContent_parseSearchIntentFromLauncher() {
+        final String queryString = "query";
+        Intent intent = new Intent();
+        intent.setAction(Intent.ACTION_VIEW);
+        intent.putExtra(Intent.EXTRA_CONTENT_QUERY, queryString);
+
+        mSearchViewManager.parseQueryContentFromIntent(intent, State.ACTION_BROWSE);
+        assertEquals(queryString, mSearchViewManager.getQueryContentFromIntent());
+    }
+
+    @Test
+    @DisableFlags({FLAG_LAUNCH_SEARCH_FROM_INTENT_RO})
+    public void testParseQueryContent_ignoreSearchIntentFromLauncher() {
+        final String queryString = "query";
+        Intent intent = new Intent();
+        intent.setAction(Intent.ACTION_VIEW);
+        intent.putExtra(Intent.EXTRA_CONTENT_QUERY, queryString);
+
+        mSearchViewManager.parseQueryContentFromIntent(intent, State.ACTION_BROWSE);
+        assertNull(mSearchViewManager.getQueryContentFromIntent());
+    }
+
+    @Test
+    @EnableFlags({
+        FLAG_USE_SEARCH_V2_READ_ONLY,
+        FLAG_USE_MATERIAL3,
+        FLAG_LAUNCH_SEARCH_FROM_INTENT_RO
+    })
+    public void testInitializeSearchFromIntent() {
+        final String queryString = "query";
+        Intent intent = new Intent();
+        intent.setAction(Intent.ACTION_VIEW);
+        intent.putExtra(Intent.EXTRA_CONTENT_QUERY, queryString);
+        mSearchViewManager.parseQueryContentFromIntent(intent, State.ACTION_BROWSE);
+
+        mSearchViewManager.initializeSearchFromIntent();
+        assertEquals(queryString, mSearchViewManager.getCurrentSearch());
+
+        // Make sure SearchV2 dropdown options are visible so buildQueryArgs() uses them.
+        mSearchOptionsController.show();
+        final Bundle queryArgs = mSearchViewManager.buildQueryArgs();
+        // With ANY_TIME set, QUERY_ARG_LAST_MODIFIED_AFTER must be ABSENT.
+        assertFalse(queryArgs.containsKey(QUERY_ARG_LAST_MODIFIED_AFTER));
     }
 
     @Test
@@ -562,13 +654,12 @@ public final class SearchViewManagerTest {
 
     /** Verifies that the search chips are not displayed when the user is in the trash view. */
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @EnableFlags({
         Flags.FLAG_USE_MATERIAL3,
         Flags.FLAG_ENABLE_TRASH_FLOW_RO,
         Flags.FLAG_USE_SEARCH_V2_READ_ONLY
     })
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testTrashPage_notShowChips() throws Exception {
         RootInfo root = spy(new RootInfo());
         when(root.isTrash()).thenReturn(true);
@@ -610,6 +701,48 @@ public final class SearchViewManagerTest {
 
         mSearchViewManager.showMenu(stack);
 
+        assertTrue(mSearchMenuItem.isVisible());
+    }
+
+    @Test
+    @EnableFlags({
+        FLAG_USE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API,
+        FLAG_USE_SEARCH_V2_READ_ONLY,
+        FLAG_USE_MATERIAL3
+    })
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
+    @RequiresFlagsEnabled(FLAG_ENABLE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API)
+    public void testSupportsDocumentSubtreeSearch_subfolder_showMenu() throws Exception {
+        RootInfo root = spy(new RootInfo());
+        root.flags = FLAG_SUPPORTS_SEARCH;
+        DocumentInfo doc = new DocumentInfo();
+        doc.flags = DocumentInfo.FLAG_SUPPORTS_SUBTREE_SEARCH;
+        DocumentStack stack = new DocumentStack(root, new DocumentInfo(), doc);
+
+        mSearchViewManager.showMenu(stack);
+
+        assertTrue(mSearchMenuItem.isVisible());
+    }
+
+    @Test
+    @EnableFlags({
+        FLAG_USE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API,
+        FLAG_USE_SEARCH_V2_READ_ONLY,
+        FLAG_USE_MATERIAL3
+    })
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
+    @RequiresFlagsEnabled(FLAG_ENABLE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API)
+    public void testSupportsDocumentSubtreeSearch_subfolder_showMenuFallback() throws Exception {
+        RootInfo root = spy(new RootInfo());
+        root.flags = FLAG_SUPPORTS_SEARCH;
+        DocumentInfo doc = new DocumentInfo();
+        // The root supports search but this document doesn't
+        doc.flags = 0;
+        DocumentStack stack = new DocumentStack(root, new DocumentInfo(), doc);
+
+        mSearchViewManager.showMenu(stack);
+
+        // Search should be visible as fallback to root search even if document doesn't support it.
         assertTrue(mSearchMenuItem.isVisible());
     }
 
@@ -670,7 +803,82 @@ public final class SearchViewManagerTest {
         mSearchOptionsController.onLocationSelected(SearchLocationOption.EVERYWHERE.getValue());
         mSearchOptionsController.notifyOptionsChangeListener();
 
-        assertThat(mSearchViewManager.getSearchRoots(roots, stack)).containsExactly(externalRoot);
+        assertThat(mSearchViewManager.getSearchLocations(roots, stack))
+                .containsExactly(new SearchableLocation(externalRoot));
+    }
+
+    @Test
+    @EnableFlags({
+        FLAG_USE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API,
+        FLAG_USE_SEARCH_V2_READ_ONLY,
+        FLAG_USE_MATERIAL3
+    })
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
+    @RequiresFlagsEnabled(FLAG_ENABLE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API)
+    public void testGetSearchLocations_withChipsInSearchableFolder_returnsFolderLocation() {
+        RootInfo root = new RootInfo();
+        root.authority = "auth";
+        root.rootId = "root";
+        root.flags = FLAG_SUPPORTS_SEARCH;
+
+        DocumentInfo doc = new DocumentInfo();
+        doc.authority = "auth";
+        doc.documentId = "doc";
+        doc.flags = DocumentInfo.FLAG_SUPPORTS_SUBTREE_SEARCH;
+
+        DocumentStack stack = new DocumentStack(root, doc);
+
+        // Mock that a chip is checked
+        when(mSearchChipViewManager.hasCheckedItems()).thenReturn(true);
+
+        // Update the current root/stack in search manager
+        mSearchViewManager.setCurrentRoot(stack);
+
+        Collection<RootInfo> roots = Collections.singletonList(root);
+        Collection<SearchableLocation> locations =
+                mSearchViewManager.getSearchLocations(roots, stack);
+
+        assertThat(locations).hasSize(1);
+        SearchableLocation location = locations.iterator().next();
+        assertEquals(root, location.getRootInfo());
+        assertEquals(doc, location.getDocumentInfoForSubtree());
+    }
+
+    @Test
+    @EnableFlags({
+        FLAG_USE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API,
+        FLAG_USE_SEARCH_V2_READ_ONLY,
+        FLAG_USE_MATERIAL3
+    })
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
+    @RequiresFlagsEnabled(FLAG_ENABLE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API)
+    public void testGetSearchLocations_withChipsInNonSearchableFolder_returnsRootLocation() {
+        RootInfo root = new RootInfo();
+        root.authority = "auth";
+        root.rootId = "root";
+        root.flags = FLAG_SUPPORTS_SEARCH;
+
+        DocumentInfo doc = new DocumentInfo();
+        doc.authority = "auth";
+        doc.documentId = "doc";
+        doc.flags = 0; // No search support
+
+        DocumentStack stack = new DocumentStack(root, doc);
+
+        // Mock that a chip is checked
+        when(mSearchChipViewManager.hasCheckedItems()).thenReturn(true);
+
+        // Update the current root/stack in search manager
+        mSearchViewManager.setCurrentRoot(stack);
+
+        Collection<RootInfo> roots = Collections.singletonList(root);
+        Collection<SearchableLocation> locations =
+                mSearchViewManager.getSearchLocations(roots, stack);
+
+        assertThat(locations).hasSize(1);
+        SearchableLocation location = locations.iterator().next();
+        assertEquals(root, location.getRootInfo());
+        assertEquals(null, location.getDocumentInfoForSubtree());
     }
 
     @Test
@@ -683,5 +891,28 @@ public final class SearchViewManagerTest {
 
         mSearchViewManager.cancelSearch();
         assertThat(mSearchViewManager.getCurrentSearch()).isNull();
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_USE_SEARCH_V2_READ_ONLY, FLAG_USE_MATERIAL3})
+    public void testQueryClearedAndFocusLostWhenDockedSearchCancelled() {
+        EditText dockedSearchEditText = setupDockedSearch();
+        dockedSearchEditText.setText("query");
+        doReturn(true).when(dockedSearchEditText).hasFocus();
+
+        assertTrue(mSearchViewManager.cancelSearch());
+
+        assertEquals("", dockedSearchEditText.getText().toString());
+        verify(dockedSearchEditText).clearFocus();
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_USE_SEARCH_V2_READ_ONLY, FLAG_USE_MATERIAL3})
+    public void testNoChangesReportedOnCancellingEmptyDockedSearch() {
+        EditText dockedSearchEditText = setupDockedSearch();
+        dockedSearchEditText.setText("");
+        doReturn(false).when(dockedSearchEditText).hasFocus();
+
+        assertFalse(mSearchViewManager.cancelSearch());
     }
 }

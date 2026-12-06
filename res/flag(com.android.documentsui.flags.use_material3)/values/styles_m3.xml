@@ -116,6 +116,7 @@
         <item name="android:minWidth">@dimen/button_touch_size_m3</item>
     </style>
 
+    <!-- Remove this after use_custom_menu flag is fully launched. -->
     <style name="OverflowMenuStyleM3" parent="@style/Widget.Material3.PopupMenu.Overflow">
         <item name="android:overlapAnchor">false</item>
     </style>
@@ -192,7 +193,7 @@
 
     <style name="DrawerItemStyle" parent="">
         <item name="android:paddingStart">16dp</item>
-        <item name="android:paddingEnd">4dp</item>
+        <item name="android:paddingEnd">0dp</item>
         <item name="android:background">@drawable/root_item_background_m3</item>
     </style>
 
@@ -244,6 +245,7 @@
 
     <style name="JobProgressPanelStyle" parent="@style/Widget.Material3.CardView.Filled">
         <item name="cardBackgroundColor">?attr/colorSurfaceDim</item>
+        <item name="cardElevation">@dimen/job_progress_panel_elevation</item>
     </style>
 
     <style name="JobProgressItemCardStyle" parent="@style/Widget.Material3.CardView.Filled">
@@ -293,6 +295,7 @@
         <item name="android:layout_marginBottom">4dp</item>
         <item name="strokeWidth">0dp</item>
         <item name="cardBackgroundColor">?attr/colorSurfaceContainerLow</item>
+        <item name="cardCornerRadius">@dimen/banner_corner_radius_m3</item>
     </style>
 
     <style name="PickDialogAnimation">
@@ -310,5 +313,26 @@
         the trigger app).
         -->
         <item name="android:activityOpenExitAnimation">@anim/pick_dialog_prev_activity_exit</item>
+    </style>
+
+    <style name="SearchChipRowArrowContainerStyle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/chip_bar_arrow_gradient</item>
+        <item name="android:layout_centerVertical">true</item>
+        <item name="android:paddingLeft">@dimen/docked_searchbar_icon_padding</item>
+        <item name="android:paddingRight">@dimen/docked_searchbar_icon_padding</item>
+        <item name="android:paddingTop">0dp</item>
+        <item name="android:paddingBottom">0dp</item>
+    </style>
+
+    <style name="SearchChipRowArrowButtonStyle" parent="@style/Widget.Material3.Button.IconButton">
+        <item name="iconGravity">textStart</item>
+        <item name="android:layout_width">@dimen/button_touch_size</item>
+        <item name="android:layout_height">@dimen/button_touch_size</item>
+        <item name="icon">@drawable/ic_chip_bar_arrow</item>
+        <item name="iconTint">?attr/colorOnSurfaceVariant</item>
+        <item name="android:text">@null</item>
+        <item name="android:visibility">gone</item>
     </style>
 </resources>

@@ -19,7 +19,6 @@ package com.android.documentsui
 import android.os.Build
 import android.platform.test.annotations.DisableFlags
 import android.platform.test.annotations.EnableFlags
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.provider.DocumentsContract.Document
 import androidx.test.filters.SdkSuppress
@@ -78,8 +77,7 @@ class ActivityConfigTest {
         }
 
         @Test
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-        @RequiresFlagsEnabled(android.provider.Flags.FLAG_ENABLE_SYNC_STATE)
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
         @EnableFlags(Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3)
         fun testIsDocumentEnabled() {
             var doc = DocumentInfo()
@@ -195,8 +193,7 @@ class ActivityConfigTest {
         }
 
         @Test
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-        @RequiresFlagsEnabled(android.provider.Flags.FLAG_ENABLE_SYNC_STATE)
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
         @DisableFlags(Flags.FLAG_CLOUD_FEATURES)
         fun testIsDocumentEnabled_featureFlagDisabled() {
             var doc = DocumentInfo()
@@ -208,8 +205,7 @@ class ActivityConfigTest {
         }
 
         @Test
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-        @RequiresFlagsEnabled(android.provider.Flags.FLAG_ENABLE_SYNC_STATE)
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
         @EnableFlags(Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3)
         fun testIsContentAvailable_folder() {
             var doc = DocumentInfo()

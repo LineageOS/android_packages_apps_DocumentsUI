@@ -20,17 +20,21 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.documentsui.JobPanelViewModel.MenuIconState
 import com.android.documentsui.JobPanelViewModel.ProgressViewModel
+import com.android.documentsui.base.DocumentStack
+import com.android.documentsui.flags.Flags.FLAG_ENABLE_EJECT_CONFIRMATION
 import com.android.documentsui.flags.Flags.FLAG_USE_MATERIAL3
 import com.android.documentsui.flags.Flags.FLAG_VISUAL_SIGNALS_RO
 import com.android.documentsui.rules.OverrideFlagsRule
 import com.android.documentsui.services.FileOperationService
 import com.android.documentsui.services.Job
 import com.android.documentsui.testing.MutableJobProgress
+import com.android.documentsui.testing.Roots
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -315,5 +319,96 @@ class JobPanelViewModelTest {
 
         // There are no more jobs, so the icon should be invisible.
         assertEquals(MenuIconState.INVISIBLE, menuIconUpdates.last())
+    }
+
+    @Test
+    @EnableFlags(FLAG_ENABLE_EJECT_CONFIRMATION)
+    fun testIsRootBusy() {
+        val viewModel = JobPanelViewModel()
+        val root1 = Roots.create("root1")
+        val root2 = Roots.create("root2")
+
+        // Initial state: not busy
+        assertFalse(viewModel.isRootBusy(root1))
+
+        val progress1 =
+            MutableJobProgress(
+                id = "Job1",
+                operationType = FileOperationService.OPERATION_COPY,
+                state = Job.STATE_SET_UP,
+                numFiles = 1,
+                hasFailures = false,
+                destination = DocumentStack(root1),
+            )
+
+        // Active job on root1: busy
+        viewModel.updateProgress(listOf(progress1).toJobProgressList())
+        assertTrue(viewModel.isRootBusy(root1))
+        assertFalse(viewModel.isRootBusy(root2))
+
+        // Completed job on root1: not busy
+        progress1.state = Job.STATE_COMPLETED
+        viewModel.updateProgress(listOf(progress1).toJobProgressList())
+        assertFalse(viewModel.isRootBusy(root1))
+
+        // Multiple jobs: busy if at least one is active
+        val progress2 =
+            MutableJobProgress(
+                id = "Job2",
+                operationType = FileOperationService.OPERATION_COPY,
+                state = Job.STATE_STARTED,
+                numFiles = 1,
+                hasFailures = false,
+                destination = DocumentStack(root1),
+            )
+        viewModel.updateProgress(listOf(progress1, progress2).toJobProgressList())
+        assertTrue(viewModel.isRootBusy(root1))
+    }
+
+    @Test
+    fun testToggleExpandedPreservesShowInFolderState() {
+        val viewModel = JobPanelViewModel()
+
+        val root = com.android.documentsui.base.RootInfo()
+        root.authority = "test_authority"
+
+        val progress1 =
+            MutableJobProgress(
+                id = "Job1",
+                operationType = FileOperationService.OPERATION_COPY,
+                state = Job.STATE_CREATED,
+                numFiles = 1,
+                hasFailures = false,
+                destination = com.android.documentsui.base.DocumentStack(root, emptyList()),
+            )
+
+        viewModel.updateProgress(listOf(progress1).toJobProgressList())
+
+        // Ensure state is initially UNKNOWN
+        assertEquals(
+            JobPanelViewModel.ShowInFolderState.UNKNOWN,
+            viewModel.currentJobs["Job1"]?.showInFolderState,
+        )
+
+        // Set the state via cache (which triggers a viewmodel update)
+        viewModel.setShowInFolderState(
+            "test_authority",
+            JobPanelViewModel.ShowInFolderState.SUPPORTED,
+        )
+
+        // Verify the state is updated
+        assertEquals(
+            JobPanelViewModel.ShowInFolderState.SUPPORTED,
+            viewModel.currentJobs["Job1"]?.showInFolderState,
+        )
+
+        // Act: Toggle expanded
+        viewModel.toggleExpanded("Job1")
+
+        // Assert: Ensure state is preserved after expanding
+        assertEquals(
+            JobPanelViewModel.ShowInFolderState.SUPPORTED,
+            viewModel.currentJobs["Job1"]?.showInFolderState,
+        )
     }
 }

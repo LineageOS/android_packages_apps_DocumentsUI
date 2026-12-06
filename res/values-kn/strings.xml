@@ -17,6 +17,7 @@
 <resources xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="missing_rename_error" msgid="9098952207447981103">"ನೀವು ಇದನ್ನು ಮರುಹೆಸರಿಸಬೇಕಾಗುತ್ತದೆ"</string>
+    <string name="empty_string_rename_error" msgid="2758796092556148316">"ಹೆಸರನ್ನು ನಮೂದಿಸಿ"</string>
     <string name="hidden_file_rename_warning" msgid="5427365657393208836">"ಫೈಲ್‌ಗಳು. ಅವರ ಹೆಸರಿನ ಆರಂಭದಲ್ಲಿರುವ ಅಕ್ಷರಗಳನ್ನು ಮರೆಮಾಡಲಾಗಿದೆ"</string>
     <string name="rename_invalid_character" msgid="5795828095376129943">"ಅಮಾನ್ಯ ಅಕ್ಷರ: "</string>
     <string name="add_folder_name_error" msgid="6014615052491406810">"ನೀವು ಫೋಲ್ಡರ್‌ನ ಹೆಸರನ್ನು ಸೇರಿಸಬೇಕಾಗುತ್ತದೆ"</string>
@@ -27,8 +28,8 @@
     <string name="summary_consent_title" msgid="649526095415341516"></string>
     <string name="summary_consent_message" msgid="5608129539202973666"></string>
     <string name="summary_consent_ok_button" msgid="7813177426978382632">"ಆನ್ ಮಾಡಿ"</string>
-    <string name="summary_consent_cancel_button" msgid="2971058893677958570">"ಪುನಃ ನನ್ನನ್ನು ಕೇಳಬೇಡಿ"</string>
-    <string name="summary_consent_remind_later_button" msgid="1499532238918418225">"ಈಗ ಬೇಡ"</string>
+    <string name="summary_consent_cancel_button" msgid="2040886337024654711">"ಬೇಡ"</string>
+    <string name="summary_consent_remind_later_button" msgid="696862535537336103">"ನಂತರ ಪುನಃ ಕೇಳಿ"</string>
     <!-- no translation found for launcher_label (799410258349837668) -->
     <skip />
     <string name="title_open" msgid="3165686459158020921">"ಇಲ್ಲಿಂದ ತೆರೆಯಿರಿ"</string>
@@ -45,7 +46,7 @@
     <string name="menu_save" msgid="5195367497138965168">"ಸೇವ್ ಮಾಡಿ"</string>
     <string name="menu_share" msgid="4307140947108068356">"ಹಂಚಿಕೊಳ್ಳಿ"</string>
     <string name="menu_delete" msgid="1022254131543256626">"ಅಳಿಸಿ"</string>
-    <string name="menu_permanently_delete" msgid="7144967435018939304">"ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಿ"</string>
+    <string name="menu_permanently_delete" msgid="981952018203371863">"ಅಳಿಸಿ"</string>
     <string name="menu_move_to_trash" msgid="1809017212900920775">"ಟ್ರ್ಯಾಶ್‌ಗೆ ಸರಿಸಿ"</string>
     <string name="menu_restore_from_trash" msgid="6335501796145576127">"ಮರುಸ್ಥಾಪಿಸಿ"</string>
     <string name="menu_select_all" msgid="7600576812185570403">"ಎಲ್ಲವನ್ನೂ ಆಯ್ಕೆಮಾಡಿ"</string>
@@ -62,6 +63,7 @@
     <string name="menu_browse" msgid="6007716414766674967">"ಬ್ರೌಸ್ ಮಾಡಿ"</string>
     <string name="menu_rename" msgid="1883113442688817554">"ಮರುಹೆಸರಿಸು"</string>
     <string name="menu_inspect" msgid="7279855349299446224">"ಮಾಹಿತಿಯನ್ನು ಪಡೆಯಿರಿ"</string>
+    <string name="menu_preview" msgid="3341023513495462000">"ಪೂರ್ವವೀಕ್ಷಣೆ"</string>
     <string name="menu_show_hidden_files" msgid="5140676344684492769">"ಮರೆಮಾಡಿದ ಫೈಲ್‌ಗಳನ್ನು ತೋರಿಸಿ"</string>
     <string name="menu_hide_hidden_files" msgid="5654495713350153702">"ಮರೆಮಾಡಿದ ಫೈಲ್‌ ತೋರಿಸಬೇಡಿ"</string>
     <string name="menu_refresh" msgid="1724946627254685997">"ರಿಫ್ರೆಶ್ ಮಾಡಿ"</string>
@@ -117,9 +119,9 @@
     <string name="profile_quiet_mode_error_title" msgid="7126962749634841843">"<xliff:g id="PROFILE">%1$s</xliff:g> ಆ್ಯಪ್‌ಗಳನ್ನು ವಿರಾಮಗೊಳಿಸಲಾಗಿದೆ"</string>
     <string name="profile_quiet_mode_button" msgid="6791235010992920102">"<xliff:g id="PROFILE">%1$s</xliff:g> ಆ್ಯಪ್‌ಗಳನ್ನು ಆನ್ ಮಾಡಿ"</string>
     <string name="cant_select_work_files_error_title" msgid="6688716319549644354">"ಉದ್ಯೋಗದ ಫೈಲ್‌ಗಳನ್ನು ಆಯ್ಕೆ ಮಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ"</string>
-    <string name="cant_select_work_files_error_message" msgid="683480676150690641">"ವೈಯಕ್ತಿಕ ಆ್ಯಪ್ ಒಂದರಿಂದ ಉದ್ಯೋಗದ ಫೈಲ್‌ಗಳನ್ನು ಪ್ರವೇಶಿಸಲು ನಿಮ್ಮ ಐಟಿ ನಿರ್ವಾಹಕರು ನಿಮಗೆ ಅನುಮತಿಸುವುದಿಲ್ಲ"</string>
+    <string name="cant_select_work_files_error_message" msgid="683480676150690641">"ವೈಯಕ್ತಿಕ ಆ್ಯಪ್ ಒಂದರಿಂದ ಉದ್ಯೋಗದ ಫೈಲ್‌ಗಳನ್ನು ಆ್ಯಕ್ಸೆಸ್ ಮಾಡಲು ನಿಮ್ಮ ಐಟಿ ನಿರ್ವಾಹಕರು ನಿಮಗೆ ಅನುಮತಿಸುವುದಿಲ್ಲ"</string>
     <string name="cant_select_personal_files_error_title" msgid="3200697170148617742">"ವೈಯಕ್ತಿಕ ಫೈಲ್‌ಗಳನ್ನು ಆಯ್ಕೆ ಮಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ"</string>
-    <string name="cant_select_personal_files_error_message" msgid="4105905035459118209">"ಕೆಲಸಕ್ಕೆ ಸಂಬಂಧಿಸಿದ ಆ್ಯಪ್‌ ಒಂದರಿಂದ ವೈಯಕ್ತಿಕ ಫೈಲ್‌ಗಳನ್ನು ಪ್ರವೇಶಿಸಲು ನಿಮ್ಮ ಐಟಿ ನಿರ್ವಾಹಕರು ನಿಮಗೆ ಅನುಮತಿಸುವುದಿಲ್ಲ"</string>
+    <string name="cant_select_personal_files_error_message" msgid="4105905035459118209">"ಕೆಲಸಕ್ಕೆ ಸಂಬಂಧಿಸಿದ ಆ್ಯಪ್‌ ಒಂದರಿಂದ ವೈಯಕ್ತಿಕ ಫೈಲ್‌ಗಳನ್ನು ಆ್ಯಕ್ಸೆಸ್ ಮಾಡಲು ನಿಮ್ಮ ಐಟಿ ನಿರ್ವಾಹಕರು ನಿಮಗೆ ಅನುಮತಿಸುವುದಿಲ್ಲ"</string>
     <string name="cant_select_cross_profile_files_error_title" msgid="17010948874969413">"<xliff:g id="PROFILE">%1$s</xliff:g> ಫೈಲ್‌ಗಳನ್ನು ಆಯ್ಕೆ ಮಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ"</string>
     <string name="cant_select_cross_profile_files_error_message" msgid="3815829574883844944">"ನಿಮ್ಮ IT ನಿರ್ವಾಹಕರು <xliff:g id="PROFILE_1">%2$s</xliff:g> ಆ್ಯಪ್‌ನಿಂದ <xliff:g id="PROFILE_0">%1$s</xliff:g> ಫೈಲ್‌ಗಳನ್ನು ಆ್ಯಕ್ಸೆಸ್ ಮಾಡಲು ನಿಮಗೆ ಅನುಮತಿಸುವುದಿಲ್ಲ"</string>
     <string name="cant_save_to_work_error_title" msgid="1351323070040641358">"ಉದ್ಯೋಗ ಪ್ರೊಫೈಲ್‌ಗೆ ಉಳಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ"</string>
@@ -149,6 +151,7 @@
     <string name="no_application_dialog_message" msgid="5444094365658346573">"ಯಾವುದೇ ಬೆಂಬಲಿತ ಆ್ಯಪ್‌ಗಳನ್ನು ಇನ್‌ಸ್ಟಾಲ್‌ ಮಾಡಿಲ್ಲ. Play Store ನಿಂದ ಒಂದನ್ನು ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಲು ಪ್ರಯತ್ನಿಸಿ."</string>
     <string name="no_application_dialog_button" msgid="5317480122655874659">"Play Store  ಹುಡುಕಿ"</string>
     <string name="share_via" msgid="8725082736005677161">"ಈ ಮೂಲಕ ಹಂಚಿಕೊಳ್ಳಿ"</string>
+    <string name="homescreen_operations_notification_label" msgid="216955963017815961">"ಹೋಮ್ ಸ್ಕ್ರೀನ್‌ನಲ್ಲಿರುವ ಫೈಲ್‌ಗಳು"</string>
     <string name="copy_notification_title" msgid="52256435625098456">"ಫೈಲ್‌ಗಳನ್ನು ನಕಲಿಸಲಾಗುತ್ತಿದೆ"</string>
     <string name="compress_notification_title" msgid="6830195148113751021">"ಫೈಲ್‌ ಕುಗ್ಗಿಸಲಾಗುತ್ತಿದೆ"</string>
     <string name="zip_notification_title" msgid="2858653527172763548">"ಫೈಲ್‌ ಜಿಪ್ ಮಾಡಲಾಗುತ್ತಿದೆ"</string>
@@ -263,11 +266,14 @@
     <string name="job_progress_panel_title" msgid="1640388840961608168">"ಫೈಲ್ ಪ್ರಗತಿ"</string>
     <string name="job_progress_panel_dismiss_all" msgid="5858398094668912463">"ಎಲ್ಲವನ್ನು ವಜಾಗೊಳಿಸಿ"</string>
     <string name="job_progress_item_completed" msgid="3933347715328014840">"ಪೂರ್ಣಗೊಂಡಿದೆ"</string>
+    <string name="job_progress_item_failed" msgid="9045663083185427837">"ವಿಫಲವಾಗಿದೆ"</string>
     <string name="job_progress_item_canceled" msgid="8915289522101993231">"ರದ್ದುಮಾಡಲಾಗಿದೆ"</string>
     <string name="job_progress_item_see_details" msgid="2069387639574541325">"ವಿವರಗಳನ್ನು ನೋಡಿ"</string>
     <string name="job_progress_item_byte_progress" msgid="5457665342067136443">"<xliff:g id="TOTALBYTES">%2$s</xliff:g> ರಲ್ಲಿ <xliff:g id="CURRENTBYTES">%1$s</xliff:g>"</string>
     <string name="copy_completed" msgid="3749037014674785400">"ಕಾಪಿ ಮಾಡಲಾಗಿದೆ"</string>
+    <string name="copy_completed_with_skipped" msgid="2074747401321923428">"{count,plural, =1{1 ಫೈಲ್ ಅನ್ನು ಸ್ಕಿಪ್ ಮಾಡುವುದರೊಂದಿಗೆ ಕಾಪಿ ಪೂರ್ಣಗೊಂಡಿದೆ.}one{# ಫೈಲ್‌ಗಳನ್ನು ಸ್ಕಿಪ್ ಮಾಡುವುದರೊಂದಿಗೆ ಕಾಪಿ ಪೂರ್ಣಗೊಂಡಿದೆ.}other{# ಫೈಲ್‌ಗಳನ್ನು ಸ್ಕಿಪ್ ಮಾಡುವುದರೊಂದಿಗೆ ಕಾಪಿ ಪೂರ್ಣಗೊಂಡಿದೆ.}}"</string>
     <string name="move_completed" msgid="3981250605092729273">"ಸ್ಥಳಾಂತರಗೊಂಡಿದೆ"</string>
+    <string name="move_completed_with_skipped" msgid="2193540070385616554">"{count,plural, =1{1 ಫೈಲ್ ಅನ್ನು ಸ್ಕಿಪ್ ಮಾಡುವುದರೊಂದಿಗೆ ಮೂವ್ ಮಾಡುವಿಕೆ ಪೂರ್ಣಗೊಂಡಿದೆ.}one{# ಫೈಲ್‌ಗಳನ್ನು ಸ್ಕಿಪ್ ಮಾಡುವುದರೊಂದಿಗೆ ಮೂವ್ ಮಾಡುವಿಕೆ ಪೂರ್ಣಗೊಂಡಿದೆ.}other{# ಫೈಲ್‌ಗಳನ್ನು ಸ್ಕಿಪ್ ಮಾಡುವುದರೊಂದಿಗೆ ಮೂವ್ ಮಾಡುವಿಕೆ ಪೂರ್ಣಗೊಂಡಿದೆ.}}"</string>
     <string name="delete_completed" msgid="4149401155614626199">"ಅಳಿಸಲಾಗಿದೆ"</string>
     <string name="compress_completed" msgid="6522047921428919799">"ಜಿಪ್ ಮಾಡಲಾಗಿದೆ"</string>
     <string name="extract_completed" msgid="8824595789915249972">"ಎಕ್ಸ್‌ಟ್ರ್ಯಾಕ್ಟ್ ಮಾಡಲಾಗಿದೆ"</string>
@@ -280,6 +286,16 @@
     <string name="extract_failed" msgid="8372397499452831323">"ಎಕ್ಸ್‌ಟ್ರ್ಯಾಕ್ಟ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ"</string>
     <string name="trash_failed" msgid="4655759218201171408">"ಟ್ರ್ಯಾಶ್ ಮಾಡಲಾಗಲಿಲ್ಲ"</string>
     <string name="restore_failed" msgid="1967876571708544126">"ಮರುಸ್ಥಾಪಿಸಲಾಗಲಿಲ್ಲ"</string>
+    <string name="pasted_announcement" msgid="4207907416308911424">"ಐಟಂಗಳನ್ನು ಪೇಸ್ಟ್ ಮಾಡಲಾಗಿದೆ"</string>
+    <string name="moved_announcement" msgid="6288639145039009481">"ಐಟಂಗಳನ್ನು ಸರಿಸಲಾಗಿದೆ"</string>
+    <string name="deleted_announcement" msgid="9223114041456144122">"ಐಟಂಗಳನ್ನು ಅಳಿಸಲಾಗಿದೆ"</string>
+    <string name="zipped_announcement" msgid="2927367965988919341">"ಐಟಂಗಳನ್ನು ಜಿಪ್ ಮಾಡಲಾಗಿದೆ"</string>
+    <string name="extracted_announcement" msgid="2060181752878692274">"ಐಟಂ ಎಕ್ಸ್‌ಟ್ರ್ಯಾಕ್ಟ್ ಮಾಡಲಾಗಿದೆ"</string>
+    <string name="paste_failed_announcement" msgid="2596582402385689243">"ಐಟಂ ಪೇಸ್ಟ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ"</string>
+    <string name="move_failed_announcement" msgid="1492255379875813662">"ಐಟಂ ಸರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ."</string>
+    <string name="delete_failed_announcement" msgid="8070812303844415565">"ಐಟಂಗಳನ್ನು ಅಳಿಸಲಾಗಲಿಲ್ಲ"</string>
+    <string name="zip_failed_announcement" msgid="2489055640343814484">"ಐಟಂಗಳನ್ನು ಜಿಪ್ ಮಾಡಲು ಆಗಲಿಲ್ಲ"</string>
+    <string name="extract_failed_announcement" msgid="7344310239548781802">"ಐಟಂ ಎಕ್ಸ್‌ಟ್ರ್ಯಾಕ್ಟ್ ಆಗಲಿಲ್ಲ"</string>
     <string name="expand_label" msgid="5683357671239615207">"ವಿಸ್ತೃತಗೊಳಿಸಿ"</string>
     <string name="collapse_label" msgid="4530974883269531062">"ಕುಗ್ಗಿಸಿ"</string>
     <string name="open_external_dialog_request" msgid="8173558471322861268">"<xliff:g id="STORAGE"><i>^3</i></xliff:g> ರಲ್ಲಿ <xliff:g id="DIRECTORY"><i>^2</i></xliff:g> ಡೈರೆಕ್ಟರಿಗೆ <xliff:g id="APPNAME"><b>^1</b></xliff:g> ಆ್ಯಕ್ಸೆಸ್ ನೀಡುವುದೇ?"</string>
@@ -297,6 +313,7 @@
     <string name="document_long_click_action" msgid="3789836661597702666">"ಆಯ್ಕೆಮಾಡಿ"</string>
     <string name="selected_document_long_click_action" msgid="666372407184527109">"ಡ್ರ್ಯಾಗ್ ಮಾಡಿ"</string>
     <string name="document_long_click_action_picker" msgid="943888101827856784">"ಹಲವು ಆಯ್ಕೆಮಾಡಿ"</string>
+    <string name="document_context_menu_action" msgid="24442745128358262">"ಸಂದರ್ಭದ ಮೆನು ತೆರೆಯಿರಿ"</string>
     <plurals name="elements_dragged" formatted="false" msgid="5932571296037626279">
       <item quantity="one"><xliff:g id="COUNT_1">%1$d</xliff:g> ಐಟಂಗಳು</item>
       <item quantity="other"><xliff:g id="COUNT_1">%1$d</xliff:g> ಐಟಂಗಳು</item>
@@ -304,6 +321,10 @@
     <string name="delete_forever_dialog_title" msgid="799779565921010957">"ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಬೇಕೆ?"</string>
     <string name="delete_forever_confirmation_message" msgid="514849549688443881">"{count,plural, =1{“<xliff:g id="NAME">{name}</xliff:g>” ಅನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲಾಗುತ್ತದೆ. ಇದನ್ನು ರದ್ದುಮಾಡಲು ಸಾಧ್ಯವಾಗುವುದಿಲ್ಲ.}one{# ಐಟಂಗಳನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲಾಗುತ್ತದೆ. ಇದನ್ನು ರದ್ದುಮಾಡಲು ಸಾಧ್ಯವಾಗುವುದಿಲ್ಲ.}other{# ಐಟಂಗಳನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲಾಗುತ್ತದೆ. ಇದನ್ನು ರದ್ದುಮಾಡಲು ಸಾಧ್ಯವಾಗುವುದಿಲ್ಲ.}}"</string>
     <string name="delete_forever_from_trash_confirmation_message" msgid="2152471525710826703">"{count,plural, =1{“<xliff:g id="NAME">{name}</xliff:g>” ಅನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲಾಗುತ್ತದೆ. ಇದನ್ನು ರದ್ದುಮಾಡಲು ಸಾಧ್ಯವಾಗುವುದಿಲ್ಲ.}one{ಟ್ರ್ಯಾಶ್‌ನಲ್ಲಿರುವ # ಐಟಂಗಳನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲಾಗುತ್ತದೆ. ಇದನ್ನು ರದ್ದುಮಾಡಲು ಸಾಧ್ಯವಾಗುವುದಿಲ್ಲ.}other{ಟ್ರ್ಯಾಶ್‌ನಲ್ಲಿರುವ # ಐಟಂಗಳನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲಾಗುತ್ತದೆ. ಇದನ್ನು ರದ್ದುಮಾಡಲು ಸಾಧ್ಯವಾಗುವುದಿಲ್ಲ.}}"</string>
+    <string name="delete_confirmation_title_non_local_roots" msgid="4495498157364082591">"{count,plural, =1{ಐಟಂ ಅನ್ನು ಅಳಿಸಬೇಕೇ?}one{ಐಟಂಗಳನ್ನು ಅಳಿಸಬೇಕೆ?}other{ಐಟಂಗಳನ್ನು ಅಳಿಸಬೇಕೆ?}}"</string>
+    <string name="delete_confirmation_message_non_local_roots" msgid="2436874284470655082">"{count,plural, =1{“<xliff:g id="NAME">{name}</xliff:g>” ಅನ್ನು ಎಲ್ಲಿ ಸಂಗ್ರಹಿಸಲಾಗಿದೆ ಎಂಬುದನ್ನು ಅವಲಂಬಿಸಿ, ಅದನ್ನು ಟ್ರ್ಯಾಶ್‌ಗೆ ಸರಿಸಲಾಗುತ್ತದೆ ಅಥವಾ ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲಾಗುತ್ತದೆ.}one{# ಐಟಂಗಳನ್ನು ಎಲ್ಲಿ ಸಂಗ್ರಹಿಸಲಾಗಿದೆ ಎಂಬುದನ್ನು ಅವಲಂಬಿಸಿ, ಅದನ್ನು ಟ್ರ್ಯಾಶ್‌ಗೆ ಸರಿಸಲಾಗುತ್ತದೆ ಅಥವಾ ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲಾಗುತ್ತದೆ.}other{# ಐಟಂಗಳನ್ನು ಎಲ್ಲಿ ಸಂಗ್ರಹಿಸಲಾಗಿದೆ ಎಂಬುದನ್ನು ಅವಲಂಬಿಸಿ, ಅದನ್ನು ಟ್ರ್ಯಾಶ್‌ಗೆ ಸರಿಸಲಾಗುತ್ತದೆ ಅಥವಾ ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲಾಗುತ್ತದೆ.}}"</string>
+    <string name="committal_deletion_dialog_action_button" msgid="4629291448726548316">"ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಿ"</string>
+    <string name="non_committal_deletion_dialog_action_button" msgid="7263211436244133340">"ಅಳಿಸಿ"</string>
     <string name="images_shortcut_label" msgid="2545168016070493574">"ಚಿತ್ರಗಳು"</string>
     <string name="archive_loading_failed" msgid="7243436722828766996">"ಬ್ರೌಸಿಂಗ್‌ಗಾಗಿ ಆರ್ಕೈವ್ ಅನ್ನು ತೆರೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ. ಫೈಲ್ ದೋಷಪೂರಿತವಾಗಿದೆ ಅಥವಾ ಬೆಂಬಲಿಸದ ಸ್ವರೂಪದಲ್ಲಿರಬಹುದು."</string>
     <string name="name_conflict" msgid="28407269328862986">"ಈ ಹೆಸರಿನ ಫೈಲ್‌ ಈಗಾಗಲೇ ಅಸ್ತಿತ್ವದಲ್ಲಿದೆ."</string>
@@ -359,11 +380,15 @@
     <string name="search_bar_clear" msgid="2072000748823434188">"ಪಠ್ಯ ತೆರವುಗೊಳಿಸಿ"</string>
     <string name="search_location_root_folder" msgid="4280523560213522303">"ಮೂಲ ಫೋಲ್ಡರ್"</string>
     <string name="search_location_everywhere" msgid="747799487494833887">"ಎಲ್ಲೆಲ್ಲೂ"</string>
+    <string name="search_location_this_folder" msgid="6458835123175563013">"ಈ ಫೋಲ್ಡರ್"</string>
     <string name="search_last_modified_any_time" msgid="6027501367865939696">"ಯಾವುದೇ ಸಮಯದಲ್ಲಿ"</string>
     <string name="search_last_modified_1_day" msgid="7775353928859139915">"ಇಂದು"</string>
     <string name="search_last_modified_2_days" msgid="7885735119033678756">"ನಿನ್ನೆ"</string>
-    <string name="search_last_modified_7_days" msgid="7634290601544418836">"ಕಳೆದ ವಾರ"</string>
-    <string name="search_last_modified_30_days" msgid="4936787546211708940">"ಕಳೆದ ತಿಂಗಳು"</string>
+    <string name="search_last_modified_7_days" msgid="2196848438553364656">"ಕಳೆದ 7 ದಿನಗಳು"</string>
+    <string name="search_last_modified_last_week" msgid="4091781619567116170">"ಕಳೆದ ವಾರ"</string>
+    <string name="search_last_modified_30_days" msgid="1908328924623630931">"ಕಳೆದ 30 ದಿನಗಳು"</string>
+    <string name="search_last_modified_last_month" msgid="2599783690911771529">"ಕಳೆದ ತಿಂಗಳು"</string>
+    <string name="search_last_modified_this_year" msgid="7255990517864657031">"ಈ ವರ್ಷ"</string>
     <string name="search_last_modified_365_days" msgid="7147134152974373466">"ಕಳೆದ ವರ್ಷ"</string>
     <string name="search_file_type_all" msgid="6613664493134355781">"ಎಲ್ಲಾ ಪ್ರಕಾರಗಳು"</string>
     <string name="delete_search_history" msgid="2202015025607694515">"ಹುಡುಕಾಟ ಇತಿಹಾಸವನ್ನು ಅಳಿಸಿ <xliff:g id="TEXT">%1$s</xliff:g>"</string>
@@ -378,6 +403,7 @@
     <string name="peek_no_preview" msgid="8717084152736749464">"ಯಾವುದೇ ಪೂರ್ವವೀಕ್ಷಣೆ ಲಭ್ಯವಿಲ್ಲ"</string>
     <string name="peek_metadata_header_title" msgid="6196387248590120756">"ವಿವರಗಳು"</string>
     <string name="peek_metadata_general_info_title" msgid="5805064715498467299">"ಸಾಮಾನ್ಯ ಮಾಹಿತಿ"</string>
+    <string name="peek_metadata_description" msgid="7421899754020596517">"ವಿವರಣೆ"</string>
     <string name="peek_metadata_size" msgid="2377426288276139988">"ಗಾತ್ರ"</string>
     <string name="peek_metadata_type" msgid="1386923517471758392">"ಪ್ರಕಾರ"</string>
     <string name="peek_metadata_date_modified" msgid="5403086549396155362">"ಮಾರ್ಪಡಿಸಿದ ದಿನಾಂಕ"</string>
@@ -385,8 +411,16 @@
     <string name="get_info_unknown_file_type" msgid="7976646447316381912">"ಅಪರಿಚಿತ"</string>
     <string name="a11y_peek_navigation_icon" msgid="6692873662104342476">"ಫೈಲ್ ಪೂರ್ವವೀಕ್ಷಣೆಯನ್ನು ಮರೆಮಾಡಿ"</string>
     <string name="a11y_peek_image_preview" msgid="3917148390186060263">"<xliff:g id="FILENAME">%s</xliff:g> ಚಿತ್ರದ ಪೂರ್ವವೀಕ್ಷಣೆ"</string>
+    <string name="a11y_peek_pdf_preview" msgid="8053711864075442979">"<xliff:g id="FILENAME">%s</xliff:g> ನ PDF ಪೂರ್ವವೀಕ್ಷಣೆ"</string>
+    <string name="a11y_peek_video_preview" msgid="4432201242281529647">"<xliff:g id="FILENAME">%s</xliff:g> ನ ವೀಡಿಯೊ ಪೂರ್ವವೀಕ್ಷಣೆ"</string>
+    <string name="a11y_peek_web_preview" msgid="4170322062848705260">"<xliff:g id="FILENAME">%s</xliff:g> ನ ವೆಬ್ ವೀಕ್ಷಣೆ ಪೂರ್ವವೀಕ್ಷಣೆ"</string>
+    <string name="a11y_peek_thumbnail_preview" msgid="1886156775171853301">"<xliff:g id="FILENAME">%s</xliff:g> ನ ಥಂಬ್‌ನೇಲ್ ಪೂರ್ವವೀಕ್ಷಣೆ"</string>
+    <string name="a11y_peek_no_preview" msgid="2877599335047126779">"<xliff:g id="FILENAME">%s</xliff:g> ಗಾಗಿ ಯಾವುದೇ ಪೂರ್ವವೀಕ್ಷಣೆ ಲಭ್ಯವಿಲ್ಲ"</string>
     <string name="a11y_peek_hide_info_button" msgid="918293386310947930">"ಮಾಹಿತಿ ಪ್ಯಾನೆಲ್ ಅನ್ನು ಮರೆಮಾಡಿ"</string>
     <string name="a11y_peek_show_info_button" msgid="9028075652389911413">"ಮಾಹಿತಿ ಪ್ಯಾನೆಲ್ ಅನ್ನು ತೋರಿಸಿ"</string>
+    <string name="spacebar_peek_action" msgid="8810914376944019481">"ಆಯ್ಕೆಮಾಡಿದ ಫೈಲ್ ಅನ್ನು ಪೂರ್ವವೀಕ್ಷಿಸಲು ಸ್ಪೇಸ್ ಬಾರ್ ಅನ್ನು ಒತ್ತಿರಿ"</string>
+    <string name="a11y_action_alternative_separator" msgid="1452394899855625908">", ಅಥವಾ "</string>
+    <string name="a11y_action_peek" msgid="1105336422573524158">"ಫೈಲ್ ಅನ್ನು ಪೂರ್ವವೀಕ್ಷಿಸಿ"</string>
     <string name="trash_page_empty_title" msgid="7738038596025884023">"ಟ್ರ್ಯಾಶ್ ಖಾಲಿಯಾಗಿದೆ"</string>
     <string name="empty_trash_banner_message" msgid="2993707579621525486">"30 ದಿನಗಳಿಗಿಂತ ಹೆಚ್ಚು ಕಾಲ ಟ್ರ್ಯಾಶ್‌ನಲ್ಲಿರುವ ಐಟಂಗಳನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಅಳಿಸಲಾಗುತ್ತದೆ"</string>
     <string name="empty_trash_banner_button" msgid="1519946484798771236">"ಟ್ರ್ಯಾಶ್ ಅನ್ನು ಖಾಲಿ ಮಾಡಿ"</string>
@@ -397,4 +431,13 @@
     <string name="file_open_in_trash_dialog_message" msgid="907046525752260366">"{count,plural, =1{ಈ ಐಟಂ ಅನ್ನು ಆ್ಯಕ್ಸೆಸ್ ಮಾಡಲು, ಅದನ್ನು ಮರುಸ್ಥಾಪಿಸಿ ಅಥವಾ ಅದನ್ನು ಟ್ರ್ಯಾಶ್‌ನಿಂದ ಹೊರಗೆ ಡ್ರ್ಯಾಗ್ ಮಾಡಿ}one{ಈ ಐಟಂಗಳನ್ನು ಆ್ಯಕ್ಸೆಸ್ ಮಾಡಲು, ಅವುಗಳನ್ನು ಮರುಸ್ಥಾಪಿಸಿ ಅಥವಾ ಅವುಗಳನ್ನು ಟ್ರ್ಯಾಶ್‌ನಿಂದ ಹೊರಗೆ ಡ್ರ್ಯಾಗ್ ಮಾಡಿ}other{ಈ ಐಟಂಗಳನ್ನು ಆ್ಯಕ್ಸೆಸ್ ಮಾಡಲು, ಅವುಗಳನ್ನು ಮರುಸ್ಥಾಪಿಸಿ ಅಥವಾ ಅವುಗಳನ್ನು ಟ್ರ್ಯಾಶ್‌ನಿಂದ ಹೊರಗೆ ಡ್ರ್ಯಾಗ್ ಮಾಡಿ}}"</string>
     <string name="file_open_in_trash_dialog_restore_action_button" msgid="3361861500466913305">"ಮರುಸ್ಥಾಪಿಸಿ"</string>
     <string name="you_are_offline_banner_message" msgid="4188603129472293852">"ನೀವು ಪ್ರಸ್ತುತ ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿದ್ದೀರಿ. ಕೆಲವು ಫೈಲ್‌ಗಳು ಮತ್ತು ಕಾರ್ಯಚಟುವಟಿಕೆ ಲಭ್ಯವಿಲ್ಲ. ಪೂರ್ಣ ಆ್ಯಕ್ಸೆಸ್‌ಗಾಗಿ ಇಂಟರ್ನೆಟ್‌ಗೆ ಕನೆಕ್ಟ್ ಮಾಡಿ."</string>
+    <string name="keyboard_key_enter" msgid="7023277394515935244">"Enter"</string>
+    <string name="keyboard_key_backspace" msgid="7465158587538266635">"Backspace"</string>
+    <string name="dialog_done" msgid="5473319490770279004">"ಮುಗಿದಿದೆ"</string>
+    <string name="storage_unmount_success" msgid="3655361784644479550">"<xliff:g id="NAME">%1$s</xliff:g> ಸುರಕ್ಷಿತವಾಗಿ ತೆಗೆದುಹಾಕಲಾಗಿದೆ"</string>
+    <string name="storage_unmount_failure" msgid="9058420973958042506">"<xliff:g id="NAME">%1$s</xliff:g> ಸುರಕ್ಷಿತವಾಗಿ ಇಜೆಕ್ಟ್‌ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ"</string>
+    <string name="confirm_eject_title" msgid="8230219073325113862">"ಸಂಗ್ರಹಣೆ ಸಾಧನವನ್ನು ಇಜೆಕ್ಟ್ ಮಾಡಬೇಕೆ?"</string>
+    <string name="confirm_eject_body" msgid="7827598289578799833">"ಈ ಸಾಧನ ಬಳಕೆಯಲ್ಲಿದೆ. ಅದನ್ನು ಎಜೆಕ್ಟ್ ಮಾಡಿದರೆ ಡೇಟಾ ನಷ್ಟವಾಗಬಹುದು."</string>
+    <string name="storage_device_disconnected" msgid="537489103119188771">"ಸಂಗ್ರಹಣಾ ಸಾಧನ ಡಿಸ್‌ಕನೆಕ್ಟ್ ಆಗಿದೆ"</string>
+    <string name="unmountable_root_summary" msgid="3357638365463568646">"ಈ ಸಾಧನವು ಬೆಂಬಲಿತವಾಗಿಲ್ಲ"</string>
 </resources>

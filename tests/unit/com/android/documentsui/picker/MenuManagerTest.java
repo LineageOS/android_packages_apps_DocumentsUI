@@ -22,6 +22,9 @@ import static com.android.documentsui.base.State.ACTION_OPEN;
 import static com.android.documentsui.flags.Flags.FLAG_USE_FILE_SUMMARY;
 import static com.android.documentsui.flags.Flags.FLAG_USE_MATERIAL3;
 import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
+import static com.android.documentsui.util.FlagUtils.isUsePeekPreviewFlagEnabled;
+import static com.android.documentsui.util.Material3Config.getRes;
+
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -49,10 +52,8 @@ import com.android.documentsui.R;
 import com.android.documentsui.base.DocumentInfo;
 import com.android.documentsui.base.RootInfo;
 import com.android.documentsui.base.State;
-import com.android.documentsui.base.UserId;
 import com.android.documentsui.dirlist.SummaryProviderManager;
 import com.android.documentsui.dirlist.SummaryProviderState;
-import com.android.documentsui.picker.TestActivity;
 import com.android.documentsui.flags.Flags;
 import com.android.documentsui.roots.RootCursorWrapper;
 import com.android.documentsui.rules.OverrideFlagsRule;
@@ -67,6 +68,9 @@ import com.android.documentsui.testing.TestResources;
 import com.android.documentsui.testing.TestSearchViewManager;
 import com.android.documentsui.testing.TestSelectionDetails;
 
+import kotlinx.coroutines.CoroutineScopeKt;
+import kotlinx.coroutines.Dispatchers;
+
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -75,9 +79,6 @@ import org.junit.runner.RunWith;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
-
-import kotlinx.coroutines.CoroutineScopeKt;
-import kotlinx.coroutines.Dispatchers;
 
 @RunWith(AndroidJUnit4.class)
 @SmallTest
@@ -472,6 +473,20 @@ public final class MenuManagerTest {
     }
 
     @Test
+    @EnableFlags(FLAG_USE_MATERIAL3)
+    public void testActionMenu_Inspector_assertTitle() {
+        mFeatures.inspector = true;
+        selectionDetails.size = 1;
+        mgr.updateActionMenu(testMenu, selectionDetails);
+
+        if (isUsePeekPreviewFlagEnabled()) {
+            mActionInspect.assertTitle(getRes(R.string.menu_preview));
+        } else {
+            mActionInspect.assertTitle(getRes(R.string.menu_inspect));
+        }
+    }
+
+    @Test
     public void testOptionMenu() {
         mgr.updateOptionMenu(testMenu);
 
@@ -591,6 +606,20 @@ public final class MenuManagerTest {
         dirDetails.canInspectDirectory = false;
         mgr.updateOptionMenu(testMenu);
         mOptionInspect.assertDisabledAndInvisible();
+    }
+
+    @Test
+    @EnableFlags(FLAG_USE_MATERIAL3)
+    public void testOptionMenu_Inspector_assertTitle() {
+        mFeatures.inspector = true;
+        dirDetails.canInspectDirectory = true;
+        mgr.updateOptionMenu(testMenu);
+
+        if (isUsePeekPreviewFlagEnabled()) {
+            mOptionInspect.assertTitle(getRes(R.string.menu_preview));
+        } else {
+            mOptionInspect.assertTitle(getRes(R.string.menu_inspect));
+        }
     }
 
     @SuppressLint("VisibleForTests")
@@ -996,24 +1025,30 @@ public final class MenuManagerTest {
 
     @SuppressLint("VisibleForTests")
     private Model getTestModel(boolean onlyDirectory) {
-        String[] COLUMNS = new String[]{
-                RootCursorWrapper.COLUMN_AUTHORITY,
-                Document.COLUMN_DOCUMENT_ID,
-                Document.COLUMN_FLAGS,
-                Document.COLUMN_DISPLAY_NAME,
-                Document.COLUMN_SIZE,
-                Document.COLUMN_LAST_MODIFIED,
-                Document.COLUMN_MIME_TYPE
-        };
-        MatrixCursor c = new MatrixCursor(COLUMNS);
+        String[] columns =
+                new String[] {
+                    RootCursorWrapper.COLUMN_USER_ID,
+                    RootCursorWrapper.COLUMN_AUTHORITY,
+                    Document.COLUMN_DOCUMENT_ID,
+                    Document.COLUMN_FLAGS,
+                    Document.COLUMN_DISPLAY_NAME,
+                    Document.COLUMN_SIZE,
+                    Document.COLUMN_LAST_MODIFIED,
+                    Document.COLUMN_MIME_TYPE
+                };
+        MatrixCursor c = new MatrixCursor(columns);
         for (int i = 0; i < 3; ++i) {
             MatrixCursor.RowBuilder row = c.newRow();
+            row.add(RootCursorWrapper.COLUMN_USER_ID, 0);
+            row.add(RootCursorWrapper.COLUMN_AUTHORITY, "test.authority");
             row.add(Document.COLUMN_DOCUMENT_ID, Integer.toString(i));
             row.add(Document.COLUMN_MIME_TYPE, Document.MIME_TYPE_DIR);
         }
 
         if (!onlyDirectory) {
             MatrixCursor.RowBuilder row = c.newRow();
+            row.add(RootCursorWrapper.COLUMN_USER_ID, 0);
+            row.add(RootCursorWrapper.COLUMN_AUTHORITY, "test.authority");
             row.add(Document.COLUMN_DOCUMENT_ID, "4");
             row.add(Document.COLUMN_MIME_TYPE, "image/jpg");
         }

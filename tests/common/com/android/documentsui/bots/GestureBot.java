@@ -86,7 +86,17 @@ public class GestureBot extends Bots.BaseBot {
         Configurator.getInstance().setToolType(toolType);
     }
 
+    /** Simulates a drag-and-drop from source to destination. */
     public void dragAndDrop(Rect source, Rect destination) throws Exception {
+        dragAndDrop(source, destination, null);
+    }
+
+    /**
+     * Simulates a drag-and-drop from source to destination. If almostDoneRunnable is non-null then
+     * it will be run() just before the final simulated MotionEvent.ACTION_UP.
+     */
+    public void dragAndDrop(Rect source, Rect destination, Runnable almostDoneRunnable)
+            throws Exception {
         int toolType = Configurator.getInstance().getToolType();
         Configurator.getInstance().setToolType(MotionEvent.TOOL_TYPE_MOUSE);
 
@@ -95,32 +105,48 @@ public class GestureBot extends Bots.BaseBot {
                 source.centerY(),
                 destination.centerX(),
                 destination.centerY(),
+                almostDoneRunnable,
                 BAND_SELECTION_DEFAULT_STEPS,
                 MotionEvent.BUTTON_PRIMARY,
+                false,
                 false);
 
         Configurator.getInstance().setToolType(toolType);
     }
 
-    public void bandSelection(Point start, Point end) throws Exception {
-        bandSelection(start, end, BAND_SELECTION_DEFAULT_STEPS);
-    }
-
-    public void fingerSelection(Point start, Point end) throws Exception {
-        fingerSelection(start, end, BAND_SELECTION_DEFAULT_STEPS);
-    }
-
-    public void bandSelection(Point start, Point end, int steps) throws Exception {
+    /** Simulates a band selection. */
+    public void bandSelection(Point start, Point end, boolean startWithABigMovement)
+            throws Exception {
         int toolType = Configurator.getInstance().getToolType();
         Configurator.getInstance().setToolType(MotionEvent.TOOL_TYPE_MOUSE);
-        swipe(start.x, start.y, end.x, end.y, steps, MotionEvent.BUTTON_PRIMARY, false);
+        swipe(
+                start.x,
+                start.y,
+                end.x,
+                end.y,
+                null,
+                BAND_SELECTION_DEFAULT_STEPS,
+                MotionEvent.BUTTON_PRIMARY,
+                false,
+                startWithABigMovement);
         Configurator.getInstance().setToolType(toolType);
     }
 
-    private void fingerSelection(Point start, Point end, int steps) throws Exception {
+    /** Simulates a finger selection. */
+    public void fingerSelection(Point start, Point end, boolean startWithABigMovement)
+            throws Exception {
         int toolType = Configurator.getInstance().getToolType();
         Configurator.getInstance().setToolType(MotionEvent.TOOL_TYPE_FINGER);
-        swipe(start.x, start.y, end.x, end.y, steps, MotionEvent.BUTTON_PRIMARY, true);
+        swipe(
+                start.x,
+                start.y,
+                end.x,
+                end.y,
+                null,
+                BAND_SELECTION_DEFAULT_STEPS,
+                MotionEvent.BUTTON_PRIMARY,
+                true,
+                startWithABigMovement);
         Configurator.getInstance().setToolType(toolType);
     }
 
@@ -139,31 +165,44 @@ public class GestureBot extends Bots.BaseBot {
         return mDevice.findObject(docList.childSelector(new UiSelector().text(label)));
     }
 
-    private void swipe(int downX, int downY, int upX, int upY, int steps, int button,
-            boolean fingerSelection) {
+    private void swipe(
+            int downX,
+            int downY,
+            int upX,
+            int upY,
+            Runnable almostDoneRunnable,
+            int steps,
+            int button,
+            boolean fingerSelection,
+            boolean startWithABigMovement) {
         int swipeSteps = steps;
-        double xStep = 0;
-        double yStep = 0;
+        // If steps is 100 (and startWithABigMovement), for example, then the loop will start from
+        // 50, so that the first ACTION_MOVE event's (x, y) is far from the ACTION_DOWN's (x, y).
+        int startStep = (startWithABigMovement && (steps >= 2)) ? (steps / 2) : 1;
 
         // avoid a divide by zero
         if (swipeSteps == 0) {
             swipeSteps = 1;
         }
 
-        xStep = ((double) (upX - downX)) / swipeSteps;
-        yStep = ((double) (upY - downY)) / swipeSteps;
+        double xStep = ((double) (upX - downX)) / swipeSteps;
+        double yStep = ((double) (upY - downY)) / swipeSteps;
 
         // first touch starts exactly at the point requested
         touchDown(downX, downY, button);
         if (fingerSelection) {
             SystemClock.sleep(LONG_PRESS_EVENT_INJECTION_DELAY_MILIS);
         }
-        for (int i = 1; i < swipeSteps; i++) {
+        for (int i = startStep; i < swipeSteps; i++) {
             touchMove(downX + (int) (xStep * i), downY + (int) (yStep * i), button);
             // set some known constant delay between steps as without it this
             // become completely dependent on the speed of the system and results
             // may vary on different devices. This guarantees at minimum we have
             // a preset delay.
+            SystemClock.sleep(MOTION_EVENT_INJECTION_DELAY_MILLIS);
+        }
+        if (almostDoneRunnable != null) {
+            almostDoneRunnable.run();
             SystemClock.sleep(MOTION_EVENT_INJECTION_DELAY_MILLIS);
         }
         touchUp(upX, upY);

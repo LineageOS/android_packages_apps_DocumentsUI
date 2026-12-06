@@ -68,6 +68,7 @@ public class SharedInputHandlerTest {
         mSharedInputHandler =
                 new SharedInputHandler(
                         null,
+                        null,
                         mFocusHandler,
                         mSelectionMgr,
                         () -> false,
@@ -89,6 +90,7 @@ public class SharedInputHandlerTest {
         mSelectionMgr.select("1");
         mSharedInputHandler =
                 new SharedInputHandler(
+                        null,
                         null,
                         new TestFocusHandler(),
                         SelectionHelpers.createTestInstance(),
@@ -150,6 +152,7 @@ public class SharedInputHandlerTest {
         mSelectionMgr.select("1");
         mSharedInputHandler =
                 new SharedInputHandler(
+                        null,
                         null,
                         new TestFocusHandler(),
                         SelectionHelpers.createTestInstance(),

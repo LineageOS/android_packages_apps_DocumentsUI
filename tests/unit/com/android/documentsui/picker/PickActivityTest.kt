@@ -52,7 +52,9 @@ class PickActivityTest {
     fun setUp() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync { activity = TestPickActivity() }
 
+        @Suppress("UNCHECKED_CAST")
         actions = mock(ActionHandler::class.java) as ActionHandler<PickActivity>
+        @Suppress("UNCHECKED_CAST")
         injector = mock(Injector::class.java) as Injector<ActionHandler<PickActivity>>
         injector.actions = actions
 

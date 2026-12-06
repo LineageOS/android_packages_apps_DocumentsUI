@@ -23,7 +23,6 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.ViewAssertion
 import androidx.test.espresso.action.ViewActions
 import androidx.test.espresso.assertion.ViewAssertions.matches
-import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA
@@ -52,9 +51,9 @@ class PeekBot(device: UiDevice, context: Context, timeout: Long, @LayoutRes layo
         allOf(withId(R.id.peek_container), isDescendantOfA(peekOverlayMatcher))
     private val toolbarMatcher =
         allOf(isAssignableFrom(MaterialToolbar::class.java), withId(R.id.peek_toolbar))
-    private val coplanarMetadataSheetContainerMatcher =
+    private val sideMetadataSheetContainerMatcher =
         allOf(
-            withId(R.id.peek_coplanar_metadata_sheet_container),
+            withId(R.id.peek_side_metadata_sheet_container),
             isDescendantOfA(peekContainerMatcher),
         )
     private val bottomMetadataSheetContainerMatcher =
@@ -64,12 +63,10 @@ class PeekBot(device: UiDevice, context: Context, timeout: Long, @LayoutRes layo
         )
 
     /**
-     * Validates the coplanar metadata sheet's expanded state. Assertion made on the metadata sheet
+     * Validates the metadata side sheet's expanded state. Assertion made on the metadata sheet
      * container.
      */
-    private fun coplanarMetadataSheetExpandedStateAssertion(
-        expectExpanded: Boolean
-    ): ViewAssertion {
+    private fun metadataSideSheetExpandedStateAssertion(expectExpanded: Boolean): ViewAssertion {
         return ViewAssertion { view, noViewFoundException ->
             if (view == null) {
                 throw noViewFoundException
@@ -87,26 +84,27 @@ class PeekBot(device: UiDevice, context: Context, timeout: Long, @LayoutRes layo
     }
 
     /**
-     * Validates that if the coplanar metadata sheet is expanded, the preview container is resized
-     * so that it doesn't overlap with the metadata sheet. Assertion made on the root of the Peek
+     * Validates that if the metadata side sheet is expanded, the preview container is resized so
+     * that it doesn't overlap with the metadata sheet. Assertion made on the root of the Peek
      * fragment.
      */
-    private fun coplanarMetadataSheetWidthAssertion(expectExpanded: Boolean): ViewAssertion {
+    private fun metadataSideSheetWidthAssertion(expectExpanded: Boolean): ViewAssertion {
         return ViewAssertion { rootView, noViewFoundException ->
             if (rootView == null) {
                 throw noViewFoundException
             }
-            val previewContainer = rootView.findViewById<FrameLayout>(R.id.peek_preview_container)
+            val previewFrame = rootView.findViewById<FrameLayout>(R.id.peek_preview_frame)
             val metadataContainer =
-                rootView.findViewById<FrameLayout>(R.id.peek_coplanar_metadata_sheet_container)
+                rootView.findViewById<FrameLayout>(R.id.peek_side_metadata_sheet_container)
+            val isCoplanar = rootView.resources.configuration.screenWidthDp >= 900
             assertTrue(rootView is CoordinatorLayout)
             assertTrue(metadataContainer.width > 0)
             assertEquals(
                 rootView.width,
-                if (expectExpanded) {
-                    previewContainer.width + metadataContainer.width
+                if (expectExpanded && isCoplanar) {
+                    previewFrame.width + metadataContainer.width
                 } else {
-                    previewContainer.width
+                    previewFrame.width
                 },
             )
         }
@@ -143,7 +141,9 @@ class PeekBot(device: UiDevice, context: Context, timeout: Long, @LayoutRes layo
             if (rootView == null) {
                 throw noViewFoundException
             }
-            val previewContainer = rootView.findViewById<FrameLayout>(R.id.peek_preview_container)
+            val previewContainer =
+                rootView.findViewById<CoordinatorLayout>(R.id.peek_preview_container)
+            val previewFrame = rootView.findViewById<FrameLayout>(R.id.peek_preview_frame)
             val metadataContainer =
                 rootView.findViewById<FrameLayout>(R.id.peek_bottom_metadata_sheet_container)
             val metadataSheetBehavior = BottomSheetBehavior.from(metadataContainer)
@@ -151,10 +151,10 @@ class PeekBot(device: UiDevice, context: Context, timeout: Long, @LayoutRes layo
             assertTrue(metadataContainer.height > 0)
             if (expectExpanded) {
                 val metadataContainerHeight =
-                    (metadataSheetBehavior.halfExpandedRatio * rootView.height).toInt()
-                assertEquals(rootView.height, previewContainer.height + metadataContainerHeight)
+                    (metadataSheetBehavior.halfExpandedRatio * previewContainer.height).toInt()
+                assertEquals(previewContainer.height, previewFrame.height + metadataContainerHeight)
             } else {
-                assertEquals(rootView.height, previewContainer.height)
+                assertEquals(previewContainer.height, previewFrame.height)
             }
         }
     }
@@ -173,11 +173,11 @@ class PeekBot(device: UiDevice, context: Context, timeout: Long, @LayoutRes layo
             .check(matches(isDisplayed()))
     }
 
-    fun validateCoplanarMetadataSheetState(expectExpanded: Boolean) {
+    fun validateMetadataSideSheetState(expectExpanded: Boolean) {
         mDevice.waitForIdle()
-        onView(coplanarMetadataSheetContainerMatcher)
-            .check(coplanarMetadataSheetExpandedStateAssertion(expectExpanded))
-        onView(peekContainerMatcher).check(coplanarMetadataSheetWidthAssertion(expectExpanded))
+        onView(sideMetadataSheetContainerMatcher)
+            .check(metadataSideSheetExpandedStateAssertion(expectExpanded))
+        onView(peekContainerMatcher).check(metadataSideSheetWidthAssertion(expectExpanded))
         onView(
                 allOf(
                     withId(R.id.peek_info),
@@ -192,11 +192,6 @@ class PeekBot(device: UiDevice, context: Context, timeout: Long, @LayoutRes layo
                 )
             )
             .check(matches(isDisplayed()))
-    }
-
-    fun validateModalMetadataSheetStateExpanded() {
-        mDevice.waitForIdle()
-        onView(withId(R.id.peek_metadata_content)).inRoot(isDialog()).check(matches(isDisplayed()))
     }
 
     fun validateBottomMetadataSheetStateExpanded(expectExpanded: Boolean) {
@@ -219,13 +214,25 @@ class PeekBot(device: UiDevice, context: Context, timeout: Long, @LayoutRes layo
     }
 
     /* Closes the large window metadata sheet via its "close" button. */
-    fun closeCoplanarMetadataSheet() {
+    fun closeMetadataSideSheet() {
         onView(
                 allOf(
                     withId(R.id.peek_side_sheet_close_button),
-                    isDescendantOfA(coplanarMetadataSheetContainerMatcher),
+                    isDescendantOfA(sideMetadataSheetContainerMatcher),
                 )
             )
+            .perform(ViewActions.click())
+    }
+
+    /* Asserts that the open button is visible on the toolbar. */
+    fun assertOpenButtonVisible() {
+        onView(allOf(withId(R.id.peek_open), isDescendantOfA(toolbarMatcher)))
+            .check(matches(isDisplayed()))
+    }
+
+    /* Clicks the open button on the toolbar. */
+    fun clickOpenButton() {
+        onView(allOf(withId(R.id.peek_open), isDescendantOfA(toolbarMatcher)))
             .perform(ViewActions.click())
     }
 }

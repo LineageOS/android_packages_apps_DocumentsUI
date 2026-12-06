@@ -38,35 +38,30 @@ public interface OnDragInitiatedListener {
     /**
      * Called when user intent to perform a drag and drop operation has been detected.
      *
-     * <p>
-     * The following circumstances are considered to be expressing drag and drop intent:
+     * <p>The following circumstances are considered to be expressing drag and drop intent:
      *
      * <ol>
-     *     <li>Long press on selected item.</li>
-     *     <li>Click and drag in the {@link ItemDetails#inDragRegion(MotionEvent) drag region}
-     *     of selected item with a pointer device.</li>
-     *     <li>Click and drag in drag region of un-selected item with a pointer device.</li>
+     *   <li>Long press on selected item.
+     *   <li>Click and drag in the {@link ItemDetails#inDragRegion(MotionEvent) drag region} of
+     *       selected item with a pointer device.
+     *   <li>Click and drag in drag region of un-selected item with a pointer device.
      * </ol>
      *
-     * <p>
-     * The RecyclerView item at the coordinates of the MotionEvent is not supplied as a parameter
-     * to this method as there may be multiple items selected or no items selected (as may be
-     * the case in pointer drive drag and drop.)
+     * <p>The RecyclerView item at the coordinates of the MotionEvent is not supplied as a parameter
+     * to this method as there may be multiple items selected or no items selected (as may be the
+     * case in pointer drive drag and drop.)
      *
-     * <p>
-     * Obtain the current list of selected items from
-     * {@link SelectionTracker#copySelection(MutableSelection)}. If there is no selection
-     * get the item under the event using {@link ItemDetailsLookup#getItemDetails(MotionEvent)}.
+     * <p>Obtain the current list of selected items from {@link
+     * SelectionTracker#copySelection(MutableSelection)}. If there is no selection get the item
+     * under the event using {@link ItemDetailsLookup#getItemDetails(MotionEvent)}.
      *
-     * <p>
-     * Drag region used with pointer devices is specified by
-     * {@link ItemDetails#inDragRegion(MotionEvent)}
+     * <p>Drag region used with pointer devices is specified by {@link
+     * ItemDetails#inDragRegion(MotionEvent)}
      *
-     * <p>
-     * See {@link android.view.View#startDragAndDrop(ClipData, View.DragShadowBuilder, Object, int)}
-     * for details on drag and drop implementation.
+     * <p>See {@link android.view.View#startDragAndDrop(ClipData, View.DragShadowBuilder, Object,
+     * int)} for details on drag and drop implementation.
      *
-     * @param e the event associated with the drag.
+     * @param e the ACTION_DOWN event associated with the drag.
      * @return true if drag and drop was initiated.
      */
     boolean onDragInitiated(@NonNull MotionEvent e);

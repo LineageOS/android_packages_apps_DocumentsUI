@@ -18,39 +18,58 @@ package com.android.documentsui.util;
 
 import static org.junit.Assert.assertEquals;
 
+import android.icu.text.MeasureFormat;
+import android.icu.text.MeasureFormat.FormatWidth;
+import android.icu.util.Measure;
+import android.icu.util.MeasureUnit;
+
 import androidx.test.filters.SmallTest;
 
 import org.junit.Test;
 
+import java.util.Locale;
+
 @SmallTest
 public class FormatUtilsTest {
+
+    /**
+     * Helper to dynamically format values under the current default locale. This is used so that
+     * the tests work regardless of the active locale (language/location), avoiding the failure of
+     * hardcoded English assertions under non-English locales, while still validating that the
+     * branching / selection logic works correctly.
+     */
+    private String getExpected(int value, MeasureUnit unit) {
+        return MeasureFormat.getInstance(Locale.getDefault(), FormatWidth.WIDE)
+                .format(new Measure(value, unit));
+    }
+
     @Test
     public void testFormatDuration_seconds() {
-        assertEquals("0 seconds", FormatUtils.formatDuration(0));
-        assertEquals("0 seconds", FormatUtils.formatDuration(1));
-        assertEquals("0 seconds", FormatUtils.formatDuration(499));
-        assertEquals("1 second", FormatUtils.formatDuration(500));
-        assertEquals("1 second", FormatUtils.formatDuration(1000));
-        assertEquals("2 seconds", FormatUtils.formatDuration(1500));
+        assertEquals(getExpected(0, MeasureUnit.SECOND), FormatUtils.formatDuration(0));
+        assertEquals(getExpected(0, MeasureUnit.SECOND), FormatUtils.formatDuration(1));
+        assertEquals(getExpected(0, MeasureUnit.SECOND), FormatUtils.formatDuration(499));
+        assertEquals(getExpected(1, MeasureUnit.SECOND), FormatUtils.formatDuration(500));
+        assertEquals(getExpected(1, MeasureUnit.SECOND), FormatUtils.formatDuration(1000));
+        assertEquals(getExpected(2, MeasureUnit.SECOND), FormatUtils.formatDuration(1500));
     }
 
     @Test
     public void testFormatDuration_Minutes() {
-        assertEquals("59 seconds", FormatUtils.formatDuration(59000));
-        assertEquals("60 seconds", FormatUtils.formatDuration(59500));
-        assertEquals("1 minute", FormatUtils.formatDuration(60000));
-        assertEquals("1 minute", FormatUtils.formatDuration(65000));
-        assertEquals("2 minutes", FormatUtils.formatDuration(90000));
-        assertEquals("2 minutes", FormatUtils.formatDuration(120000));
+        assertEquals(getExpected(59, MeasureUnit.SECOND), FormatUtils.formatDuration(59000));
+        assertEquals(getExpected(60, MeasureUnit.SECOND), FormatUtils.formatDuration(59500));
+        assertEquals(getExpected(1, MeasureUnit.MINUTE), FormatUtils.formatDuration(60000));
+        assertEquals(getExpected(1, MeasureUnit.MINUTE), FormatUtils.formatDuration(65000));
+        assertEquals(getExpected(2, MeasureUnit.MINUTE), FormatUtils.formatDuration(90000));
+        assertEquals(getExpected(2, MeasureUnit.MINUTE), FormatUtils.formatDuration(120000));
     }
 
     @Test
     public void testFormatDuration_Hours() {
-        assertEquals("59 minutes", FormatUtils.formatDuration(3540000));
-        assertEquals("1 hour", FormatUtils.formatDuration(3600000));
-        assertEquals("1 hour", FormatUtils.formatDuration(3660000));
-        assertEquals("2 hours", FormatUtils.formatDuration(5400000));
-        assertEquals("48 hours", FormatUtils.formatDuration(172800000));
+        assertEquals(getExpected(59, MeasureUnit.MINUTE), FormatUtils.formatDuration(3540000));
+        assertEquals(getExpected(1, MeasureUnit.HOUR), FormatUtils.formatDuration(3600000));
+        assertEquals(getExpected(1, MeasureUnit.HOUR), FormatUtils.formatDuration(3660000));
+        assertEquals(getExpected(2, MeasureUnit.HOUR), FormatUtils.formatDuration(5400000));
+        assertEquals(getExpected(48, MeasureUnit.HOUR), FormatUtils.formatDuration(172800000));
     }
 
 }

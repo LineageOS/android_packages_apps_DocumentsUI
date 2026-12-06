@@ -16,8 +16,7 @@
 
 package com.android.documentsui.files;
 
-import static android.provider.Flags.FLAG_ENABLE_DOCUMENTS_TRASH_API;
-import static android.provider.Flags.FLAG_ENABLE_SYNC_STATE;
+import static android.provider.Flags.FLAG_ENABLE_FLAG_UNMOUNTABLE;
 
 import static com.android.documentsui.testing.IntentAsserts.assertHasAction;
 import static com.android.documentsui.testing.IntentAsserts.assertHasExtraIntent;
@@ -31,25 +30,20 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeTrue;
 import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import android.app.Activity;
 import android.app.DownloadManager;
 import android.app.PendingIntent;
-import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Looper;
 import android.os.Parcelable;
 import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
@@ -58,8 +52,10 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Path;
+import android.provider.DocumentsContract.Root;
 import android.view.DragEvent;
 
+import androidx.loader.content.Loader;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.MediumTest;
 import androidx.test.filters.SdkSuppress;
@@ -74,12 +70,14 @@ import com.android.documentsui.TestConfigStore;
 import com.android.documentsui.archives.ArchivesProvider;
 import com.android.documentsui.base.DocumentInfo;
 import com.android.documentsui.base.DocumentStack;
+import com.android.documentsui.base.Providers;
 import com.android.documentsui.base.RootInfo;
 import com.android.documentsui.base.Shared;
-import com.android.documentsui.base.SidebarEntryItemInfo;
+import com.android.documentsui.base.ShortcutInfo;
+import com.android.documentsui.base.UserId;
 import com.android.documentsui.flags.Flags;
+import com.android.documentsui.loaders.LoaderIds;
 import com.android.documentsui.rules.OverrideFlagsRule;
-import com.android.documentsui.testing.ClipDatas;
 import com.android.documentsui.testing.DocumentStackAsserts;
 import com.android.documentsui.testing.Roots;
 import com.android.documentsui.testing.TestActivityConfig;
@@ -91,16 +89,12 @@ import com.android.documentsui.testing.TestPeekViewManager;
 import com.android.documentsui.testing.TestProvidersAccess;
 import com.android.documentsui.testing.UserManagers;
 import com.android.documentsui.ui.TestDialogController;
-import com.android.documentsui.util.VersionUtils;
 import com.android.modules.utils.build.SdkLevel;
 
 import com.google.common.collect.Lists;
 
-import kotlin.Triple;
-
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -108,10 +102,12 @@ import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameter;
 import org.junit.runners.Parameterized.Parameters;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.function.BiFunction;
 
@@ -156,6 +152,8 @@ public class ActionHandlerTest {
         mFeatures = new TestFeatures();
         mEnv = TestEnv.create(mFeatures);
         mActivity = TestActivity.create(mEnv);
+        Mockito.doReturn(TestProvidersAccess.USER_ID).when(mActivity).getSelectedUser();
+        Mockito.doReturn(Looper.getMainLooper()).when(mActivity).getMainLooper();
         mActivity.userManager = UserManagers.create();
         mActionModeAddons = new TestActionModeAddons();
         mDialogs = new TestDialogController();
@@ -248,14 +246,29 @@ public class ActionHandlerTest {
     }
 
     @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
+    @RequiresFlagsEnabled(FLAG_ENABLE_FLAG_UNMOUNTABLE)
+    @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_FLAG_UNMOUNTABLE})
+    public void testOpenRoot_Unmountable_RedirectsToSettings() {
+        RootInfo unmountable = Roots.create("unmountable-vol");
+        unmountable.flags = Root.FLAG_UNMOUNTABLE | Root.FLAG_HAS_SETTINGS;
+        unmountable.userId = UserId.of(mActivity.currentUserHandle);
+
+        mHandler.openRoot(unmountable);
+
+        mActivity.assertActivityStarted(DocumentsContract.ACTION_DOCUMENT_ROOT_SETTINGS);
+    }
+
+    @Test
     public void testCutSelectedDocuments() {
         mEnv.populateStack();
         mEnv.selectDocument(TestEnv.FILE_PDF);
 
         mHandler.cutToClipboard();
-        mDialogs.assertDocumentsClippedShown();
         mDialogs.assertOperationUnsupportedNotShown();
         mClipper.clipForCut.assertCalled();
+        mClipper.clipForCutParent.assertCalled();
+        mClipper.clipForCutParent.assertLastArgument(TestEnv.FOLDER_0);
     }
 
     @Test
@@ -279,8 +292,7 @@ public class ActionHandlerTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testCutSelectedDocuments_ContainsUnavailableDocument() {
         mEnv.populateStack();
@@ -296,8 +308,7 @@ public class ActionHandlerTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testCutSelectedDocuments_ContainsUnavailableDocument_AndAvailableDocument() {
         mEnv.populateStack();
@@ -314,8 +325,7 @@ public class ActionHandlerTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @DisableFlags(Flags.FLAG_CLOUD_FEATURES)
     public void testCutSelectedDocuments_ContainsUnavailableDocument_FeatureFlagDisabled() {
         mEnv.populateStack();
@@ -325,9 +335,22 @@ public class ActionHandlerTest {
                 .documentsWithUnavailableContent.add(TestEnv.FILE_PDF.documentId);
 
         mHandler.cutToClipboard();
-        mDialogs.assertDocumentsClippedShown();
         mDialogs.assertOperationUnsupportedNotShown();
         mClipper.clipForCut.assertCalled();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_USE_MATERIAL3)
+    public void testCutSelectedDocuments_NoParentWhenSearching() {
+        mEnv.populateStack();
+        mEnv.selectDocument(TestEnv.FILE_PDF);
+        mEnv.searchViewManager.isSearching = true;
+
+        mHandler.cutToClipboard();
+        mDialogs.assertOperationUnsupportedNotShown();
+        mClipper.clipForCut.assertCalled();
+        mClipper.clipForCutParent.assertCalled();
+        mClipper.clipForCutParent.assertLastArgument(null);
     }
 
     @Test
@@ -336,7 +359,6 @@ public class ActionHandlerTest {
         mEnv.selectDocument(TestEnv.FILE_PDF);
 
         mHandler.copyToClipboard();
-        mDialogs.assertDocumentsClippedShown();
         mDialogs.assertOperationUnsupportedNotShown();
         mClipper.clipForCopy.assertCalled();
     }
@@ -351,8 +373,7 @@ public class ActionHandlerTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testCopySelectedDocuments_ContainsUnavailableDocument() {
         mEnv.populateStack();
@@ -368,8 +389,7 @@ public class ActionHandlerTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testCopySelectedDocuments_ContainsUnavailableDocument_AndAvailableDocument() {
         mEnv.populateStack();
@@ -386,8 +406,7 @@ public class ActionHandlerTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @DisableFlags(Flags.FLAG_CLOUD_FEATURES)
     public void testCopySelectedDocuments_ContainsUnavailableDocument_FeatureFlagDisabled() {
         mEnv.populateStack();
@@ -397,12 +416,47 @@ public class ActionHandlerTest {
                 .documentsWithUnavailableContent.add(TestEnv.FILE_PDF.documentId);
 
         mHandler.copyToClipboard();
-        mDialogs.assertDocumentsClippedShown();
         mDialogs.assertOperationUnsupportedNotShown();
         mClipper.clipForCopy.assertCalled();
     }
 
     @Test
+    @SdkSuppress(maxSdkVersion = Build.VERSION_CODES.S_V2)
+    @EnableFlags(Flags.FLAG_USE_MATERIAL3)
+    public void testClipboardAction_M3Enabled_OlderSdk() {
+        mEnv.populateStack();
+        mEnv.selectDocument(TestEnv.FILE_PDF);
+
+        mHandler.cutToClipboard();
+        mDialogs.assertDocumentsClippedShown();
+        assertTrue(mEnv.selectionMgr.hasSelection());
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @EnableFlags(Flags.FLAG_USE_MATERIAL3)
+    public void testClipboardAction_M3Enabled_NewerSdk() {
+        mEnv.populateStack();
+        mEnv.selectDocument(TestEnv.FILE_PDF);
+
+        mHandler.cutToClipboard();
+        mDialogs.assertDocumentsClippedNotShown();
+        assertTrue(mEnv.selectionMgr.hasSelection());
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_USE_MATERIAL3)
+    public void testClipboardAction_M3Disabled() {
+        mEnv.populateStack();
+        mEnv.selectDocument(TestEnv.FILE_PDF);
+
+        mHandler.cutToClipboard();
+        mDialogs.assertDocumentsClippedShown();
+        assertFalse(mEnv.selectionMgr.hasSelection());
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER)
     public void testRestoreSelectedDocumentsFromTrashFromTrash() {
         mEnv.populateStack();
 
@@ -414,14 +468,31 @@ public class ActionHandlerTest {
         mHandler.restoreSelectedDocumentsFromTrash(docs);
 
         mActivity.startService.assertCalled();
+        mActivity.startForegroundService.assertNotCalled();
+        assertSelectionContainerClosed();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER)
+    public void testRestoreSelectedDocumentsFromTrashFromTrash_flagEnabled() {
+        mEnv.populateStack();
+
+        mEnv.selectionMgr.clearSelection();
+        mEnv.selectDocument(TestEnv.FILE_PNG);
+
+        List<DocumentInfo> docs = new ArrayList<>();
+        docs.add(TestEnv.FILE_PNG);
+        mHandler.restoreSelectedDocumentsFromTrash(docs);
+
+        mActivity.startForegroundService.assertCalled();
+        mActivity.startService.assertNotCalled();
         assertSelectionContainerClosed();
     }
 
     /** Verifies that trashable documents are trashed when the trash feature is enabled. */
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testRunDeleteOrTrashHandler_trashesTrashableDocuments_whenTrashIsEnabled() {
         mEnv.populateStack();
         mEnv.selectionMgr.clearSelection();
@@ -444,9 +515,8 @@ public class ActionHandlerTest {
 
     /** Verifies that non-trashable documents are deleted when the trash feature is enabled. */
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testRunDeleteOrTrashHandler_deletesNonTrashableDocuments_whenTrashIsEnabled() {
         mEnv.populateStack();
         mEnv.selectionMgr.clearSelection();
@@ -469,9 +539,8 @@ public class ActionHandlerTest {
      * their individual trash support.
      */
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @DisableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testRunDeleteOrTrashHandler_deletesAllDocuments_whenTrashIsDisabled() {
         mEnv.populateStack();
         mEnv.selectionMgr.clearSelection();
@@ -889,6 +958,120 @@ public class ActionHandlerTest {
     }
 
     @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
+    @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
+    public void testInitLocation_LaunchToTrash() throws Exception {
+        Intent intent = mActivity.getIntent();
+        intent.setAction(Shared.ACTION_VIEW_TRASH);
+
+        mHandler.initLocation(intent);
+
+        mEnv.beforeAsserts();
+
+        assertEquals(TestProvidersAccess.TRASH_ROOT, mEnv.state.stack.getRoot());
+        mActivity.refreshCurrentRootAndDirectory.assertCalled();
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_HOME_SCREEN_FILES_RO})
+    public void testInitLocation_LaunchToScreenshots() throws Exception {
+        Intent intent = mActivity.getIntent();
+        intent.setAction(Intent.ACTION_VIEW);
+        intent.setData(Uri.parse(Providers.SCREENSHOTS_URI));
+
+        // First call will kick off loaders before launching to Screenshots.
+        mHandler.initLocation(intent);
+
+        Loader<Collection<RootInfo>> rootsLoader =
+                mActivity.supportLoaderManager.getLoader(LoaderIds.ROOTS);
+        ((Loader.OnLoadCompleteListener)
+                        mActivity.supportLoaderManager.getListener(LoaderIds.ROOTS))
+                .onLoadComplete(rootsLoader, new ArrayList<>());
+
+        Loader<Collection<ShortcutInfo>> shortcutsLoader =
+                mActivity.supportLoaderManager.getLoader(LoaderIds.SHORTCUTS);
+        ((Loader.OnLoadCompleteListener)
+                        mActivity.supportLoaderManager.getListener(LoaderIds.SHORTCUTS))
+                .onLoadComplete(shortcutsLoader, new ArrayList<>());
+
+        mEnv.beforeAsserts();
+        mActivity.shortcutPicked.assertCalled();
+        ShortcutInfo shortcut1 = mActivity.shortcutPicked.getLastValue();
+        assertNotNull(shortcut1);
+        assertEquals(TestProvidersAccess.SCREENSHOTS_SHORTCUT.getUri(), shortcut1.getUri());
+
+        // Reset state for second assertion.
+        mActivity.shortcutPicked.reset();
+        mActivity.supportLoaderManager.destroyLoader(LoaderIds.ROOTS);
+        mActivity.supportLoaderManager.destroyLoader(LoaderIds.SHORTCUTS);
+
+        // Second call with same intent. Should not kick off loaders this time.
+        mHandler.initLocation(intent);
+
+        // Verify that the loaders were not started.
+        assertNull(mActivity.supportLoaderManager.getLoader(LoaderIds.ROOTS));
+        assertNull(mActivity.supportLoaderManager.getLoader(LoaderIds.SHORTCUTS));
+
+        mEnv.beforeAsserts();
+
+        // Verify that it launched to the Screenshots shortcut.
+        mActivity.shortcutPicked.assertCalled();
+        ShortcutInfo shortcut2 = mActivity.shortcutPicked.getLastValue();
+        assertNotNull(shortcut2);
+        assertEquals(TestProvidersAccess.SCREENSHOTS_SHORTCUT.getUri(), shortcut2.getUri());
+    }
+
+
+    @Test
+    @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_HOME_SCREEN_FILES_RO})
+    public void testInitLocation_LaunchToScreenshots_NoShortcut() throws Exception {
+        // Remove the Screenshots shortcut from mock providers.
+        mEnv.providers
+                .shortcuts
+                .get(UserId.DEFAULT_USER)
+                .remove(TestProvidersAccess.SCREENSHOTS_SHORTCUT);
+
+        Intent intent = mActivity.getIntent();
+        intent.setAction(Intent.ACTION_VIEW);
+        intent.setData(Uri.parse(Providers.SCREENSHOTS_URI));
+
+        mHandler.initLocation(intent);
+
+        Loader<Collection<RootInfo>> rootsLoader =
+                mActivity.supportLoaderManager.getLoader(LoaderIds.ROOTS);
+        assertNotNull(rootsLoader);
+        ((Loader.OnLoadCompleteListener)
+                        mActivity.supportLoaderManager.getListener(LoaderIds.ROOTS))
+                .onLoadComplete(rootsLoader, new ArrayList<>());
+
+        Loader<Collection<ShortcutInfo>> shortcutsLoader =
+                mActivity.supportLoaderManager.getLoader(LoaderIds.SHORTCUTS);
+        assertNotNull(shortcutsLoader);
+        ((Loader.OnLoadCompleteListener)
+                        mActivity.supportLoaderManager.getListener(LoaderIds.SHORTCUTS))
+                .onLoadComplete(shortcutsLoader, new ArrayList<>());
+
+        mEnv.beforeAsserts();
+
+        mActivity.shortcutPicked.assertNotCalled();
+        assertRootPicked(TestProvidersAccess.DOWNLOADS.getUri());
+    }
+
+    @Test
+    @DisableFlags({Flags.FLAG_HOME_SCREEN_FILES_RO})
+    public void testInitLocation_LaunchToScreenshots_FlagDisabled() throws Exception {
+        Intent intent = mActivity.getIntent();
+        intent.setAction(Intent.ACTION_VIEW);
+        intent.setData(Uri.parse(Providers.SCREENSHOTS_URI));
+
+        mHandler.initLocation(intent);
+
+        // Verify that the loaders were not started because the flag is disabled.
+        assertNull(mActivity.supportLoaderManager.getLoader(LoaderIds.ROOTS));
+        assertNull(mActivity.supportLoaderManager.getLoader(LoaderIds.SHORTCUTS));
+    }
+
+    @Test
     @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_HOME_SCREEN_FILES_RO})
     public void testInitLocation_LaunchToFolderOnHomeScreen() throws Exception {
         Uri mediaStoreUri = Uri.parse("content://media/external/file/1");
@@ -962,63 +1145,6 @@ public class ActionHandlerTest {
         assertEquals(TestEnv.FILE_ARCHIVE.derivedUri, mHandler.getToSelect());
 
         mActivity.refreshCurrentRootAndDirectory.assertCalled();
-    }
-
-    // Ignoring the test because it uses hidden api DragEvent#obtain() and changes to the api is
-    // causing failure on older base builds
-    // TODO: b/343206763 remove dependence on hidden api
-    @Ignore
-    @Test
-    public void testDragAndDrop_OnReadOnlyRoot() throws Exception {
-        assumeTrue(VersionUtils.isAtLeastS());
-        RootInfo root = new RootInfo(); // root by default has no SUPPORT_CREATE flag
-        DragEvent event = DragEvent.obtain(DragEvent.ACTION_DROP, 1, 1, 0, 0, 0, 0, null, null,
-                null, null, null, true);
-        assertFalse(mHandler.dropOn(event, root));
-        verifyNoMoreInteractions(mMockRequestPermissionsHandler);
-    }
-
-    // Ignoring the test because it uses hidden api DragEvent#obtain() and changes to the api is
-    // causing failure on older base builds
-    // TODO: b/343206763 remove dependence on hidden api
-    @Ignore
-    @Test
-    public void testDragAndDrop_OnLibraryRoot() throws Exception {
-        assumeTrue(VersionUtils.isAtLeastS());
-        DragEvent event = DragEvent.obtain(DragEvent.ACTION_DROP, 1, 1, 0, 0, 0, 0, null, null,
-                null, null, null, true);
-        assertFalse(mHandler.dropOn(event, TestProvidersAccess.RECENTS));
-        verifyNoMoreInteractions(mMockRequestPermissionsHandler);
-    }
-
-    // Ignoring the test because it uses hidden api DragEvent#obtain() and changes to the api is
-    // causing failure on older base builds
-    // TODO: b/343206763 remove dependence on hidden api
-    @Ignore
-    @Test
-    public void testDragAndDrop_DropsOnWritableRoot() throws Exception {
-        assumeTrue(VersionUtils.isAtLeastS());
-        // DragEvent gets recycled in Android, so it is possible that by the time the callback is
-        // called, event.getLocalState() and event.getClipData() returns null. This tests to ensure
-        // our Clipper is getting the original CipData passed in.
-        Object localState = new Object();
-        ClipData clipData = ClipDatas.createTestClipData();
-        DragEvent event = DragEvent.obtain(DragEvent.ACTION_DROP, 1, 1, 0, 0, 0, 0, localState,
-                null, clipData, null, null, true);
-
-        final Permissions permissions = mock(Permissions.class);
-        doReturn(permissions).when(mMockRequestPermissionsHandler).apply(mActivity, event);
-
-        mHandler.dropOn(event, TestProvidersAccess.DOWNLOADS);
-        event.recycle();
-
-        final Triple<Permissions, ClipData, SidebarEntryItemInfo> actual =
-                mDragAndDropManager.dropOnRootHandler.getLastValue();
-
-        assertNotNull(actual);
-        assertSame(permissions, actual.getFirst());
-        assertSame(clipData, actual.getSecond());
-        assertSame(TestProvidersAccess.DOWNLOADS, actual.getThird());
     }
 
     @Test
@@ -1114,9 +1240,8 @@ public class ActionHandlerTest {
      * should remain unchanged.
      */
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @EnableFlags({Flags.FLAG_ENABLE_TRASH_FLOW_RO, Flags.FLAG_USE_MATERIAL3})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testShowEmptyTrashConfirmationDialog_NoDialog() {
         // Clear the environment to ensure trash is empty
         mEnv.clear();
@@ -1126,18 +1251,18 @@ public class ActionHandlerTest {
 
         // Assert that no actions were taken
         mActivity.startService.assertNotCalled();
+        mActivity.startForegroundService.assertNotCalled();
         assertFalse(mActionModeAddons.finishActionModeCalled);
     }
 
     /**
-     * Verifies that items currently in the trash are permanently deleted. This test first moves a
-     * file to the trash and then calls the permanent delete method, asserting that the correct
-     * deletion service is triggered.
+     * Verifies that items currently in the trash are permanently deleted when the homescreen file
+     * operations contentprovider flag is disabled.
      */
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @EnableFlags({Flags.FLAG_ENABLE_TRASH_FLOW_RO, Flags.FLAG_USE_MATERIAL3})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @DisableFlags(Flags.FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testPermanentlyDeleteTrashDocuments() {
         // Add a file and move it to the trash
         mEnv.populateStack();
@@ -1145,17 +1270,56 @@ public class ActionHandlerTest {
         mEnv.selectDocument(TestEnv.FILE_PNG);
         mHandler.trashSelectedDocuments();
         mActivity.startService.assertCalled();
+        mActivity.startForegroundService.assertNotCalled();
         assertSelectionContainerClosed();
         mEnv.state.stack.changeRoot(TestProvidersAccess.TRASH_ROOT);
 
         // reset
         mActivity.startService.reset();
+        mActivity.startForegroundService.reset();
 
         // Call the method to permanently delete items.
         mHandler.permanentlyDeleteTrashDocuments();
 
         // Assert that the deletion service was started.
         mActivity.startService.assertCalled();
+        mActivity.startForegroundService.assertNotCalled();
+        // Total number of invocations is 2 now.
+        assertSelectionContainerClosed(/* wantedNumberOfInvocations */ 2);
+    }
+
+    /**
+     * Verifies that items currently in the trash are permanently deleted when the homescreen file
+     * operations contentprovider flag is enabled.
+     */
+    @Test
+    @EnableFlags({
+        Flags.FLAG_ENABLE_TRASH_FLOW_RO,
+        Flags.FLAG_USE_MATERIAL3,
+        Flags.FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER
+    })
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
+    public void testPermanentlyDeleteTrashDocuments_flagEnabled() {
+        // Add a file and move it to the trash
+        mEnv.populateStack();
+        mEnv.selectionMgr.clearSelection();
+        mEnv.selectDocument(TestEnv.FILE_PNG);
+        mHandler.trashSelectedDocuments();
+        mActivity.startForegroundService.assertCalled();
+        mActivity.startService.assertNotCalled();
+        assertSelectionContainerClosed();
+        mEnv.state.stack.changeRoot(TestProvidersAccess.TRASH_ROOT);
+
+        // reset
+        mActivity.startService.reset();
+        mActivity.startForegroundService.reset();
+
+        // Call the method to permanently delete items.
+        mHandler.permanentlyDeleteTrashDocuments();
+
+        // Assert that the deletion service was started.
+        mActivity.startForegroundService.assertCalled();
+        mActivity.startService.assertNotCalled();
         // Total number of invocations is 2 now.
         assertSelectionContainerClosed(/* wantedNumberOfInvocations */ 2);
     }
@@ -1234,6 +1398,7 @@ public class ActionHandlerTest {
         assertEquals(Intent.ACTION_SEND, intent.getAction());
         assertEquals(testComponent, intent.getComponent());
         assertTrue(intent.hasCategory(DocumentsContract.CATEGORY_APPROVED_DOCUMENT_HANDLER));
+        assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, intent.getFlags());
     }
 
     @Test
@@ -1252,9 +1417,8 @@ public class ActionHandlerTest {
 
     /** Verifies that the permanent delete action does nothing if the trash is already empty. */
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @EnableFlags({Flags.FLAG_ENABLE_TRASH_FLOW_RO, Flags.FLAG_USE_MATERIAL3})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testPermanentlyDeleteTrashDocuments_NoItems() {
         // Ensure the environment and trash are empty
         mEnv.clear();
@@ -1265,6 +1429,7 @@ public class ActionHandlerTest {
 
         // Assert that no deletion service was started
         mActivity.startService.assertNotCalled();
+        mActivity.startForegroundService.assertNotCalled();
     }
 
     @Test
@@ -1274,6 +1439,65 @@ public class ActionHandlerTest {
         docInfo.derivedUri = TestProvidersAccess.TEST_SHORTCUT.getUri();
         docInfo.userId = TestProvidersAccess.USER_ID;
         assertNull(mHandler.renameDocument("new name", docInfo));
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_USE_MATERIAL3})
+    public void testInitLocation_launchRoot_hideMediaRootsEnabled_opensDeviceRoot()
+            throws Exception {
+        mActivity.resources.bools.put(R.bool.show_media_roots, false);
+
+        Intent intent = mActivity.getIntent();
+        intent.setAction(Intent.ACTION_VIEW);
+        intent.setData(TestProvidersAccess.IMAGE.getUri());
+
+        mHandler.initLocation(intent);
+        assertRootPicked(TestProvidersAccess.EXTERNALSTORAGE.getUri());
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_USE_MATERIAL3})
+    public void testInitLocation_launchRoot_documentsRoot_hideMediaRootsEnabled_opensDeviceRoot()
+            throws Exception {
+        mActivity.resources.bools.put(R.bool.show_media_roots, false);
+
+        Intent intent = mActivity.getIntent();
+        intent.setAction(Intent.ACTION_VIEW);
+        intent.setData(TestProvidersAccess.DOCUMENT.getUri());
+
+        mHandler.initLocation(intent);
+        assertRootPicked(TestProvidersAccess.EXTERNALSTORAGE.getUri());
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_USE_MATERIAL3})
+    public void testInitLocation_launchRoot_hideMediaRootsDisabled_opensMediaRoot()
+            throws Exception {
+        mEnv.providers.roots.put(Providers.AUTHORITY_MEDIA, List.of(TestProvidersAccess.IMAGE));
+        mActivity.packageMgr.addStubContentProviderForRoot(TestProvidersAccess.IMAGE);
+        mActivity.resources.bools.put(R.bool.show_media_roots, true);
+
+        Intent intent = mActivity.getIntent();
+        intent.setAction(Intent.ACTION_VIEW);
+        intent.setData(TestProvidersAccess.IMAGE.getUri());
+
+        mHandler.initLocation(intent);
+        assertRootPicked(TestProvidersAccess.IMAGE.getUri());
+    }
+
+    @Test
+    @DisableFlags({Flags.FLAG_USE_MATERIAL3})
+    public void testInitLocation_launchRoot_Material3Disabled_opensMediaRoot() throws Exception {
+        mEnv.providers.roots.put(Providers.AUTHORITY_MEDIA, List.of(TestProvidersAccess.VIDEO));
+        mActivity.packageMgr.addStubContentProviderForRoot(TestProvidersAccess.VIDEO);
+        mActivity.resources.bools.put(R.bool.show_media_roots, false);
+
+        Intent intent = mActivity.getIntent();
+        intent.setAction(Intent.ACTION_VIEW);
+        intent.setData(TestProvidersAccess.VIDEO.getUri());
+
+        mHandler.initLocation(intent);
+        assertRootPicked(TestProvidersAccess.VIDEO.getUri());
     }
 
     private void assertRootPicked(Uri expectedUri) throws Exception {

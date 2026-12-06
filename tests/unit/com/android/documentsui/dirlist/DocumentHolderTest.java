@@ -16,8 +16,6 @@
 
 package com.android.documentsui.dirlist;
 
-import static android.provider.Flags.FLAG_ENABLE_SYNC_STATE;
-
 import static com.android.documentsui.util.Material3Config.getRes;
 
 import static org.junit.Assert.assertEquals;
@@ -30,7 +28,6 @@ import android.os.Build;
 import android.os.Looper;
 import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DocumentsContract;
@@ -162,8 +159,7 @@ public class DocumentHolderTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testProgressCircleShown_ForUpload() {
         mDoc.syncStateFlags = Document.SYNC_STATE_FLAG_UPLOAD_PROGRESS;
@@ -182,8 +178,7 @@ public class DocumentHolderTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testProgressCircleShown_ForDownload() {
         mDoc.syncStateFlags = Document.SYNC_STATE_FLAG_DOWNLOAD_PROGRESS;
@@ -202,8 +197,7 @@ public class DocumentHolderTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testSyncErrorIconShown() {
         mDoc.syncStateFlags = Document.SYNC_STATE_FLAG_DOWNLOAD_ERROR;
@@ -222,8 +216,7 @@ public class DocumentHolderTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testUploadIconShown() {
         mDoc.syncStateFlags = Document.SYNC_STATE_FLAG_LOCAL_CHANGES;
@@ -242,8 +235,7 @@ public class DocumentHolderTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testTickIconShown_whenJustFinishedSyncAndNoOtherSyncState() {
         mDoc.syncStateFlags = Document.SYNC_STATE_FLAG_AVAILABLE_LOCALLY;
@@ -262,8 +254,7 @@ public class DocumentHolderTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testTickIconNotShown_whenJustFinishedSyncButErrorSyncState() {
         mDoc.syncStateFlags = Document.SYNC_STATE_FLAG_DOWNLOAD_ERROR;
@@ -281,8 +272,7 @@ public class DocumentHolderTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testOnlyOneSyncIconShownAtATime() {
         mDoc.syncStateFlags = Document.SYNC_STATE_FLAG_LOCAL_CHANGES;
@@ -309,8 +299,7 @@ public class DocumentHolderTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testNoIconsShownWhenDisabled() {
         mDoc.syncStateFlags = Document.SYNC_STATE_FLAG_UPLOAD_PROGRESS;
@@ -323,8 +312,7 @@ public class DocumentHolderTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testNoIconsShownWhenAvailable() {
         mDoc.syncStateFlags = Document.SYNC_STATE_FLAG_AVAILABLE_LOCALLY;
@@ -343,8 +331,7 @@ public class DocumentHolderTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testNoIconsShownWhenNoSyncState() {
         mDoc.syncStateFlags = null;
@@ -363,8 +350,7 @@ public class DocumentHolderTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @DisableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testIconsDoNotExistWhenFlagsNotEnabled() {
         mDoc.syncStateFlags = Document.SYNC_STATE_FLAG_UPLOAD_PROGRESS;
@@ -378,8 +364,7 @@ public class DocumentHolderTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testIconDisappearsWhenSyncStateDisappears() {
         mDoc.syncStateFlags = Document.SYNC_STATE_FLAG_LOCAL_CHANGES;

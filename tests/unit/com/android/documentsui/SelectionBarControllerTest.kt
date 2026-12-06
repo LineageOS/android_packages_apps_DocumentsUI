@@ -17,10 +17,12 @@ package com.android.documentsui
 
 import android.view.MenuItem
 import android.view.View
+import androidx.test.annotation.UiThreadTest
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.documentsui.base.EventHandler
+import com.android.documentsui.dirlist.FocusHandler
 import com.android.documentsui.util.Material3Config.Companion.getRes
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.common.truth.Truth.assertThat
@@ -38,6 +40,7 @@ class SelectionBarControllerTest {
     private lateinit var selectionBar: MaterialToolbar
     private lateinit var selectionManager: DocsSelectionHelper
     private lateinit var selectionBarController: SelectionBarController
+    private lateinit var focusHandler: FocusHandler
     private lateinit var menuManager: MenuManager
 
     @Before
@@ -53,17 +56,19 @@ class SelectionBarControllerTest {
         selectionBar.visibility = View.GONE
         menuManager = mock(MenuManager::class.java)
         selectionManager = SelectionHelpers.createTestInstance()
+        focusHandler = mock(FocusHandler::class.java)
         selectionBarController =
             SelectionBarController(
                 appBar,
                 selectionBar,
-                null, // FocusManager
+                focusHandler,
                 menuManager,
                 selectionManager,
             )
     }
 
     @Test
+    @UiThreadTest
     fun testOnSelectionChanged_showHideSelectionBar() {
         assertThat(selectionManager.selection).hasSize(0)
 
@@ -88,6 +93,7 @@ class SelectionBarControllerTest {
     }
 
     @Test
+    @UiThreadTest
     fun testSelectionBar_isConfiguredCorrectly_onSelection() {
         // Let selection bar controller observe selection manager.
         selectionManager.addObserver(selectionBarController)
@@ -123,9 +129,11 @@ class SelectionBarControllerTest {
     }
 
     @Test
+    @UiThreadTest
     fun testActionMenu_isInflatedAndUpdated_onSelection() {
         // Provide context using the updateSelection method.
         val selectionDetails = mock(MenuManager.SelectionDetails::class.java)
+        @Suppress("UNCHECKED_CAST")
         val menuItemClicker = mock(EventHandler::class.java) as EventHandler<MenuItem>
         selectionBarController.updateSelection(selectionDetails, menuItemClicker)
 
@@ -144,6 +152,7 @@ class SelectionBarControllerTest {
     }
 
     @Test
+    @UiThreadTest
     fun testCloseSelectionBar_clearsSelection() {
         selectionManager.addObserver(selectionBarController)
         selectionManager.select("file1")
@@ -162,5 +171,8 @@ class SelectionBarControllerTest {
         // Assert that the UI has returned to the normal state.
         assertEquals(View.GONE, selectionBar.visibility)
         assertEquals(View.VISIBLE, appBar.visibility)
+
+        // Verify that focus cleanup is invoked.
+        verify(focusHandler).clearFocus()
     }
 }

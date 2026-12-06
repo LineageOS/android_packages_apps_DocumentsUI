@@ -21,6 +21,7 @@ import android.os.Parcel;
 import android.os.Parcelable;
 
 import com.android.documentsui.MetricConsts;
+import com.android.documentsui.util.FlagUtils;
 
 public class PickResult implements android.os.Parcelable {
     private int mActionCount;
@@ -31,6 +32,7 @@ public class PickResult implements android.os.Parcelable {
     private @MetricConsts.Mime int mMimeType;
     private int mRepeatedPickTimes;
     private boolean mHasCrossProfileUri;
+    private @MetricConsts.SearchResultType int mSearchResultType = MetricConsts.RESULT_TYPE_UNKNOWN;
 
     // only used for single-select case to get the mRepeatedPickTimes and mMimeType
     private Uri mFileUri;
@@ -196,6 +198,27 @@ public class PickResult implements android.os.Parcelable {
         mHasCrossProfileUri = hasCrossProfileUri;
     }
 
+    /**
+     * get the type of search used to find the pick result.
+     *
+     * @return metric enum representing the search result type
+     */
+    @MetricConsts.SearchResultType
+    public int getSearchResultType() {
+        return mSearchResultType;
+    }
+
+    /**
+     * set the type of search used to find the pick result.
+     *
+     * @param searchResultType metric enum representing the search result type
+     */
+    public void setSearchResultType(@MetricConsts.SearchResultType int searchResultType) {
+        if (FlagUtils.isUseMaterial3FlagEnabled()) {
+            mSearchResultType = searchResultType;
+        }
+    }
+
     @Override
     public int describeContents() {
         return 0;
@@ -210,44 +233,55 @@ public class PickResult implements android.os.Parcelable {
         out.writeInt(mRoot);
         out.writeInt(mMimeType);
         out.writeInt(mRepeatedPickTimes);
+        out.writeInt(mSearchResultType);
     }
 
-    public static final Parcelable.ClassLoaderCreator<PickResult>
-            CREATOR = new Parcelable.ClassLoaderCreator<PickResult>() {
-        @Override
-        public PickResult createFromParcel(Parcel in) {
-            return createFromParcel(in, null);
-        }
+    public static final Parcelable.ClassLoaderCreator<PickResult> CREATOR =
+            new Parcelable.ClassLoaderCreator<PickResult>() {
+                @Override
+                public PickResult createFromParcel(Parcel in) {
+                    return createFromParcel(in, null);
+                }
 
-        @Override
-        public PickResult createFromParcel(Parcel in, ClassLoader loader) {
-            final PickResult result = new PickResult();
-            result.mActionCount = in.readInt();
-            result.mDuration = in.readLong();
-            result.mFileCount = in.readInt();
-            result.mIsSearching = in.readInt() != 0;
-            result.mRoot = in.readInt();
-            result.mMimeType = in.readInt();
-            result.mRepeatedPickTimes = in.readInt();
-            return result;
-        }
+                @Override
+                public PickResult createFromParcel(Parcel in, ClassLoader loader) {
+                    final PickResult result = new PickResult();
+                    result.mActionCount = in.readInt();
+                    result.mDuration = in.readLong();
+                    result.mFileCount = in.readInt();
+                    result.mIsSearching = in.readInt() != 0;
+                    result.mRoot = in.readInt();
+                    result.mMimeType = in.readInt();
+                    result.mRepeatedPickTimes = in.readInt();
+                    result.mSearchResultType = in.readInt();
+                    return result;
+                }
 
-        @Override
-        public PickResult[] newArray(int size) {
-            return new PickResult[size];
-        }
-    };
+                @Override
+                public PickResult[] newArray(int size) {
+                    return new PickResult[size];
+                }
+            };
 
     @Override
     public String toString() {
-        return "PickResults{" +
-                "actionCount=" + mActionCount +
-                ", mDuration=" + mDuration +
-                ", mFileCount=" + mFileCount +
-                ", mIsSearching=" + mIsSearching +
-                ", mRoot=" + mRoot +
-                ", mMimeType=" + mMimeType +
-                ", mRepeatedPickTimes=" + mRepeatedPickTimes +
-                '}';
+        return "PickResults{"
+                + "actionCount="
+                + mActionCount
+                + ", mDuration="
+                + mDuration
+                + ", mFileCount="
+                + mFileCount
+                + ", mIsSearching="
+                + mIsSearching
+                + ", mRoot="
+                + mRoot
+                + ", mMimeType="
+                + mMimeType
+                + ", mRepeatedPickTimes="
+                + mRepeatedPickTimes
+                + ", mSearchResultType="
+                + mSearchResultType
+                + '}';
     }
 }

@@ -45,13 +45,13 @@ public class SortController_TabletLayoutTest {
 
     @Test
     public void testGridMode_hidesTable() {
-        mController.onViewModeChanged(State.MODE_GRID);
+        mController.onViewModeChanged(State.MODE_GRID, false);
         mTableHeader.assertGone();
     }
 
     @Test
     public void testListMode_ShowsTable() {
-        mController.onViewModeChanged(State.MODE_LIST);
+        mController.onViewModeChanged(State.MODE_LIST, false);
         mTableHeader.assertVisible();
     }
 }

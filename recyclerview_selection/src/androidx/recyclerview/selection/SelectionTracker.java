@@ -168,11 +168,19 @@ public abstract class SelectionTracker<K> {
     @SuppressLint("LambdaLast")
     public abstract boolean setItemsSelected(@NonNull Iterable<K> keys, boolean selected);
 
+    // In the future, we may consider adding a clearAndThenSetSelected method, almost equivalent to
+    // "clearSelection(); setItemsSelected(etc);", except that it only fires onSelectionChanged
+    // notifications once (at the end), not twice (at the middle and the end). Firing twice can
+    // cause UI flicker when Views are shown/hidden depending on "is something selected".
+    //
+    // An alternative API design is to publicly expose some of the fooBarQuietly methods alongside
+    // the already-public fooBar methods (e.g. clearSelectionQuietly).
+
     /**
      * Attempts to select an item.
      *
      * @return true if the item was selected. False if the item could not be selected, or was
-     * was already selected.
+     *     already selected.
      */
     public abstract boolean select(@NonNull K key);
 
@@ -180,7 +188,7 @@ public abstract class SelectionTracker<K> {
      * Attempts to deselect an item.
      *
      * @return true if the item was deselected. False if the item could not be deselected, or was
-     * was already un-selected.
+     *     already un-selected.
      */
     public abstract boolean deselect(@NonNull K key);
 
@@ -900,16 +908,17 @@ public abstract class SelectionTracker<K> {
                 // necessarily models and caches list/grid information as the user's pointer
                 // interacts with the item in the RecyclerView. Selectable items that intersect
                 // with the band, both on and off screen, are selected.
-                bandHelper = BandSelectionHelper.create(
-                        mRecyclerView,
-                        scroller,
-                        mBandOverlayId,
-                        mKeyProvider,
-                        tracker,
-                        mSelectionPredicate,
-                        mBandPredicate,
-                        mFocusDelegate,
-                        mMonitor);
+                bandHelper =
+                        BandSelectionHelper.create(
+                                mRecyclerView,
+                                scroller,
+                                mBandOverlayId,
+                                mKeyProvider,
+                                tracker,
+                                mSelectionPredicate,
+                                mBandPredicate,
+                                mFocusDelegate,
+                                mMonitor);
 
                 resetMgr.addResetHandler(bandHelper);
             }

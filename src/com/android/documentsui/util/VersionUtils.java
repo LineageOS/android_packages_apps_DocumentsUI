@@ -43,11 +43,9 @@ public class VersionUtils {
         return SdkLevel.isAtLeastS();
     }
 
-    /**
-     * Returns whether the device is running on a version newer than Android BAKLAVA.
-     */
-    public static boolean isGreaterThanB() {
-        return Build.VERSION.SDK_INT > Build.VERSION_CODES.BAKLAVA;
+    /** Returns whether the device is running on Android C or newer. */
+    public static boolean isAtLeastC() {
+        return SdkLevel.isAtLeastC();
     }
 
     /**

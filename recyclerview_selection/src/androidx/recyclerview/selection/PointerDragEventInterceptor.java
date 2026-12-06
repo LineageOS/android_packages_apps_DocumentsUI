@@ -37,9 +37,8 @@ final class PointerDragEventInterceptor implements OnItemTouchListener {
     private final ItemDetailsLookup<?> mEventDetailsLookup;
     private final OnDragInitiatedListener mDragListener;
     private OnItemTouchListener mDelegate;
-    private float mDownX;
-    private float mDownY;
-    private boolean mDownInItemDragRegion;
+    // The ACTION_DOWN event, if in an item drag region. Otherwise null.
+    private MotionEvent mDownEvent;
 
     PointerDragEventInterceptor(
             ItemDetailsLookup<?> eventDetailsLookup,
@@ -62,19 +61,15 @@ final class PointerDragEventInterceptor implements OnItemTouchListener {
     @Override
     public boolean onInterceptTouchEvent(RecyclerView rv, MotionEvent e) {
         if (MotionEvents.isPrimaryMouseButtonPressed(e)) {
-            float x = e.getX();
-            float y = e.getY();
             if (MotionEvents.isActionDown(e)) {
-                mDownX = x;
-                mDownY = y;
-                mDownInItemDragRegion = mEventDetailsLookup.inItemDragRegion(e);
-            } else if (mDownInItemDragRegion && MotionEvents.isActionMove(e)) {
+                mDownEvent = mEventDetailsLookup.inItemDragRegion(e) ? MotionEvent.obtain(e) : null;
+            } else if ((mDownEvent != null) && MotionEvents.isActionMove(e)) {
                 int touchSlop = ViewConfiguration.get(rv.getContext()).getScaledTouchSlop();
-                float dx = x - mDownX;
-                float dy = y - mDownY;
+                float dx = e.getX() - mDownEvent.getX();
+                float dy = e.getY() - mDownEvent.getY();
                 float distanceSquared = (dx * dx) + (dy * dy);
                 if (distanceSquared > (touchSlop * touchSlop)) {
-                    return mDragListener.onDragInitiated(e);
+                    return mDragListener.onDragInitiated(mDownEvent);
                 }
             }
         }

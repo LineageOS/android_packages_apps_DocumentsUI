@@ -197,12 +197,14 @@ abstract class Message {
                     && isUseMaterial3FlagEnabled()
                     && mEnv.isOnTrashPage()) {
                 final boolean isEmptyPage = mEnv.getModel().getModelIds().length == 0;
-                update(
+                if (!isEmptyPage) {
+                    update(
                         null,
                         mEnv.getContext().getString(getRes(R.string.empty_trash_banner_message)),
                         mEnv.getContext().getString(getRes(R.string.empty_trash_banner_button)),
                         null,
-                        /* isButtonEnabled */ !isEmptyPage);
+                        /* isButtonEnabled */ true);
+                }
             } else if (isSyncStateEnabled()
                     && !mEnv.isOnline()
                     && mEnv.getModel().hasLimitedFunctionalityWhenOffline()) {
@@ -336,7 +338,8 @@ abstract class Message {
                 updateToInflatedErrorMessage();
             } else if (event.hasAuthenticationException()) {
                 updateToCantDisplayContentMessage();
-            } else if (mEnv.getModel().getModelIds().length == 0
+            } else if (mEnv.getModel().isUpdated()
+                    && mEnv.getModel().isEmpty()
                     && (!isSearchV2Enabled() || !mEnv.getModel().isLoading())) {
                 updateToInflatedEmptyMessage();
             }

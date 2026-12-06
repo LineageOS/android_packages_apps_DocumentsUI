@@ -72,6 +72,7 @@
         android:id="@+id/menu_clipboard_group">
         <item
             android:id="@+id/option_menu_paste_from_clipboard"
+            android:alphabeticShortcut="v"
             android:title="@string/menu_paste_from_clipboard"
             android:visible="false" />
     </group>
@@ -84,7 +85,9 @@
             app:showAsAction="never" />
         <item
             android:id="@+id/option_menu_create_dir"
-            android:alphabeticShortcut="e"
+            android:alphabeticShortcut="n"
+            android:alphabeticModifiers="CTRL|SHIFT"
+            app:alphabeticModifiers="CTRL|SHIFT"
             android:icon="@drawable/ic_create_new_folder_m3"
             android:title="@string/menu_create_dir"
             android:visible="false"

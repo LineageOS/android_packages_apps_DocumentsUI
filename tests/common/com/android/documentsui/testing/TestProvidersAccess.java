@@ -36,6 +36,7 @@ import com.android.documentsui.base.SidebarEntryItemInfo;
 import com.android.documentsui.base.State;
 import com.android.documentsui.base.UserId;
 import com.android.documentsui.roots.ProvidersAccess;
+import com.android.modules.utils.build.SdkLevel;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -64,22 +65,26 @@ public class TestProvidersAccess implements ProvidersAccess {
     public static final RootInfo VIDEO;
     public static final RootInfo DOCUMENT;
     public static final RootInfo EXTERNALSTORAGE;
+    public static final RootInfo LINUX_VM;
 
     public static final RootInfo NO_TREE_ROOT;
     public static final RootInfo SD_CARD;
     public static final RootInfo LOCAL_SEARCH;
     public static final ShortcutInfo HOME_SCREEN_SHORTCUT;
+    public static final ShortcutInfo SCREENSHOTS_SHORTCUT;
     public static final ShortcutInfo LIVE_IMAGES_SHORTCUT;
     public static final ShortcutInfo TEST_SHORTCUT;
     private static final int HOME_SCREEN_ICON_RES_ID =
             getRes(R.drawable.ic_root_homescreen);
+    private static final int SCREENSHOTS_ICON_RES_ID = 7;
     private static final int LIVE_IMAGES_ICON_RES_ID = 12;
     private static final int TEST_ICON_RES_ID = 15;
     // Some DocumentsProviders including DOWNLOADS have Root DOCUMENT_ID == ROOT_ID
     private static final String DOWNLOADS_DOC_ID = Providers.ROOT_ID_DOWNLOADS;
-    private static final String HOME_SCREEN_DOC_ID = "primary%3AHome screen";
-    public static final String LIVE_IMAGES_DOC_ID = "images_root%3ALive images";
-    public static final String TEST_SHORTCUT_DOC_ID = "pepper%3ATest Shortcut";
+    private static final String HOME_SCREEN_DOC_ID = "primary:Home screen";
+    private static final String SCREENSHOTS_DOC_ID = "primary:Pictures/Screenshots";
+    public static final String LIVE_IMAGES_DOC_ID = "images_root:Live images";
+    public static final String TEST_SHORTCUT_DOC_ID = "pepper:Test Shortcut";
     public static final String HOME_SCREEN_GERMAN_TITLE = "Startbildschirm";
     public static final String LIVE_IMAGES_GERMAN_TITLE = "Live-Bilder";
     public static final String TEST_SHORTCUT_GERMAN_TITLE = "Testverknüpfung";
@@ -96,10 +101,10 @@ public class TestProvidersAccess implements ProvidersAccess {
         DOWNLOADS.title = "Downloads";
         DOWNLOADS.derivedType = SidebarEntryItemInfo.TYPE_DOWNLOADS;
         DOWNLOADS.flags =
-                Root.FLAG_LOCAL_ONLY
-                        | Root.FLAG_SUPPORTS_CREATE
-                        | Root.FLAG_SUPPORTS_RECENTS
-                        | RootInfo.FLAG_QUERY_SUPPORTS_TRASH;
+                Root.FLAG_LOCAL_ONLY | Root.FLAG_SUPPORTS_CREATE | Root.FLAG_SUPPORTS_RECENTS;
+        if (SdkLevel.isAtLeastC()) {
+            DOWNLOADS.flags |= Root.FLAG_SUPPORTS_QUERY_TRASH;
+        }
         // This DocumentsProvider supports limiting the results returned
         DOWNLOADS.queryArgs = ContentResolver.QUERY_ARG_LIMIT;
         DOWNLOADS.documentId = DOWNLOADS_DOC_ID;
@@ -114,8 +119,10 @@ public class TestProvidersAccess implements ProvidersAccess {
                 Root.FLAG_LOCAL_ONLY
                         | Root.FLAG_SUPPORTS_CREATE
                         | Root.FLAG_SUPPORTS_IS_CHILD
-                        | Root.FLAG_SUPPORTS_RECENTS
-                        | RootInfo.FLAG_QUERY_SUPPORTS_TRASH;
+                        | Root.FLAG_SUPPORTS_RECENTS;
+        if (SdkLevel.isAtLeastC()) {
+            HOME.flags |= Root.FLAG_SUPPORTS_QUERY_TRASH;
+        }
 
         HAMMY = new RootInfo();
         HAMMY.userId = userId;
@@ -232,6 +239,14 @@ public class TestProvidersAccess implements ProvidersAccess {
         LOCAL_SEARCH.derivedType = RootInfo.TYPE_LOCAL;
         LOCAL_SEARCH.flags = Root.FLAG_LOCAL_ONLY | Root.FLAG_SUPPORTS_SEARCH;
 
+        LINUX_VM = new RootInfo();
+        LINUX_VM.userId = userId;
+        LINUX_VM.authority = Providers.AUTHORITY_VM;
+        LINUX_VM.rootId = "guest_root";
+        LINUX_VM.title = "Linux VM";
+        LINUX_VM.derivedType = SidebarEntryItemInfo.TYPE_LINUX_VM;
+        LINUX_VM.flags = Root.FLAG_LOCAL_ONLY | Root.FLAG_SUPPORTS_CREATE;
+
         HOME_SCREEN_SHORTCUT =
                 new ShortcutInfo(
                         EXTERNALSTORAGE,
@@ -240,6 +255,15 @@ public class TestProvidersAccess implements ProvidersAccess {
                         Providers.HOME_SCREEN_SHORTCUT_TITLE,
                         HOME_SCREEN_ICON_RES_ID);
         HOME_SCREEN_SHORTCUT.setDocumentId(HOME_SCREEN_DOC_ID);
+
+        SCREENSHOTS_SHORTCUT =
+                new ShortcutInfo(
+                        EXTERNALSTORAGE,
+                        "primary:Pictures/",
+                        Providers.SCREENSHOTS_SHORTCUT_TITLE,
+                        Providers.SCREENSHOTS_SHORTCUT_TITLE,
+                        SCREENSHOTS_ICON_RES_ID);
+        SCREENSHOTS_SHORTCUT.setDocumentId(SCREENSHOTS_DOC_ID);
 
         LIVE_IMAGES_SHORTCUT =
                 new ShortcutInfo(
@@ -408,6 +432,7 @@ public class TestProvidersAccess implements ProvidersAccess {
         add(NO_TREE_ROOT);
         add(LOCAL_SEARCH);
         add(HOME_SCREEN_SHORTCUT);
+        add(SCREENSHOTS_SHORTCUT);
         add(TEST_SHORTCUT);
         add(LIVE_IMAGES_SHORTCUT);
         add(OtherUser.LIVE_IMAGES_SHORTCUT);
@@ -468,6 +493,11 @@ public class TestProvidersAccess implements ProvidersAccess {
     @Override
     public Collection<ShortcutInfo> getShortcutsForUser(UserId userId) {
         return shortcuts.get(userId);
+    }
+
+    @Override
+    public Collection<ShortcutInfo> loadShortcutsForUser(UserId userId) {
+        return getShortcutsForUser(userId);
     }
 
     @Override

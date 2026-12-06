@@ -25,6 +25,7 @@
     <dimen name="search_bar_text_margin_start_m3">0dp</dimen>
 
     <dimen name="toolbar_padding_start">@dimen/main_container_padding_start</dimen>
+    <dimen name="toolbar_padding_vertical">@dimen/space_extra_small_2</dimen>
 
     <dimen name="grid_container_padding_left">@dimen/space_small_4</dimen>
     <dimen name="grid_container_padding_top">@dimen/space_extra_small_4</dimen>

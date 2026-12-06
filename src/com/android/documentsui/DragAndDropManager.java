@@ -23,6 +23,7 @@ import static android.provider.DocumentsContract.getDocumentId;
 
 import static com.android.documentsui.services.FileOperations.Callback.STATUS_FAILED;
 import static com.android.documentsui.util.FlagUtils.isDragsFromOtherAppsEnabled;
+import static com.android.documentsui.util.FlagUtils.isEnableDragAndDropMoveFromRecentsAndSearch;
 import static com.android.documentsui.util.FlagUtils.isHomeScreenFilesFlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isSyncStateEnabled;
 import static com.android.documentsui.util.FlagUtils.isTrashFlowEnabled;
@@ -59,6 +60,7 @@ import com.android.documentsui.base.Providers;
 import com.android.documentsui.base.RootInfo;
 import com.android.documentsui.base.SidebarEntryItemInfo;
 import com.android.documentsui.base.UserId;
+import com.android.documentsui.clipping.ClipperSupportedDestination;
 import com.android.documentsui.clipping.DocumentClipper;
 import com.android.documentsui.dirlist.IconHelper;
 import com.android.documentsui.roots.ProvidersAccess;
@@ -112,8 +114,8 @@ public interface DragAndDropManager {
     }
 
     @IntDef({
-        STATE_NOT_ALLOWED,
         STATE_UNKNOWN,
+        STATE_NOT_ALLOWED,
         STATE_MOVE,
         STATE_COPY,
         STATE_TRASH,
@@ -121,6 +123,7 @@ public interface DragAndDropManager {
     })
     @Retention(RetentionPolicy.SOURCE)
     @interface State {}
+
     int STATE_UNKNOWN = 0;
     int STATE_NOT_ALLOWED = 1;
     int STATE_MOVE = 2;
@@ -197,6 +200,13 @@ public interface DragAndDropManager {
      * @return true if initiated from Files app.
      */
     boolean isDragFromSameApp();
+
+    /**
+     * Cancels any in-progress drag-and-drop started by this app.
+     *
+     * @return whether a drag was in-progress before it was canceled.
+     */
+    boolean cancelDragAndDrop();
 
     /**
      * Drops items onto the root.
@@ -313,7 +323,7 @@ public interface DragAndDropManager {
         // Drag events info. These are used to derive state and update drag shadow when user changes
         // Ctrl key state.
         private View mView;
-        private List<Uri> mInvalidDest;
+        private List<Uri> mInvalidDest = new ArrayList<>();
         private ClipData mClipData;
         private @Nullable RootInfo mDestRoot;
         private @Nullable DocumentInfo mDestDoc;
@@ -328,6 +338,9 @@ public interface DragAndDropManager {
 
         // Tracks if the source of the drag operation is the trash root.
         private boolean mIsSrcRootTrash;
+
+        // Tracks if the source of the drag operation is the recents roots.
+        private boolean mIsSrcRootRecents;
 
         // Tracks if the items can be dragged and dropped.
         private boolean mCanDragAndDrop = true;
@@ -431,6 +444,10 @@ public interface DragAndDropManager {
             if (isTrashFlowEnabled()) {
                 mIsSrcRootTrash = itemInfo.getRoot().isTrash();
             }
+            mIsSrcRootRecents =
+                    (isEnableDragAndDropMoveFromRecentsAndSearch())
+                            ? itemInfo.getRoot().isRecents()
+                            : false;
 
             List<Uri> uris = new ArrayList<>(srcs.size());
             boolean isFilesSupportTrash = isTrashFlowEnabled();
@@ -464,10 +481,18 @@ public interface DragAndDropManager {
                 }
             }
             mIsFilesSupportTrash = isFilesSupportTrash;
-            mClipData = (parent == null)
-                    ? mClipper.getClipDataForDocuments(uris, FileOperationService.OPERATION_UNKNOWN)
-                    : mClipper.getClipDataForDocuments(
-                            uris, FileOperationService.OPERATION_UNKNOWN, parent);
+            mClipData =
+                    (parent == null || mIsSrcRootRecents)
+                            ? mClipper.getClipDataForDocuments(
+                                    uris, FileOperationService.OPERATION_UNKNOWN)
+                            : mClipper.getClipDataForDocuments(
+                                    uris, FileOperationService.OPERATION_UNKNOWN, parent);
+
+            String supportedDestinationAuthority =
+                    ClipperSupportedDestination.getSupportedDestinationAuthority(srcs);
+            ClipperSupportedDestination.setSupportedDestinationAuthority(
+                    mClipData, supportedDestinationAuthority);
+
             mClipData.getDescription().getExtras()
                     .putString(SRC_ROOT_KEY, itemInfo.getRoot().getUri().toString());
 
@@ -556,11 +581,12 @@ public interface DragAndDropManager {
                 return STATE_NOT_ALLOWED;
             }
 
-            final boolean isDragFromSameApp = isDragFromSameApp();
-            if (isDragsFromOtherAppsEnabled() && mInvalidDest == null) {
-                assert !isDragFromSameApp;
-                mInvalidDest = new ArrayList<>();
+            if (!ClipperSupportedDestination.isDestinationValid(mClipData, mDestRoot.authority)) {
+                updateState(STATE_NOT_ALLOWED);
+                return STATE_NOT_ALLOWED;
             }
+
+            final boolean isDragFromSameApp = isDragFromSameApp();
 
             if (!destItemInfo.isValidDropTarget()) {
                 updateState(STATE_NOT_ALLOWED);
@@ -569,8 +595,12 @@ public interface DragAndDropManager {
 
             if (mDestRoot.isTrash()) {
                 // If it's a trash root then check whether files are allowed to be trashed.
-                if (destDoc != null
-                        && !isValidDestination(destItemInfo, destDoc.derivedUri, mInvalidDest)) {
+                boolean isValidDest =
+                        (destDoc != null)
+                                ? isValidDestination(destItemInfo, destDoc.derivedUri, mInvalidDest)
+                                : mIsFilesSupportTrash;
+
+                if (!isValidDest) {
                     updateState(STATE_NOT_ALLOWED);
                     return STATE_NOT_ALLOWED;
                 }
@@ -603,7 +633,9 @@ public interface DragAndDropManager {
                             mIsCtrlPressed,
                             isDragFromSameApp,
                             mIsSrcRootTrash,
+                            mIsSrcRootRecents,
                             mMustBeCopied);
+
             switch (opType) {
                 case FileOperationService.OPERATION_COPY:
                     state = STATE_COPY;
@@ -622,12 +654,8 @@ public interface DragAndDropManager {
                     }
                     break;
                 case FileOperationService.OPERATION_UNKNOWN:
-                    if (isDragsFromOtherAppsEnabled()) {
-                        assert !isDragFromSameApp;
-                        state = STATE_UNKNOWN;
-                        break;
-                    }
-                // fallthrough
+                    state = STATE_UNKNOWN;
+                    break;
                 default:
                     throw new IllegalStateException("Unexpected opType: " + opType);
             }
@@ -660,7 +688,19 @@ public interface DragAndDropManager {
          */
         @VisibleForTesting
         void updateDragShadow(View v) {
-            v.updateDragShadow(mShadowBuilder);
+            if (v != null) {
+                v.updateDragShadow(mShadowBuilder);
+            }
+        }
+
+        @Override
+        public boolean cancelDragAndDrop() {
+            if (mView == null) {
+                return false;
+            }
+            mView.cancelDragAndDrop();
+            resetState(null);
+            return true;
         }
 
         @Override
@@ -753,7 +793,7 @@ public interface DragAndDropManager {
             // limitation.
 
             mView = null;
-            mInvalidDest = null;
+            mInvalidDest = new ArrayList<>();
             mClipData = null;
             mDestDoc = null;
             mDestRoot = null;
@@ -762,6 +802,7 @@ public interface DragAndDropManager {
             mIsFilesSupportTrash = false;
             mCanDragAndDrop = true;
             mIsSrcRootTrash = false;
+            mIsSrcRootRecents = false;
             mAuthorityToRestore = null;
             Trace.endAsyncSection("RuntimeDragAndDropManager.dragStartToDragEnd",
                     DRAG_EVENT_COOKIE);
@@ -785,8 +826,7 @@ public interface DragAndDropManager {
             // document (a folder in this case), which is not allowed for the trash root.
             if (isTrashFlowEnabled()
                     && sidebarEntryItemInfo.getRoot().isTrash()
-                    && dstUri.getAuthority() != null
-                    && !mIsFilesSupportTrash) {
+                    && (!mIsFilesSupportTrash || dstUri.getAuthority() != null)) {
                 return false;
             }
 
@@ -852,6 +892,7 @@ public interface DragAndDropManager {
                     mIsCtrlPressed,
                     isDragFromSameApp(),
                     mIsSrcRootTrash,
+                    mIsSrcRootRecents,
                     mMainThreadExecutor,
                     mMustBeCopied,
                     mProviders);
@@ -870,8 +911,10 @@ public interface DragAndDropManager {
             private final CompletableFuture<DocumentStack> mDstStack;
             private final boolean mIsDragFromSameApp;
             private final boolean mIsSrcRootTrash;
+            private final boolean mIsSrcRootRecents;
             private final Executor mMainThreadExecutor;
             private final CompletableFuture<Integer> mOpType;
+            private final DocumentsAccess mDocs;
 
             private DropOperation(
                     @Nullable Permissions permissions,
@@ -884,6 +927,7 @@ public interface DragAndDropManager {
                     boolean isCtrlPressed,
                     boolean isDragFromSameApp,
                     boolean isSrcRootTrash,
+                    boolean isSrcRootRecents,
                     Executor mainThreadExecutor,
                     boolean mustBeCopied,
                     ProvidersAccess providers) {
@@ -892,7 +936,9 @@ public interface DragAndDropManager {
                 mDstStack = dstStack;
                 mIsDragFromSameApp = isDragFromSameApp;
                 mIsSrcRootTrash = isSrcRootTrash;
+                mIsSrcRootRecents = isSrcRootRecents;
                 mMainThreadExecutor = mainThreadExecutor;
+                mDocs = docs;
 
                 mClipData = rewriteAsync(permissions, clipData, bgThreadExecutor, docs, providers);
                 mOpType = calculateOpTypeAsync(bgThreadExecutor, isCtrlPressed, mustBeCopied);
@@ -908,15 +954,72 @@ public interface DragAndDropManager {
                 }
             }
 
+            /**
+             * Calculates the operation type for a drag-and-drop initiated from a virtual view
+             * (Recents or Search).
+             *
+             * <p>Because these views aggregate files from multiple providers, this method verifies
+             * if any individual file in the batch is being moved to a different provider.
+             * Cross-provider transfers are always treated as a copy. If all files are local to the
+             * destination provider, the operation defaults to MOVE unless the Ctrl key is pressed.
+             *
+             * @param clipData The data being dragged.
+             * @param destRoot Information about the destination root.
+             * @param isCtrlPressed Whether the user is holding the Ctrl key.
+             * @return The determined {@link OpType}.
+             */
+            private static @OpType int calculateOpTypeFromRecent(
+                    @Nullable ClipData clipData, RootInfo destRoot, boolean isCtrlPressed) {
+
+                final Uri destUri = destRoot.getUri();
+                final String destAuth = destUri.getAuthority();
+                assert (destAuth != null);
+
+                // If any file is cross-provider, all files must be copied.
+                for (int i = 0; i < clipData.getItemCount(); i++) {
+                    final Uri srcUri = clipData.getItemAt(i).getUri();
+                    if (srcUri == null) {
+                        continue;
+                    }
+
+                    if (!Providers.isSameProvider(srcUri, destUri)) {
+                        return FileOperationService.OPERATION_COPY;
+                    }
+
+                    // If same provider, check if it's the same root for ExternalStorageProvider.
+                    if (Providers.AUTHORITY_STORAGE.equals(destAuth)) {
+                        try {
+                            final String srcDocId = getDocumentId(srcUri);
+                            final int splitIndex = srcDocId.indexOf(':');
+                            final String srcRootId =
+                                    (splitIndex == -1)
+                                            ? srcDocId
+                                            : srcDocId.substring(0, splitIndex);
+                            if (!srcRootId.equals(destRoot.rootId)) {
+                                return FileOperationService.OPERATION_COPY;
+                            }
+                        } catch (IllegalArgumentException e) {
+                            Log.w(TAG, "Missing docId for URI: " + srcUri);
+                            return FileOperationService.OPERATION_COPY;
+                        }
+                    }
+                }
+
+                // If all are local, let the Ctrl key decide (defaults to MOVE).
+                return isCtrlPressed
+                        ? FileOperationService.OPERATION_COPY
+                        : FileOperationService.OPERATION_MOVE;
+            }
+
             private static @OpType int calculateOpTypeSync(
                     @Nullable ClipData clipData,
                     RootInfo destRoot,
                     boolean isCtrlPressed,
                     boolean isDragFromSameApp,
                     boolean isSrcRootTrash,
+                    boolean isSrcRootRecents,
                     boolean mustBeCopied) {
-                if (isDragsFromOtherAppsEnabled() && clipData == null) {
-                    assert !isDragFromSameApp;
+                if (clipData == null) {
                     return FileOperationService.OPERATION_UNKNOWN;
                 }
 
@@ -934,6 +1037,11 @@ public interface DragAndDropManager {
                     return FileOperationService.OPERATION_COPY;
                 }
 
+                // If the src root is Recents, then it will require additional processing
+                if (isSrcRootRecents) {
+                    return calculateOpTypeFromRecent(clipData, destRoot, isCtrlPressed);
+                }
+
                 final PersistableBundle bundle = clipData.getDescription().getExtras();
                 if (!isDragsFromOtherAppsEnabled() || bundle.containsKey(SRC_ROOT_KEY)) {
                     final String srcRootUri = bundle.getString(SRC_ROOT_KEY);
@@ -941,7 +1049,6 @@ public interface DragAndDropManager {
 
                     assert (srcRootUri != null);
                     assert (destUri != null);
-
                     if (srcRootUri.equals(destUri)) {
                         return isCtrlPressed
                                 ? FileOperationService.OPERATION_COPY
@@ -988,6 +1095,7 @@ public interface DragAndDropManager {
                                     isCtrlPressed,
                                     mIsDragFromSameApp,
                                     mIsSrcRootTrash,
+                                    mIsSrcRootRecents,
                                     mustBeCopied));
                 }
                 return CompletableFuture.supplyAsync(
@@ -1001,6 +1109,7 @@ public interface DragAndDropManager {
                                             isCtrlPressed,
                                             mIsDragFromSameApp,
                                             mIsSrcRootTrash,
+                                            mIsSrcRootRecents,
                                             mustBeCopied);
 
                             if (opType != FileOperationService.OPERATION_UNKNOWN
@@ -1102,6 +1211,14 @@ public interface DragAndDropManager {
                     return;
                 }
 
+                if (!ClipperSupportedDestination.isDestinationValid(
+                        clipData,
+                        dstStack.getRoot() != null ? dstStack.getRoot().authority : null)) {
+                    Log.w(TAG, "Virtual files cannot be dropped into a different authority.");
+                    callback.onOperationResult(FileOperations.Callback.STATUS_REJECTED, opType, 0);
+                    return;
+                }
+
                 // System-defined shortcuts should be protected against the file move operation.
                 if (isHomeScreenFilesFlagEnabled()
                         && opType == FileOperationService.OPERATION_MOVE) {
@@ -1135,7 +1252,7 @@ public interface DragAndDropManager {
                     return;
                 }
 
-                mClipper.copyFromClipData(dstStack, clipData, opType, callback);
+                mClipper.copyFromClipData(dstStack, clipData, opType, mDocs, callback);
             }
 
             private @Nullable Set<String> getChildDocumentIds(RootInfo root, String docId) {

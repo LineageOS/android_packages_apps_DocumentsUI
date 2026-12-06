@@ -15,7 +15,7 @@
      limitations under the License.
 -->
 
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.android.documentsui.dirlist.ListDocumentView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/item_root"
     android:layout_width="match_parent"
@@ -48,6 +48,7 @@
             <FrameLayout
                 android:id="@+id/icon"
                 android:pointerIcon="hand"
+                android:layout_gravity="center"
                 android:layout_width="@dimen/list_item_icon_size"
                 android:layout_height="@dimen/list_item_icon_size">
 
@@ -266,4 +267,4 @@
 
     </FrameLayout>
 
-</LinearLayout>
+</com.android.documentsui.dirlist.ListDocumentView>

@@ -36,6 +36,7 @@ import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.mockito.junit.MockitoJUnit
 import org.mockito.junit.MockitoRule
+import org.mockito.kotlin.mock
 
 @RunWith(AndroidJUnit4::class)
 @SmallTest
@@ -53,11 +54,16 @@ class ItemDecorationInvalidatorTest {
         var testView = View(context)
         // Cannot mock final class ViewTreeObserver.
         `when`(recViewMock.viewTreeObserver).thenReturn(testView.viewTreeObserver)
+        // ItemDecorationInvalidator behaves differently depending on
+        // whether the RecyclerView is attached
+        `when`(recViewMock.isAttachedToWindow()).thenReturn(true)
     }
 
     private fun runPostedRunnable(recViewMock: RecyclerView, times: Int = 1) {
         verify(recViewMock, times(times)).post(runnableCaptor.capture())
-        runnableCaptor.value.run()
+        if (times > 0) {
+            runnableCaptor.value.run()
+        }
     }
 
     @Test
@@ -228,5 +234,14 @@ class ItemDecorationInvalidatorTest {
         // Verify that the listeners have been removed.
         verify(recViewMock).removeOnScrollListener(itemDecorationInvalidator)
         assertFalse(itemDecorationInvalidator.mObservingLayout)
+    }
+
+    @Test
+    fun doesNotPost_whenDetached() {
+        // The Runnable should not be posted if the RecyclerView is detached.
+        val detachedRecView: RecyclerView = mock()
+        var itemDecorationInvalidator = ItemDecorationInvalidator.create(detachedRecView)
+        itemDecorationInvalidator.onGlobalLayout()
+        runPostedRunnable(detachedRecView, 0)
     }
 }

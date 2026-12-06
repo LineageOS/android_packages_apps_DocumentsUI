@@ -65,7 +65,7 @@
     <dimen name="grid_container_padding_left">@dimen/space_small_1</dimen>
     <dimen name="grid_container_padding_top">@dimen/space_extra_small_4</dimen>
     <dimen name="grid_container_padding_right">@dimen/space_small_1</dimen>
-    <dimen name="grid_container_padding_bottom">@dimen/space_extra_small_4</dimen>
+    <dimen name="grid_container_padding_bottom">48dp</dimen>
     <dimen name="grid_padding_horiz_m3">4dp</dimen>
     <dimen name="grid_padding_vert_m3">4dp</dimen>
     <dimen name="list_header_cell_radius">8dp</dimen>
@@ -137,8 +137,8 @@
     <dimen name="drawer_padding_bottom">@dimen/space_small_1</dimen>
     <dimen name="drawer_divider_padding_horizontal">16dp</dimen>
     <dimen name="drawer_divider_padding_vertical">@dimen/space_extra_small_4</dimen>
-    <dimen name="drawer_item_height">56dp</dimen>
-    <dimen name="drawer_item_vertical_margin">10dp</dimen>
+    <dimen name="drawer_item_height">48dp</dimen>
+    <dimen name="drawer_item_vertical_margin">0dp</dimen>
     <dimen name="drawer_item_text_margin_start">12dp</dimen>
     <dimen name="drawer_item_action_icon_margin_start">4dp</dimen>
 
@@ -258,7 +258,7 @@
 
     <dimen name="docked_searchbar_height">48dp</dimen>
     <dimen name="docked_searchbar_margin">8dp</dimen>
-    <dimen name="docked_searchbar_padding">4dp</dimen>
+    <dimen name="docked_searchbar_text_margin">4dp</dimen>
     <dimen name="docked_searchbar_icon_padding">12dp</dimen>
     <dimen name="docked_searchbar_text_width">250dp</dimen>
 
@@ -284,11 +284,13 @@
     <dimen name="job_progress_toolbar_badge_outline_width">1dp</dimen>
     <!-- Includes outline. -->
     <dimen name="job_progress_toolbar_badge_diameter">8dp</dimen>
+    <dimen name="job_progress_toolbar_transition_translate_x">48dp</dimen>
     <!-- The main margin is controlled above on paddingStart, zeroing toolbar_content_insets to
          avoid pushing the title or button further. -->
     <dimen name="toolbar_content_inset_start">0dp</dimen>
     <dimen name="toolbar_padding_start">@dimen/space_extra_small_6</dimen>
     <dimen name="toolbar_padding_end">@dimen/space_extra_small_6</dimen>
+    <dimen name="toolbar_padding_vertical">0</dimen>
     <dimen name="action_bar_elevation_m3">0dp</dimen>
     <dimen name="action_bar_margin_m3">0dp</dimen>
     <dimen name="action_mode_text_size_m3">18sp</dimen>
@@ -304,13 +306,15 @@
     <dimen name="empty_state_artwork_margin_bottom">@dimen/space_small_1</dimen>
     <dimen name="empty_state_message_margin_bottom">@dimen/space_medium_5</dimen>
 
-    <dimen name="banner_content_padding_vertical">12dp</dimen>
+    <dimen name="banner_content_padding_vertical">8dp</dimen>
     <dimen name="banner_content_padding_start">24dp</dimen>
     <dimen name="banner_content_padding_end">12dp</dimen>
     <dimen name="banner_message_container_padding_start">4dp</dimen>
     <dimen name="banner_message_icon_size">24dp</dimen>
     <dimen name="banner_message_icon_padding_end">@dimen/space_small_1</dimen>
     <dimen name="banner_action_button_padding_end">12dp</dimen>
+    <dimen name="banner_corner_radius_m3">28dp</dimen>
+    <dimen name="banner_action_container_margin_start">16dp</dimen>
 
     <dimen name="focus_ring_width">3dp</dimen>
     <!-- 3dp focus ring width + 2dp gap between the rin g and the content -->
@@ -320,7 +324,7 @@
 
     <dimen name="job_progress_panel_width">360dp</dimen>
     <dimen name="job_progress_panel_margin">@dimen/space_small_1</dimen>
-    <dimen name="job_progress_panel_elevation">1dp</dimen>
+    <dimen name="job_progress_panel_elevation">6dp</dimen>
     <dimen name="job_progress_panel_header_margin">@dimen/space_small_1</dimen>
 
     <!-- 360dp - 2 * header margin (16dp) - header line height (24dp) -->
@@ -348,6 +352,7 @@
     <dimen name="pick_dialog_window_margin_vertical">@dimen/space_small_1</dimen>
     <integer name="pick_dialog_window_elevation">3</integer>
     <dimen name="pick_dialog_background_alpha">0.32</dimen>
+    <dimen name="pick_dialog_corner_radius">16dp</dimen>
 
     <!-- Override framework/material dimensions. -->
     <!-- for dialog header's top padding -->
@@ -358,4 +363,18 @@
 
     <integer name="dialog_width_percentage">100</integer>
     <dimen name="dialog_max_width">512dp</dimen>
+
+    <!-- Menu -->
+    <dimen name="menu_container_margin">16dp</dimen>
+    <dimen name="menu_container_elevation">6dp</dimen>
+    <dimen name="menu_container_corner_radius">16dp</dimen>
+    <dimen name="menu_container_padding_vertical">2dp</dimen>
+    <dimen name="menu_item_min_width">208dp</dimen>
+    <dimen name="menu_item_height">44dp</dimen>
+    <dimen name="menu_item_corner_radius">12dp</dimen>
+    <dimen name="menu_item_margin_horizontal">4dp</dimen>
+    <dimen name="menu_item_margin_vertical">2dp</dimen>
+    <dimen name="menu_item_padding_horizontal">12dp</dimen>
+    <dimen name="menu_item_divider_margin_horizontal">12dp</dimen>
+    <dimen name="menu_item_text_margin_end">8dp</dimen>
 </resources>

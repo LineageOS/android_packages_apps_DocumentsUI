@@ -17,9 +17,17 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
+        android:id="@+id/peek_open"
+        android:icon="@drawable/ic_action_open"
+        android:title="@string/menu_open"
+        android:contentDescription="@string/menu_open"
+        app:iconTint="@android:color/white"
+        app:showAsAction="ifRoom" />
+    <item
         android:id="@+id/peek_info"
         android:icon="@drawable/ic_info_filled"
         android:title="@string/a11y_peek_hide_info_button"
         android:contentDescription="@string/a11y_peek_hide_info_button"
+        app:iconTint="@android:color/white"
         app:showAsAction="ifRoom" />
 </menu>

@@ -24,15 +24,15 @@
     android:clickable="true"
     android:focusable="false">
 
-    <FrameLayout
-        android:id="@+id/peek_preview_container"
+    <!-- AppBarLayout is required by CoordinatorLayout so that peek_preview_container's
+         appbar_scrolling_view_behavior can automatically position the preview content below the
+         toolbar. -->
+    <com.google.android.material.appbar.AppBarLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="wrap_content"
+        android:background="@android:color/transparent"
+        app:elevation="0dp">
 
-        <FrameLayout
-            android:id="@+id/peek_preview_frame"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
         <!-- Text and icons using android:white because the underlying black scrim doesn't
         dynamically change colour. -->
         <com.google.android.material.appbar.MaterialToolbar
@@ -48,13 +48,29 @@
             app:navigationIconTint="@android:color/white"
             app:titleMarginStart="@dimen/space_extra_small_2"
             app:titleTextAppearance="@style/PeekTopBarTitleText" />
-    </FrameLayout>
+    </com.google.android.material.appbar.AppBarLayout>
 
-    <FrameLayout
-        android:id="@+id/peek_coplanar_metadata_sheet_container"
-        android:layout_width="wrap_content"
+    <androidx.coordinatorlayout.widget.CoordinatorLayout
+        android:id="@+id/peek_preview_container"
+        android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_gravity="end"
-        app:coplanarSiblingViewId="@id/peek_preview_container"
-        app:layout_behavior="com.google.android.material.sidesheet.SideSheetBehavior" />
+        app:layout_behavior="@string/appbar_scrolling_view_behavior">
+
+        <FrameLayout
+            android:id="@+id/peek_preview_frame"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/peek_preview_frame_background"
+            android:focusable="true"
+            android:descendantFocusability="blocksDescendants" />
+
+        <!-- The large screen layout will use a coplanar side sheet for metadata. -->
+        <FrameLayout
+            android:id="@+id/peek_side_metadata_sheet_container"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_gravity="end"
+            app:coplanarSiblingViewId="@id/peek_preview_frame"
+            app:layout_behavior="com.google.android.material.sidesheet.SideSheetBehavior" />
+    </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

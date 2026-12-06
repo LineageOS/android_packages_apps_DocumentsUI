@@ -23,12 +23,13 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.ProviderInfo;
 import android.content.res.AssetFileDescriptor;
+import android.database.CrossProcessCursorWrapper;
 import android.database.Cursor;
+import android.database.CursorWindow;
 import android.database.MatrixCursor;
 import android.database.MatrixCursor.RowBuilder;
 import android.graphics.Point;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.FileUtils;
@@ -46,12 +47,16 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
+import com.android.modules.utils.build.SdkLevel;
+
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -67,15 +72,26 @@ public class StubProvider extends DocumentsProvider {
     public static final String DEFAULT_AUTHORITY = "com.android.documentsui.stubprovider";
     public static final String ROOT_0_ID = "TEST_ROOT_0";
     public static final String ROOT_1_ID = "TEST_ROOT_1";
+    public static final String ROOT_EJECTABLE_ID = "EJECTABLE_ROOT";
 
     public static final String EXTRA_SIZE = "com.android.documentsui.stubprovider.SIZE";
     public static final String EXTRA_ROOT = "com.android.documentsui.stubprovider.ROOT";
     public static final String EXTRA_PATH = "com.android.documentsui.stubprovider.PATH";
     public static final String EXTRA_STREAM_TYPES
             = "com.android.documentsui.stubprovider.STREAM_TYPES";
+    public static final String EXTRA_SIMULATE_SLOW_IPC =
+            "com.android.documentsui.stubprovider.SIMULATE_SLOW_IPC";
+    public static final String EXTRA_SIMULATE_STUCK_IPC =
+            "com.android.documentsui.stubprovider.SIMULATE_STUCK_IPC";
+    public static final String EXTRA_SIMULATE_STUCK_IPC_CALL_COUNT =
+            "com.android.documentsui.stubprovider.SIMULATE_STUCK_IPC_CALL_COUNT";
+    public static final String EXTRA_SIMULATE_STUCK_IPC_DURATION_MS =
+            "com.android.documentsui.stubprovider.SIMULATE_STUCK_IPC_DURATION_MS";
     public static final String EXTRA_CONTENT = "com.android.documentsui.stubprovider.CONTENT";
     public static final String EXTRA_ENABLE_ROOT_NOTIFICATION
             = "com.android.documentsui.stubprovider.ROOT_NOTIFICATION";
+    public static final String EXTRA_SIMULATE_EJECT_FAILURE =
+            "com.android.documentsui.stubprovider.SIMULATE_EJECT_FAILURE";
 
     public static final String EXTRA_FLAGS = "com.android.documentsui.stubprovider.FLAGS";
     public static final String EXTRA_PARENT_ID = "com.android.documentsui.stubprovider.PARENT";
@@ -103,6 +119,54 @@ public class StubProvider extends DocumentsProvider {
     private Set<String> mSimulateReadErrorIds = ConcurrentHashMap.newKeySet();
     private long mLoadingDuration = 0;
     private boolean mRootNotification = true;
+    private int mMoveDocumentCount = 0;
+    private volatile boolean mSimulateEjectFailure = false;
+    private boolean mSimulateSlowIpc = false;
+    private boolean mSimulateStuckIpc = false;
+    private int mSimulateStuckIpcCallCount = 0;
+    private long mSimulateStuckIpcDurationMs = 4000;
+    private final java.util.concurrent.atomic.AtomicBoolean mNotificationThreadRunning =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
+
+    private void startMockNotificationThread(android.net.Uri notifyUri) {
+        if (mNotificationThreadRunning.compareAndSet(false, true)) {
+            new Thread(
+                            () -> {
+                                Log.d(TAG, "Starting Mock Notification Thread...");
+                                long startTime = android.os.SystemClock.elapsedRealtime();
+                                for (int iterations = 0;
+                                        iterations < 8;
+                                        iterations++) { // 4 seconds total
+                                    try {
+                                        Thread.sleep(500);
+                                    } catch (InterruptedException e) {
+                                        // If the sleeping thread is stopped, just continue on.
+                                    }
+                                    Log.d(TAG, "StubProvider sending notifyChange...");
+                                    // Note: third arg (notifyForDescendants) set to true to ensure
+                                    // SearchLoader receives it!
+                                    getContext()
+                                            .getContentResolver()
+                                            .notifyChange(
+                                                    notifyUri != null
+                                                            ? notifyUri
+                                                            : DocumentsContract.buildRootsUri(
+                                                                    mAuthority),
+                                                    null,
+                                                    true);
+                                }
+                                long timeSpent =
+                                        android.os.SystemClock.elapsedRealtime() - startTime;
+                                Log.d(
+                                        TAG,
+                                        "Mock Notification Thread finished after "
+                                                + timeSpent
+                                                + "ms.");
+                                mNotificationThreadRunning.set(false);
+                            })
+                    .start();
+        }
+    }
 
     @Override
     public void attachInfo(Context context, ProviderInfo info) {
@@ -122,25 +186,54 @@ public class StubProvider extends DocumentsProvider {
         removeChildrenRecursively(getContext().getCacheDir());
         mStorage.clear();
         mSimulateReadErrorIds.clear();
+        mSimulateEjectFailure = false;
 
         mPrefs = getContext().getSharedPreferences(
                 "com.android.documentsui.stubprovider.preferences", Context.MODE_PRIVATE);
         Collection<String> rootIds = mPrefs.getStringSet("roots", null);
         if (rootIds == null) {
-            rootIds = Arrays.asList(new String[] { ROOT_0_ID, ROOT_1_ID });
+            rootIds =
+                    Arrays.asList(
+                            new String[] {
+                                ROOT_0_ID, ROOT_1_ID, ROOT_EJECTABLE_ID,
+                            });
         }
 
         mRoots.clear();
         for (String rootId : rootIds) {
             // Make a subdir in the cache dir for each root.
             final File file = new File(getContext().getCacheDir(), rootId);
-            if (file.mkdir()) {
-                Log.i(TAG, "Created new root directory @ " + file.getPath());
+            final Path path = file.toPath();
+            // Although removeChildrenRecursively() above removes all the children, but the
+            // deletion can fail, so we still check and clean up the root directory here.
+            try {
+                if (Files.deleteIfExists(path)) {
+                    Log.i(
+                            TAG,
+                            "Successfully deleted the preexisting root @ "
+                                    + file.getAbsolutePath());
+                }
+            } catch (IOException e) {
+                throw new IllegalStateException(
+                        "Failed to delete the preexisting root @ " + file.getAbsolutePath(), e);
+            }
+            // File doesn't exist or gets cleaned up above, create new one.
+            try {
+                Files.createDirectory(path);
+                Log.i(TAG, "Created new root directory @ " + file.getAbsolutePath());
+            } catch (IOException e) {
+                throw new IllegalStateException(
+                        "Failed to create root directory @ " + file.getAbsolutePath(), e);
             }
             final RootInfo rootInfo = new RootInfo(file, getSize(rootId));
 
-            if(rootId.equals(ROOT_1_ID)) {
+            if (rootId.equals(ROOT_1_ID)) {
                 rootInfo.setSearchEnabled(false);
+            }
+
+            if (rootId.equals(ROOT_EJECTABLE_ID)) {
+                rootInfo.flags |= Root.FLAG_SUPPORTS_EJECT;
+                rootInfo.flags |= Root.FLAG_REMOVABLE_USB;
             }
 
             if (isTrashApiEnabled()) {
@@ -152,6 +245,13 @@ public class StubProvider extends DocumentsProvider {
         }
 
         mLoadingDuration = 0;
+        // Mandatory for test synchronization: Forces the UI (RootsFragment) to reload the roots
+        // list. Without this, subsequent tests in a suite might encounter a "stale" sidebar state
+        // (e.g., roots missing from a previous test's ejection), leading to intermittent failures
+        // when trying to interact with expected roots.
+        getContext()
+                .getContentResolver()
+                .notifyChange(DocumentsContract.buildRootsUri(mAuthority), null, false);
     }
 
     /**
@@ -178,6 +278,23 @@ public class StubProvider extends DocumentsProvider {
             row.add(Root.COLUMN_AVAILABLE_BYTES, info.getRemainingCapacity());
         }
         return result;
+    }
+
+    @Override
+    public void ejectRoot(String rootId) {
+        if (mSimulateEjectFailure) {
+            Log.d(TAG, "Simulating ejection failure for root: " + rootId);
+            return;
+        }
+        if (mRoots.containsKey(rootId)) {
+            mRoots.remove(rootId);
+            Log.d(TAG, "Ejecting root: " + rootId);
+            // Mandatory for UI consistency: Notifies the system that the roots list has changed,
+            // triggering an immediate reload of the sidebar to reflect the removed root.
+            getContext()
+                    .getContentResolver()
+                    .notifyChange(DocumentsContract.buildRootsUri(mAuthority), null, false);
+        }
     }
 
     @Override
@@ -252,8 +369,12 @@ public class StubProvider extends DocumentsProvider {
         if (document == null)
             throw new FileNotFoundException();
         final long fileSize = document.file.length();
-        if (!document.file.delete())
-            throw new FileNotFoundException();
+        try {
+            Files.delete(document.file.toPath());
+        } catch (IOException e) {
+            throw new IllegalStateException(
+                    "Failed to delete document: " + document.file.getAbsolutePath(), e);
+        }
         synchronized (mWriteLock) {
             document.rootInfo.size -= fileSize;
             mStorage.remove(documentId);
@@ -438,8 +559,48 @@ public class StubProvider extends DocumentsProvider {
     @Override
     public Cursor queryRecentDocuments(String rootId, String[] projection)
             throws FileNotFoundException {
-        final MatrixCursor result = new MatrixCursor(projection != null ? projection
-                : DEFAULT_DOCUMENT_PROJECTION);
+        final MatrixCursor result =
+                new MatrixCursor(projection != null ? projection : DEFAULT_DOCUMENT_PROJECTION);
+        for (StubDocument document : mStorage.values()) {
+            if (!document.file.isDirectory() && document.parentId != null) {
+                includeDocument(result, document);
+            }
+        }
+        if (mSimulateSlowIpc || mSimulateStuckIpc) {
+            android.net.Uri notifyUri =
+                    DocumentsContract.buildRecentDocumentsUri(mAuthority, rootId);
+            result.setNotificationUri(getContext().getContentResolver(), notifyUri);
+
+            return new CrossProcessCursorWrapper(result) {
+                private boolean mDelayed = false;
+
+                @Override
+                public void fillWindow(int position, CursorWindow window) {
+                    if (!mDelayed) {
+                        startMockNotificationThread(notifyUri);
+                        Log.d(TAG, "Simulating slow IPC inside fillWindow()");
+                        if (mSimulateStuckIpc && mSimulateStuckIpcCallCount > 0) {
+                            mSimulateStuckIpcCallCount--;
+                            try {
+                                Thread.sleep(mSimulateStuckIpcDurationMs); // block
+                            } catch (InterruptedException e) {
+                                // If the sleeping thread is stopped, just continue on.
+                            }
+                            throw new RuntimeException("Simulated Binder/IPC failure");
+                        } else if (mSimulateSlowIpc) {
+                            try {
+                                Thread.sleep(3000); // block for 3s
+                            } catch (InterruptedException e) {
+                                // If the sleeping thread is stopped, just continue on.
+                            }
+                        }
+                        Log.d(TAG, "Finished simulating IPC");
+                        mDelayed = true;
+                    }
+                    super.fillWindow(position, window);
+                }
+            };
+        }
         return result;
     }
 
@@ -484,15 +645,70 @@ public class StubProvider extends DocumentsProvider {
         final MatrixCursor result = new MatrixCursor(
                 projection != null ? projection : DEFAULT_DOCUMENT_PROJECTION);
 
-        for (File file : parentDocument.file.listFiles()) {
+        // By default, limit search to direct children (depth 1) and grandchildren (depth 2).
+        searchDocumentsRecursively(
+                parentDocument.file,
+                query.toLowerCase(),
+                result,
+                /* maxDepth= */ 2,
+                /* curDepth= */ 1);
+        return result;
+    }
+
+    private void searchDocumentsRecursively(
+            File parent, String query, MatrixCursor result, int maxDepth, int curDepth) {
+        File[] files = parent.listFiles();
+        if (files == null) {
+            return;
+        }
+        for (File file : files) {
             if (file.getName().toLowerCase().contains(query)) {
                 StubDocument document = mStorage.get(getDocumentIdForFile(file));
                 if (document != null) {
                     includeDocument(result, document);
                 }
             }
+            if (file.isDirectory() && curDepth < maxDepth) {
+                searchDocumentsRecursively(file, query, result, maxDepth, curDepth + 1);
+            }
         }
-        return result;
+    }
+
+    @Override
+    public DocumentsContract.Path findDocumentPath(
+            @Nullable String parentDocumentId, String childDocumentId)
+            throws FileNotFoundException {
+        StubDocument child = mStorage.get(childDocumentId);
+        if (child == null) {
+            throw new FileNotFoundException("Child document not found");
+        }
+
+        List<String> path = new ArrayList<>();
+        StubDocument curr = child;
+        while (curr != null) {
+            path.add(0, curr.documentId);
+            if (curr.documentId.equals(parentDocumentId)) {
+                break;
+            }
+            if (curr.parentId != null) {
+                curr = mStorage.get(curr.parentId);
+            } else {
+                curr = null;
+            }
+        }
+
+        return new DocumentsContract.Path(child.rootInfo.name, path);
+    }
+
+    @Override
+    public String moveDocument(
+            String sourceDocumentId, String sourceParentDocumentId, String targetParentDocumentId)
+            throws FileNotFoundException {
+        mMoveDocumentCount++;
+
+        // We don't need to support move, just need to verify it's being called before falling
+        // back to byte copy.
+        throw new UnsupportedOperationException("Move not supported");
     }
 
     @Override
@@ -752,6 +968,11 @@ public class StubProvider extends DocumentsProvider {
             case "waitForWrite":
                 waitForWrite();
                 return null;
+            case "getAndResetMoveDocumentCount":
+                Bundle out = new Bundle();
+                out.putInt("count", mMoveDocumentCount);
+                mMoveDocumentCount = 0;
+                return out;
         }
 
         return null;
@@ -846,28 +1067,26 @@ public class StubProvider extends DocumentsProvider {
         }
 
         final File file = new File(parent.file, displayName);
-        if (file.exists()) {
+        final Path path = file.toPath();
+        if (Files.exists(path)) {
             throw new FileNotFoundException(
                     "Duplicate file names not supported for " + file);
         }
 
         if (mimeType.equals(Document.MIME_TYPE_DIR)) {
-            if (!file.mkdirs()) {
-                throw new FileNotFoundException("Failed to create directory(s): " + file);
-            }
-            Log.i(TAG, "Created new directory: " + file);
-        } else {
-            boolean created = false;
             try {
-                created = file.createNewFile();
+                Files.createDirectories(path);
+                Log.i(TAG, "Created new directory: " + file);
             } catch (IOException e) {
-                // We'll throw an FNF exception later :)
-                Log.e(TAG, "createNewFile operation failed for file: " + file, e);
+                throw new IllegalStateException("Failed to create directory(s): " + file, e);
             }
-            if (!created) {
-                throw new FileNotFoundException("createNewFile operation failed for: " + file);
+        } else {
+            try {
+                Files.createFile(path);
+                Log.i(TAG, "Created new file: " + file);
+            } catch (IOException e) {
+                throw new IllegalStateException("createNewFile operation failed for: " + file, e);
             }
-            Log.i(TAG, "Created new file: " + file);
         }
         return file;
     }
@@ -878,6 +1097,12 @@ public class StubProvider extends DocumentsProvider {
         long rootSize = extras.getLong(EXTRA_SIZE, 100) * 1024 * 1024;
         setSize(rootName, rootSize);
         mRootNotification = extras.getBoolean(EXTRA_ENABLE_ROOT_NOTIFICATION, true);
+        mSimulateEjectFailure = extras.getBoolean(EXTRA_SIMULATE_EJECT_FAILURE, false);
+        mSimulateSlowIpc = extras.getBoolean(EXTRA_SIMULATE_SLOW_IPC, false);
+        mSimulateStuckIpc = extras.getBoolean(EXTRA_SIMULATE_STUCK_IPC, false);
+        mSimulateStuckIpcCallCount =
+                extras.getInt(EXTRA_SIMULATE_STUCK_IPC_CALL_COUNT, mSimulateStuckIpc ? 1 : 0);
+        mSimulateStuckIpcDurationMs = extras.getLong(EXTRA_SIMULATE_STUCK_IPC_DURATION_MS, 1000);
     }
 
     private void notifyParentChanged(String parentId) {
@@ -936,7 +1161,11 @@ public class StubProvider extends DocumentsProvider {
             if (childFile.isDirectory()) {
                 removeChildrenRecursively(childFile);
             }
-            childFile.delete();
+            try {
+                Files.delete(childFile.toPath());
+            } catch (IOException e) {
+                Log.e(TAG, "Failed to delete " + childFile.getAbsolutePath(), e);
+            }
         }
     }
 
@@ -1067,14 +1296,15 @@ public class StubProvider extends DocumentsProvider {
      * @return {@code true} if the trash API is available and enabled, {@code false} otherwise.
      */
     private boolean isTrashApiEnabled() {
-        // TODO(b/457843307): Replace with isAtLeastC when the new SDK is finalised.
-        //  NoSuchMethodError occurs when attempting to add the intended flag check here.
-        return Build.VERSION.SDK_INT > Build.VERSION_CODES.BAKLAVA;
+        return SdkLevel.isAtLeastC();
     }
 
     final static class RootInfo {
-        private static final int DEFAULT_ROOTS_FLAGS = Root.FLAG_SUPPORTS_SEARCH
-                | Root.FLAG_SUPPORTS_CREATE | Root.FLAG_SUPPORTS_IS_CHILD;
+        private static final int DEFAULT_ROOTS_FLAGS =
+                Root.FLAG_SUPPORTS_SEARCH
+                        | Root.FLAG_SUPPORTS_CREATE
+                        | Root.FLAG_SUPPORTS_IS_CHILD
+                        | Root.FLAG_SUPPORTS_RECENTS;
 
         public final String name;
         public final StubDocument document;
@@ -1138,7 +1368,10 @@ public class StubProvider extends DocumentsProvider {
 
         public static StubDocument createRegularDocument(
                 File file, String mimeType, StubDocument parent) {
-            int flags = Document.FLAG_SUPPORTS_DELETE | Document.FLAG_SUPPORTS_RENAME;
+            int flags =
+                    Document.FLAG_SUPPORTS_DELETE
+                            | Document.FLAG_SUPPORTS_RENAME
+                            | Document.FLAG_SUPPORTS_MOVE;
             if (file.isDirectory()) {
                 flags |= Document.FLAG_DIR_SUPPORTS_CREATE;
             } else {

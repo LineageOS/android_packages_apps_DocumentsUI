@@ -15,76 +15,98 @@
  */
 package com.android.documentsui.peek
 
-import android.util.Log
+import android.view.KeyEvent
 import android.view.View
-import android.widget.FrameLayout
 import androidx.fragment.app.FragmentManager
-import androidx.fragment.app.FragmentTransaction
-import androidx.lifecycle.Observer
+import androidx.recyclerview.selection.SelectionTracker
+import com.android.documentsui.Model
 import com.android.documentsui.R
 import com.android.documentsui.base.DocumentInfo
+import com.android.documentsui.dirlist.FocusHandler
 import com.android.documentsui.util.Material3Config.Companion.getRes
 
+import java.util.function.IntSupplier
+
 /** Manager that controls the Peek UI. */
-open class PeekViewManager(
-    private val viewModel: PeekViewModel,
-    private val container: FrameLayout,
-    val fm: FragmentManager
-) : Observer<Boolean> {
+class PeekViewManager(val fm: FragmentManager) : PeekController {
     companion object {
         private const val TAG = "PeekViewManager"
     }
 
-    private lateinit var peekFragment: PeekFragment
+    private var peekInputHandler: PeekInputHandler? = null
 
-    init {
-        initialize()
-    }
-
-    protected open fun initialize() {
-        // Restore the Peek overlay if it was active.
-        if (viewModel.overlayActive.value == true) {
-            maybeInitializeFragment()
-            setContainerVisibility(true)
+    override val isPeekActive: Boolean
+        get() {
+            val existingFragment = fm.findFragmentById(getRes(R.id.peek_overlay)) as? PeekFragment
+            return existingFragment != null && !existingFragment.isHidden
         }
-    }
 
-    /**
-     * Sets the Peek fragment. By either querying it if it has been restored by the fragment
-     * manager, or by initializing it.
-     */
-    private fun maybeInitializeFragment() {
-        // The fragment manager automatically handles state restoration: the fragment might already
-        // exist.
-        val existingFragment = fm.findFragmentById(getRes(R.id.peek_overlay))
+    override val peekContainer: View?
+        get() = (fm.findFragmentById(getRes(R.id.peek_overlay)) as? PeekFragment)?.view
+
+    /** Delegates to the Peek fragment to provide a Peek view of the given document. */
+    override fun peekDocument(doc: DocumentInfo) {
+        // Initialise a new Peek fragment or get the existing Peek fragment.
+        val existingFragment = fm.findFragmentById(getRes(R.id.peek_overlay)) as? PeekFragment
         if (existingFragment == null) {
-            peekFragment = PeekFragment()
-            val ft: FragmentTransaction = fm.beginTransaction()
-            ft.add(getRes(R.id.peek_overlay), peekFragment)
-            ft.commitAllowingStateLoss()
+            val fragment = PeekFragment.create(doc)
+            fm.beginTransaction().add(getRes(R.id.peek_overlay), fragment).commitAllowingStateLoss()
         } else {
-            peekFragment = existingFragment as PeekFragment
+            existingFragment.show(doc)
         }
-
-        // Restore visibility.
-        setContainerVisibility(viewModel.overlayActive.value == true)
     }
 
-    /** This method is called every time viewModel.overlayActive changes its value. */
-    override fun onChanged(value: Boolean) {
-        setContainerVisibility(value)
+    override fun hide() {
+        val existingFragment = fm.findFragmentById(getRes(R.id.peek_overlay)) as? PeekFragment
+        existingFragment?.hide()
     }
 
-    private fun setContainerVisibility(visible: Boolean) {
-        container.visibility = if (visible) View.VISIBLE else View.GONE
+    override fun updateDocument(doc: DocumentInfo) {
+        val existingFragment = fm.findFragmentById(getRes(R.id.peek_overlay)) as? PeekFragment
+        existingFragment?.updateDocument(doc)
     }
 
-    open fun peekDocument(doc: DocumentInfo) {
-        maybeInitializeFragment()
-        if (!::peekFragment.isInitialized) {
-            Log.e(TAG, "PeekFragment has not been initialized")
-            return
+    override fun getOrCreateInputHandler(
+        model: Model,
+        selectionHelper: SelectionTracker<String>,
+        focusHandler: FocusHandler,
+        columnCountProvider: IntSupplier,
+    ): PeekInputHandler {
+        var handler = peekInputHandler
+        if (
+            handler == null || handler.model != model || handler.selectionHelper != selectionHelper
+        ) {
+            handler =
+                PeekInputHandler(
+                    this,
+                    model,
+                    selectionHelper,
+                    focusHandler,
+                    columnCountProvider = columnCountProvider,
+                )
+            peekInputHandler = handler
         }
-        viewModel.setDocInfoAndActivateOverlay(doc)
+        return handler
+    }
+
+    override fun dispatchKeyEvent(
+        event: KeyEvent,
+        model: Model,
+        selectionHelper: SelectionTracker<String>,
+        focusHandler: FocusHandler,
+    ): Boolean {
+        return getOrCreateInputHandler(model, selectionHelper, focusHandler).dispatchKeyEvent(event)
+    }
+
+    override fun onKeyDown(
+        keyCode: Int,
+        event: KeyEvent,
+        model: Model,
+        selectionHelper: SelectionTracker<String>,
+        focusHandler: FocusHandler,
+    ): Boolean {
+        if (!isPeekActive) return false
+        return getOrCreateInputHandler(model, selectionHelper, focusHandler)
+            .onKeyDown(keyCode, event)
     }
 }

@@ -64,7 +64,16 @@ final class CompressJob extends CopyJob {
      */
     CompressJob(Context service, Listener listener, String id, DocumentStack destination,
             UrisSupplier srcs, Messenger messenger, Features features) {
-        super(service, listener, id, OPERATION_COMPRESS, destination, srcs, messenger, features);
+        super(
+                service,
+                listener,
+                id,
+                OPERATION_COMPRESS,
+                destination,
+                null,
+                srcs,
+                messenger,
+                features);
     }
 
     @Override
@@ -127,6 +136,13 @@ final class CompressJob extends CopyJob {
         }
     }
 
+    @Override
+    protected boolean isFatalException(Exception e) {
+        // Any failure during compression is fatal.
+        // There is no concept of partial success during compression.
+        return true;
+    }
+
     /** Generates a suitable archive name when zipping several items together. */
     public @NonNull String getGenericArchiveName() {
         if (isZipNgFlagEnabled()) {
@@ -167,7 +183,7 @@ final class CompressJob extends CopyJob {
         }
 
         // Remove the archive file in case of an error.
-        if ((!isFinished() || isCanceled()) && mArchiveUri != null) {
+        if ((!isFinished() || isCanceled() || hasFailures()) && mArchiveUri != null) {
             try {
                 DocumentsContract.deleteDocument(appContext.getContentResolver(), mArchiveUri);
             } catch (Exception e) {

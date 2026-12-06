@@ -28,6 +28,7 @@ import com.android.documentsui.R
 import com.android.documentsui.base.DocumentInfo
 import com.android.documentsui.base.Lookup
 import com.android.documentsui.files.getinfo.SharedUtils.createInfo
+import com.android.documentsui.util.FlagUtils.Companion.isSubtreeSearchEnabled
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -250,6 +251,11 @@ class GetInfoViewModel(
             add(createInfo(context, R.string.debug_supports_move, doc.isMoveSupported))
             add(createInfo(context, R.string.debug_supports_remove, doc.isRemoveSupported))
             add(createInfo(context, R.string.debug_supports_rename, doc.isRenameSupported))
+            if (isSubtreeSearchEnabled()) {
+                add(
+                    createInfo(context, R.string.debug_supports_search, doc.supportsSubtreeSearch())
+                )
+            }
             add(createInfo(context, R.string.debug_supports_settings, doc.isSettingsSupported))
             add(createInfo(context, R.string.debug_supports_thumbnail, doc.isThumbnailSupported))
             add(createInfo(context, R.string.debug_supports_weblink, doc.isWeblinkSupported))

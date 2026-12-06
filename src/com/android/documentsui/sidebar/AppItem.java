@@ -32,6 +32,7 @@ import androidx.annotation.LayoutRes;
 import com.android.documentsui.ActionHandler;
 import com.android.documentsui.IconUtils;
 import com.android.documentsui.R;
+import com.android.documentsui.base.State;
 import com.android.documentsui.base.UserId;
 
 /**
@@ -89,6 +90,11 @@ public class AppItem extends SortableItem {
     boolean showAppDetails() {
         mActionHandler.showAppDetails(info, userId);
         return true;
+    }
+
+    @Override
+    boolean supportsShowAppDetails(State state) {
+        return state.action == State.ACTION_GET_CONTENT;
     }
 
     @Override

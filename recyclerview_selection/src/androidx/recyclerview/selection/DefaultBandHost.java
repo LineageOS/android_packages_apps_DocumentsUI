@@ -33,6 +33,7 @@ import androidx.recyclerview.widget.RecyclerView.ItemDecoration;
 import androidx.recyclerview.widget.RecyclerView.OnScrollListener;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 /**
  * RecyclerView backed {@link BandSelectionHelper.BandHost}.
@@ -89,6 +90,13 @@ final class DefaultBandHost<K> extends GridModel.GridHost<K> {
     @Override
     void addOnScrollListener(@NonNull OnScrollListener listener) {
         mRecyclerView.addOnScrollListener(listener);
+    }
+
+    @Override
+    @Nullable View getItemViewAtPos(int position) {
+        RecyclerView.ViewHolder viewHolder =
+                mRecyclerView.findViewHolderForAdapterPosition(position);
+        return viewHolder != null ? viewHolder.itemView : null;
     }
 
     @Override

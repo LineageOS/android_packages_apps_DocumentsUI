@@ -27,6 +27,8 @@ import com.android.documentsui.flags.Flags.FLAG_GET_INFO_DIALOG
 import com.android.documentsui.flags.Flags.FLAG_USE_MATERIAL3
 import com.android.documentsui.rules.OverrideFlagsRule
 import com.android.documentsui.rules.TestFilesRule
+import com.android.documentsui.util.FlagUtils.Companion.isUsePeekPreviewFlagEnabled
+import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -41,6 +43,10 @@ class GetInfoDialogUiTest : ActivityTestJunit4<FilesActivity>() {
 
     @Before
     fun setUpTest() {
+        assumeFalse(
+            "Skipping test because FLAG_USE_PEEK_PREVIEW_RO is enabled",
+            isUsePeekPreviewFlagEnabled(),
+        )
         bots.roots.closeDrawer()
     }
 

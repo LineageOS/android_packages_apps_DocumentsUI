@@ -95,7 +95,8 @@ final class MouseInputHandler<K> extends MotionInputHandler<K> {
         switch (item.classifySelectionHotspot(e)) {
             case ItemDetails.SELECTION_HOTSPOT_OUTSIDE:
                 if (!mSelectionTracker.isSelected(key)) {
-                    focusItemQuietly(item);
+                    clearSelection(false);
+                    mFocusDelegate.focusItem(item);
                 } else if (mSelectionTracker.deselect(key)) {
                     mFocusDelegate.clearFocus();
                 }
@@ -103,27 +104,41 @@ final class MouseInputHandler<K> extends MotionInputHandler<K> {
 
             case ItemDetails.SELECTION_HOTSPOT_INSIDE_TOGGLE_MULTI:
                 if (!mSelectionTracker.isSelected(key)) {
-                    selectItem(item);
+                    // Even when there's multiple items selected, we still want to force the focus.
+                    // Think about the Ctrl+Click non-continuous selection scenario, we want the
+                    // last clicked item to have focus.
+                    selectItem(item, /* forceFocus= */ true);
                 } else if (mSelectionTracker.deselect(key)) {
-                    mFocusDelegate.clearFocus();
+                    // In multiple selection mode, even after deselection, we still want to focus on
+                    // this last clicked item. Think about the Ctrl+Click scenario, even though
+                    // the last click deselects the item, making it focused so users can use
+                    // Ctrl+Arrow to pick up the non-continuous selection process.
+                    // Note: this is also consistent with the deselection happens in the below
+                    // SELECTION_HOTSPOT_INSIDE_TOGGLE_SOLO scenario.
+                    mFocusDelegate.focusItem(item);
                 }
                 return;
 
             case ItemDetails.SELECTION_HOTSPOT_INSIDE_TOGGLE_SOLO:
-                boolean wasTheOnlyThingSelected =
-                        mSelectionTracker.isSelected(key)
-                                && (mSelectionTracker.getSelection().size() == 1);
-                clearSelectionQuietly();
-                if (!wasTheOnlyThingSelected) {
+                if (isTheOnlyThingSelected(key)) {
+                    clearSelection(false);
+                } else {
+                    clearSelection(true);
                     selectItem(item);
                 }
                 return;
 
             case ItemDetails.SELECTION_HOTSPOT_INSIDE_CLEAR_AND_THEN_SET:
-                clearSelectionQuietly();
-                selectItem(item);
+                if (!isTheOnlyThingSelected(key)) {
+                    clearSelection(true);
+                    selectItem(item);
+                }
                 return;
         }
+    }
+
+    private boolean isTheOnlyThingSelected(K key) {
+        return mSelectionTracker.isSelected(key) && (mSelectionTracker.getSelection().size() == 1);
     }
 
     // We use onSingleTapUp instead of onSingleTapConfirmed to remove the 300ms delay associated
@@ -136,7 +151,7 @@ final class MouseInputHandler<K> extends MotionInputHandler<K> {
 
         ItemDetails<K> item = mDetailsLookup.overItemWithSelectionKeyAsItem(e);
         if (item == null) {
-            clearSelectionQuietly();
+            clearSelection(false);
             mFocusDelegate.clearFocus();
             return false;
         }
@@ -150,30 +165,38 @@ final class MouseInputHandler<K> extends MotionInputHandler<K> {
             mSelectionTracker.startRange(mFocusDelegate.getFocusedPosition());
             mSelectionTracker.extendRange(item.getPosition());
         } else if (item.classifySelectionHotspot(e) == ItemDetails.SELECTION_HOTSPOT_OUTSIDE) {
-            focusItemQuietly(item);
+            clearSelection(false);
+            mFocusDelegate.focusItem(item);
         } else {
             selectItem(item);
         }
         return true;
     }
 
-    private void focusItemQuietly(@NonNull ItemDetails<K> item) {
-        clearSelectionQuietly();
-        mFocusDelegate.focusItem(item);
-    }
+    private void clearSelection(boolean quietly) {
+        // We call SelectionTracker.setItemsSelected(..., false) instead of
+        // SelectionTracker.clearSelection() because clearSelection triggers ResetManager, which
+        // cancels the GestureDetector's double-tap timer. Using a "quiet" clear allows
+        // double-clicks to work even when they cause a selection change (e.g. one item is selected
+        // and we double-click another unselected item).
 
-    private void clearSelectionQuietly() {
-        // We use setItemsSelected(..., false) instead of clearSelection() because clearSelection()
-        // triggers ResetManager, which cancels the GestureDetector's double-tap timer. Using a
-        // "quiet" clear allows double-clicks to work even when they cause a selection change
-        // (e.g. one item is selected and we double-click another unselected item).
-
-        // We must copy the selection before passing it to setItemsSelected, as setItemsSelected
-        // will modify the underlying selection set, potentially causing a
+        // We must copy the selection before passing it (as an Iterable) to setItemsSelected, as
+        // setItemsSelected will modify the underlying selection set, potentially causing a
         // ConcurrentModificationException if we pass the live set.
         MutableSelection<K> copy = new MutableSelection<>();
         copy.copyFrom(mSelectionTracker.getSelection());
-        mSelectionTracker.setItemsSelected(copy, false);
+
+        // There's a setItemsSelectedQuietly method on the DefaultSelectionTracker concrete
+        // implementation, but it is not yet part of the SelectionTracker abstract superclass. We
+        // could fix that, in the long term, with some thought about how that impacts code outside
+        // of androidx.recyclerview.selection, and there may be a larger API question about how to
+        // suppress intermediate onSelectionChanged notifications (to avoid UI flicker). See also
+        // the clearAndThenSetSelected suggestion. But in the short term, we just use instanceof.
+        if (quietly && (mSelectionTracker instanceof DefaultSelectionTracker)) {
+            ((DefaultSelectionTracker) mSelectionTracker).setItemsSelectedQuietly(copy, false);
+        } else {
+            mSelectionTracker.setItemsSelected(copy, false);
+        }
     }
 
     /**
@@ -282,7 +305,7 @@ final class MouseInputHandler<K> extends MotionInputHandler<K> {
     private boolean onRightClick(@NonNull MotionEvent e) {
         ItemDetails<K> item = mDetailsLookup.overItemWithSelectionKeyAsItem(e);
         if ((item != null) && !mSelectionTracker.isSelected(item.getSelectionKey())) {
-            clearSelectionQuietly();
+            clearSelection(true);
             selectItem(item);
         }
 

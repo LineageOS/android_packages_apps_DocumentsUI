@@ -16,13 +16,17 @@
 
 package com.android.documentsui.approveddochandlers
 
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.util.Log
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import com.android.documentsui.Injector
 import com.android.documentsui.MenuManager
-import java.lang.ref.WeakReference
+import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -46,9 +50,22 @@ class ApprovedDocMenuController(
     private val scope: CoroutineScope,
     private val viewModel: ApprovedDocHandlers,
     private val injector: Injector<*>,
+    private val context: Context,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
 ) {
-    @Volatile private var menuRef: WeakReference<Menu>? = null
+    // Use a map here because we can have different menus: context menu or 3-dot menu.
+    private val menuRefs = WeakHashMap<Menu, Boolean>()
+
+    fun interface OnMenuUpdatedListener {
+        fun onMenuUpdated()
+    }
+
+    private var onMenuUpdatedListener: OnMenuUpdatedListener? = null
+
+    fun setOnMenuUpdatedListener(listener: OnMenuUpdatedListener?) {
+        onMenuUpdatedListener = listener
+    }
+
     private val selectionFlow =
         MutableSharedFlow<MenuManager.SelectionDetails>(
             replay = 1,
@@ -63,6 +80,7 @@ class ApprovedDocMenuController(
 
         // The maximum number of buttons to show in the action bar as agreed in the design.
         public const val NUMBER_OF_BUTTONS = 1
+
         // The maximum number of menu items to show in the menu as agreed in the design.
         public const val NUMBER_OF_MENU_ITEMS = 2
     }
@@ -77,7 +95,7 @@ class ApprovedDocMenuController(
      */
     @ExperimentalCoroutinesApi
     fun updateApprovedDocHandlerMenus(menu: Menu, selectionDetails: MenuManager.SelectionDetails) {
-        menuRef = WeakReference(menu)
+        menuRefs[menu] = true
         if (isListening.compareAndSet(false, true)) {
             scope.launch(mainDispatcher) {
                 combine(
@@ -89,12 +107,22 @@ class ApprovedDocMenuController(
                         handlers
                     }
                     .collectLatest { handlers ->
-                        val currentMenu = menuRef?.get() ?: return@collectLatest
-                        updateMenu(currentMenu, handlers)
+                        for (currentMenu in menuRefs.keys.toList()) {
+                            updateMenu(currentMenu, handlers)
+                        }
                     }
             }
         }
         selectionFlow.tryEmit(selectionDetails)
+    }
+
+    /**
+     * Clears all approved document handler menu items from the provided menu.
+     *
+     * @param menu The menu to be cleared.
+     */
+    fun clearApprovedDocHandlerMenus(menu: Menu) {
+        updateMenu(menu, emptyList())
     }
 
     private fun updateMenu(menu: Menu, approvedDocHandlersList: List<ApprovedDocHandler>) {
@@ -139,6 +167,10 @@ class ApprovedDocMenuController(
             val newIntent = injector.actions.createApprovedHandlerIntent(component)
             if (newIntent != null) {
                 item.intent = newIntent
+                item.setOnMenuItemClickListener {
+                    openApproved(newIntent)
+                    true
+                }
                 item.isEnabled = handler.isEnabled
                 // Update the label in case it has changed due to package changes.
                 item.title = handler.label
@@ -148,8 +180,11 @@ class ApprovedDocMenuController(
                 val isActionButton = handler in actionButtonHandlers
                 item.icon = if (isActionButton) handler.icon else null
                 item.setShowAsAction(
-                    if (isActionButton) MenuItem.SHOW_AS_ACTION_IF_ROOM
-                    else MenuItem.SHOW_AS_ACTION_NEVER
+                    if (isActionButton) {
+                        MenuItem.SHOW_AS_ACTION_IF_ROOM
+                    } else {
+                        MenuItem.SHOW_AS_ACTION_NEVER
+                    }
                 )
                 foundComponents.add(component)
             } else {
@@ -175,14 +210,37 @@ class ApprovedDocMenuController(
             val handler = targetHandlersMap[handlerComponent]!!
             val item = menu.add(HANDLER_GROUP_ID, View.generateViewId(), Menu.NONE, handler.label)
             item.intent = intent
+            item.setOnMenuItemClickListener {
+                openApproved(intent)
+                true
+            }
             item.isEnabled = handler.isEnabled
 
             val isActionButton = handler in actionButtonHandlers
             item.icon = if (isActionButton) handler.icon else null
             item.setShowAsAction(
-                if (isActionButton) MenuItem.SHOW_AS_ACTION_IF_ROOM
-                else MenuItem.SHOW_AS_ACTION_NEVER
+                if (isActionButton) {
+                    MenuItem.SHOW_AS_ACTION_IF_ROOM
+                } else {
+                    MenuItem.SHOW_AS_ACTION_NEVER
+                }
             )
+        }
+        // No need to pass the updated Menu object because the update above happens in-place.
+        onMenuUpdatedListener?.onMenuUpdated()
+    }
+
+    private fun openApproved(intent: Intent) {
+        val user = injector.actions.selectedUser
+        try {
+            user.startActivityAsUser(context, intent)
+        } catch (e: ActivityNotFoundException) {
+            Log.e(
+                "ApprovedDocMenuController",
+                "Failed to start approved handler for ${intent.component}",
+                e,
+            )
+            injector.dialogs.showNoApplicationFoundToast()
         }
     }
 }

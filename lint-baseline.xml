@@ -118,4 +118,37 @@
             column="20"/>
     </issue>
 
+    <issue
+        id="NewApi"
+        message="Call requires API level 37.1 (current min is 30): `android.provider.DocumentsContract#buildSearchDocumentsUri`"
+        errorLine1="            return DocumentsContract.buildSearchDocumentsUri(subtreeUri, query)"
+        errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/apps/DocumentsUI/src/com/android/documentsui/loaders/SearchLoader.kt"
+            line="352"
+            column="38"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 37.1 (current min is 30): `android.provider.DocumentsContract#buildSearchDocumentsUri`"
+        errorLine1="            DocumentsContract.buildSearchDocumentsUri(subtreeUri, query)"
+        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/apps/DocumentsUI/src/com/android/documentsui/loaders/SingleProviderSearchLoader.kt"
+            line="186"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 37.1 (current min is 30): `android.provider.DocumentsContract#buildSearchDocumentsUri`"
+        errorLine1="            DocumentsContract.buildSearchDocumentsUri(subtreeUri, query)"
+        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/apps/DocumentsUI/src/com/android/documentsui/loaders/ContinuousSearchLoader.kt"
+            line="393"
+            column="31"/>
+    </issue>
+
 </issues>

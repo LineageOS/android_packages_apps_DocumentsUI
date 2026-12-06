@@ -32,8 +32,10 @@ import android.view.MotionEvent
 import androidx.annotation.LayoutRes
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import com.android.documentsui.base.Features
 import com.android.documentsui.base.Features.RuntimeFeatures
 import com.android.documentsui.base.NetworkMonitor
@@ -44,23 +46,33 @@ import com.android.documentsui.bots.Bots
 import com.android.documentsui.dirlist.DirectoryFragment.TICK_VISIBLE_DURATION_MS
 import com.android.documentsui.files.FilesActivity
 import com.android.documentsui.prefs.LocalPreferences
+import com.android.documentsui.util.FlagUtils.Companion.isContinuousSearchEnabled
+import com.android.documentsui.util.FlagUtils.Companion.isContinuousSearchOnlyEnabled
 import com.android.documentsui.util.FlagUtils.Companion.isDesktopFileHandlingFlagEnabled
 import com.android.documentsui.util.FlagUtils.Companion.isDesktopUxPhase2FlagEnabled
+import com.android.documentsui.util.FlagUtils.Companion.isDocumentsProviderAsyncSequenceNumberEnabled
+import com.android.documentsui.util.FlagUtils.Companion.isEnableFlagUnmountable
 import com.android.documentsui.util.FlagUtils.Companion.isGetInfoDialogEnabled
+import com.android.documentsui.util.FlagUtils.Companion.isHideNonSearchChipsEnabled
 import com.android.documentsui.util.FlagUtils.Companion.isHomeScreenFilesFlagEnabled
+import com.android.documentsui.util.FlagUtils.Companion.isHomescreenFileOperationsContentproviderEnabled
 import com.android.documentsui.util.FlagUtils.Companion.isIncludeRemoteRootsInRecentsEnabled
 import com.android.documentsui.util.FlagUtils.Companion.isMovingContentIntoPrivateSpaceEnabled
 import com.android.documentsui.util.FlagUtils.Companion.isSearchV2Enabled
 import com.android.documentsui.util.FlagUtils.Companion.isSingleClickToSelectEnabled
+import com.android.documentsui.util.FlagUtils.Companion.isStopCopyOnException
+import com.android.documentsui.util.FlagUtils.Companion.isSubtreeSearchEnabled
 import com.android.documentsui.util.FlagUtils.Companion.isSupportVisibleBackgroundUserFlagEnabled
 import com.android.documentsui.util.FlagUtils.Companion.isSyncStateEnabled
 import com.android.documentsui.util.FlagUtils.Companion.isTrashFlowEnabled
 import com.android.documentsui.util.FlagUtils.Companion.isUseAllfilesRootForRecentsEnabled
+import com.android.documentsui.util.FlagUtils.Companion.isUseCustomMenuEnabled
 import com.android.documentsui.util.FlagUtils.Companion.isUseFileSummaryEnabled
 import com.android.documentsui.util.FlagUtils.Companion.isUseLocalSearchProviderEnabled
 import com.android.documentsui.util.FlagUtils.Companion.isUseMaterial3FlagEnabled
 import com.android.documentsui.util.FlagUtils.Companion.isUseNewOpenWithEnabled
 import com.android.documentsui.util.FlagUtils.Companion.isUsePeekPreviewFlagEnabled
+import com.android.documentsui.util.FlagUtils.Companion.isUseUpdatedLastModifiedFilters
 import com.android.documentsui.util.FlagUtils.Companion.isVisualSignalsFlagEnabled
 import com.android.documentsui.util.FlagUtils.Companion.isZipNgFlagEnabled
 import java.io.IOException
@@ -95,12 +107,26 @@ abstract class ActivityTestJunit4<T : Activity?> {
     @JvmField var features: Features? = null
 
     /**
+     * The initial window title after the activity is open, we use this ins [setUp] below to check
+     * if the initial navigation has been finished or not before running actual testing logic. This
+     * is to prevent the race condition that `switchRoot` might run before the initial navigation.
+     *
+     * By default, this will be [initialRoot]'s title, but for some special cases, it can be
+     * different: e.g. the initial root doesn't exist then the app redirect to another root.
+     */
+    protected open var initialWindowTitle: String? = null
+
+    /**
      * Returns the root that will be opened within the activity. By default tests are started with
      * one of the test roots. Override the method if you want to open different root on start.
      *
      * @return Root that will be opened. Return null if you want to open activity's default root.
      */
     protected open var initialRoot: RootInfo? = null
+        set(value) {
+            field = value
+            initialWindowTitle = value?.title
+        }
 
     @JvmField var rootDir0: RootInfo? = null
 
@@ -117,7 +143,7 @@ abstract class ActivityTestJunit4<T : Activity?> {
     private var networkMonitor: NetworkMonitorImpl? = null
     @Mock private lateinit var network: android.net.Network
 
-    protected val testingProviderAuthority: String
+    protected open val testingProviderAuthority: String
         /**
          * Returns the authority of the testing provider begin used. By default it's StubProvider's
          * authority.
@@ -161,19 +187,30 @@ abstract class ActivityTestJunit4<T : Activity?> {
         LocalPreferences.setSummaryConsent(context, LocalPreferences.CONSENT_REJECTED)
 
         setupTestingRoots()
-        ActivityTest.closeNonDocsUiWindows(context, device)
 
         if (isSyncStateEnabled()) {
             // Fake the online state.
             val isCurrentlyConnectedFunction: (NetworkCapabilities) -> Boolean = { _ ->
                 testIsOnline
             }
-            networkMonitor =
-                NetworkMonitor.create(context!!, isCurrentlyConnectedFunction) as NetworkMonitorImpl
+            networkMonitor = NetworkMonitorImpl(context!!, isCurrentlyConnectedFunction)
+            networkMonitor!!.init()
             NetworkMonitor.setTestInstance(networkMonitor)
         }
 
+        // Optimistically attempt to launch the activity. This avoids expensive UI cleanup
+        // and background task scanning in the common case where the launch is successful.
         launchActivity()
+        if (!device!!.wait(Until.hasObject(By.pkg(context!!.packageName)), TIMEOUT)) {
+            // If the app failed to reach the foreground, something is obscuring the UI.
+            // Perform a robust cleanup (Home, force-stop apps, Back) and retry the launch.
+            ActivityTest.clearObscuringWindows(
+                context,
+                InstrumentationRegistry.getInstrumentation().context.packageName,
+                device,
+            )
+            launchActivity()
+        }
 
         mActivityScenario?.onActivity({ activity ->
             activityLayoutId = (activity as? BaseActivity)?.layoutId
@@ -200,6 +237,9 @@ abstract class ActivityTestJunit4<T : Activity?> {
             // FilesActivity, PickerActivity), other activities don't have a drawer.
             bots.roots!!.closeDrawer()
         }
+        // If there's an initial window title, we assert the title to make sure the initial
+        // navigation has finished before running any actual test logic.
+        initialWindowTitle?.let { title -> bots.main.waitForWindowTitle(title) }
     }
 
     @After
@@ -226,6 +266,15 @@ abstract class ActivityTestJunit4<T : Activity?> {
         testTickDuration = tickDuration
     }
 
+    /**
+     * Construct the intent to launch the activity. Override this method to construct custom intent
+     * to launch different activities.
+     *
+     * Note: when overriding in subclass, if the initial URI launched from the custom intent is
+     * different from the instance variable [initialRoot], subclass must update [initialRoot] or
+     * [initialWindowTitle] accordingly, because [setUp] uses the initial root's window title to
+     * check if the initial navigation has finished or not.
+     */
     protected open fun launchActivity() {
         val intent = Intent(context, FilesActivity::class.java)
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -257,20 +306,8 @@ abstract class ActivityTestJunit4<T : Activity?> {
             checkNotNull(mActivityScenario) {
                 "mActivityScenario is null. Ensure launchActivity() has run."
             }
+        @Suppress("UNCHECKED_CAST")
         bots.navigation.switchRoot(label, scenario as ActivityScenario<out BaseActivity>)
-    }
-
-    /**
-     * Programmatically opens and enters a new folder with the given label.
-     *
-     * @param label The label of the folder to open.
-     */
-    protected fun openFolder(label: String) {
-        val scenario =
-            checkNotNull(mActivityScenario) {
-                "mActivityScenario is null. Ensure launchActivity() has run."
-            }
-        bots.navigation.openFolder(label, scenario as ActivityScenario<out BaseActivity>)
     }
 
     protected fun setNotificationAccess(enabled: Boolean) {
@@ -337,6 +374,8 @@ abstract class ActivityTestJunit4<T : Activity?> {
             "Flag isDesktopFileHandlingFlagEnabled() = ${isDesktopFileHandlingFlagEnabled()}",
         )
         Log.d(TAG, "Flag isSearchV2Enabled() = ${isSearchV2Enabled()}")
+        Log.d(TAG, "Flag isContinuousSearchEnabled() = ${isContinuousSearchEnabled()}")
+        Log.d(TAG, "Flag isContinuousSearchOnlyEnabled() = ${isContinuousSearchOnlyEnabled()}")
         Log.d(TAG, "Flag isUsePeekPreviewFlagEnabled() = ${isUsePeekPreviewFlagEnabled()}")
         Log.d(TAG, "Flag isVisualSignalsFlagEnabled() = ${isVisualSignalsFlagEnabled()}")
         Log.d(TAG, "Flag isZipNgFlagEnabled() = ${isZipNgFlagEnabled()}")
@@ -354,6 +393,7 @@ abstract class ActivityTestJunit4<T : Activity?> {
             "Flag isSupportVisibleBackgroundUserFlagEnabled() = " +
                 "${isSupportVisibleBackgroundUserFlagEnabled()}",
         )
+        Log.d(TAG, "Flag isHideNonSearchChipsEnabled() = ${isHideNonSearchChipsEnabled()}")
         Log.d(TAG, "Flag isHomeScreenFilesFlagEnabled() = ${isHomeScreenFilesFlagEnabled()}")
         Log.d(TAG, "Flag isUseFileSummaryEnabled() = ${isUseFileSummaryEnabled()}")
         Log.d(TAG, "Flag isUseLocalSearchProviderEnabled() = ${isUseLocalSearchProviderEnabled()}")
@@ -368,6 +408,20 @@ abstract class ActivityTestJunit4<T : Activity?> {
             "Flag isIncludeRemoteRootsInRecentsEnabled() = " +
                 "${isIncludeRemoteRootsInRecentsEnabled()}",
         )
+        Log.d(TAG, "Flag isStopCopyOnException() = ${isStopCopyOnException()}")
+        Log.d(TAG, "Flag isSubtreeSearchEnabled() = ${isSubtreeSearchEnabled()}")
+        Log.d(
+            TAG,
+            "Flag isDocumentsProviderAsyncSequenceNumberEnabled() = " +
+                "${isDocumentsProviderAsyncSequenceNumberEnabled()}",
+        )
+        Log.d(TAG, "Flag isUseCustomMenuEnabled() = ${isUseCustomMenuEnabled()}")
+        Log.d(TAG, "Flag isUseUpdatedLastModifiedFilters() = ${isUseUpdatedLastModifiedFilters()}")
+        Log.d(
+            TAG,
+            "Flag isHomescreenFileOperationsContentproviderEnabled() = ${isHomescreenFileOperationsContentproviderEnabled()}",
+        )
+        Log.d(TAG, "Flag isEnableFlagUnmountable = ${isEnableFlagUnmountable()}")
     }
 
     private fun logLocales() {

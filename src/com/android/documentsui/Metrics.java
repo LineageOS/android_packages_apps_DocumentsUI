@@ -39,6 +39,8 @@ import androidx.annotation.Nullable;
 import com.android.documentsui.base.DocumentInfo;
 import com.android.documentsui.base.Providers;
 import com.android.documentsui.base.RootInfo;
+import com.android.documentsui.base.ShortcutInfo;
+import com.android.documentsui.base.SidebarEntryItemInfo;
 import com.android.documentsui.base.State;
 import com.android.documentsui.base.UserId;
 import com.android.documentsui.files.LauncherActivity;
@@ -46,16 +48,25 @@ import com.android.documentsui.picker.PickResult;
 import com.android.documentsui.roots.ProvidersAccess;
 import com.android.documentsui.services.FileOperationService;
 import com.android.documentsui.services.FileOperationService.OpType;
+import com.android.documentsui.util.FlagUtils;
 import com.android.documentsui.util.VersionUtils;
 
 import java.io.FileNotFoundException;
 import java.util.List;
+import java.util.Random;
 
 /**
  * Methods for logging metrics.
  */
 public final class Metrics {
     private static final String TAG = "Metrics";
+    private static final int FILE_OPEN_SAMPLE_PERCENT = 1;
+    private static final Random RANDOM = new Random();
+    private static String sTrackedProviderAuthority = "";
+
+    public static void setTrackedProviderAuthority(String authority) {
+        sTrackedProviderAuthority = authority;
+    }
 
     /**
      * Logs when DocumentsUI is started, and how. Call this when DocumentsUI first starts up.
@@ -90,6 +101,13 @@ public final class Metrics {
      * @param info
      */
     public static void logRootVisited(@MetricConsts.ContextScope int scope, RootInfo info) {
+        DocumentsStatsLog.write(DocumentsStatsLog.DOCS_UI_ROOT_VISITED, scope, sanitizeRoot(info));
+    }
+
+    /**
+     * @see #logRootVisited(int, RootInfo)
+     */
+    public static void logRootVisited(@MetricConsts.ContextScope int scope, ShortcutInfo info) {
         DocumentsStatsLog.write(DocumentsStatsLog.DOCS_UI_ROOT_VISITED, scope, sanitizeRoot(info));
     }
 
@@ -138,16 +156,24 @@ public final class Metrics {
             @Nullable DocumentInfo dst) {
         ProviderCounts counts = new ProviderCounts();
         countProviders(counts, srcs, dst);
+        @MetricConsts.Root int srcRoot = MetricConsts.ROOT_UNKNOWN;
+        @MetricConsts.Root int dstRoot = MetricConsts.ROOT_UNKNOWN;
+        if (FlagUtils.isUseMaterial3FlagEnabled()) {
+            srcRoot = getCommonMetricsRoot(srcs);
+            dstRoot = sanitizeRoot(dst);
+        }
         if (counts.intraProvider > 0) {
-            logIntraProviderFileOps(dst.authority, operationType);
+            logIntraProviderFileOps(dst.authority, operationType, srcRoot, dstRoot);
         }
         if (counts.systemProvider > 0) {
             // Log file operations on system providers.
-            logInterProviderFileOps(MetricConsts.PROVIDER_SYSTEM, dst, operationType);
+            logInterProviderFileOps(
+                    MetricConsts.PROVIDER_SYSTEM, dst, operationType, srcRoot, dstRoot);
         }
         if (counts.externalProvider > 0) {
             // Log file operations on external providers.
-            logInterProviderFileOps(MetricConsts.PROVIDER_EXTERNAL, dst, operationType);
+            logInterProviderFileOps(
+                    MetricConsts.PROVIDER_EXTERNAL, dst, operationType, srcRoot, dstRoot);
         }
     }
 
@@ -303,7 +329,9 @@ public final class Metrics {
     private static void logInterProviderFileOps(
             @MetricConsts.Provider int providerType,
             DocumentInfo dst,
-            @OpType int operationType) {
+            @OpType int operationType,
+            @MetricConsts.Root int srcRoot,
+            @MetricConsts.Root int dstRoot) {
         if (operationType == FileOperationService.OPERATION_DELETE) {
             DocumentsStatsLog.write(DocumentsStatsLog.DOCS_UI_PROVIDER_FILE_OP,
                     providerType, MetricConsts.FILEOP_DELETE);
@@ -311,16 +339,28 @@ public final class Metrics {
             assert(dst != null);
             @MetricConsts.Provider int opProviderType = isSystemProvider(dst.authority)
                     ? MetricConsts.PROVIDER_SYSTEM : MetricConsts.PROVIDER_EXTERNAL;
-            DocumentsStatsLog.write(DocumentsStatsLog.DOCS_UI_PROVIDER_FILE_OP,
-                    providerType, getOpCode(operationType, opProviderType));
+            DocumentsStatsLog.write(
+                    DocumentsStatsLog.DOCS_UI_PROVIDER_FILE_OP,
+                    providerType,
+                    getOpCode(operationType, opProviderType),
+                    srcRoot,
+                    dstRoot);
         }
     }
 
-    private static void logIntraProviderFileOps(String authority, @OpType int operationType) {
+    private static void logIntraProviderFileOps(
+            String authority,
+            @OpType int operationType,
+            @MetricConsts.Root int srcRoot,
+            @MetricConsts.Root int dstRoot) {
         @MetricConsts.Provider int providerType = isSystemProvider(authority)
                 ? MetricConsts.PROVIDER_SYSTEM : MetricConsts.PROVIDER_EXTERNAL;
-        DocumentsStatsLog.write(DocumentsStatsLog.DOCS_UI_PROVIDER_FILE_OP,
-                providerType, getOpCode(operationType, MetricConsts.PROVIDER_INTRA));
+        DocumentsStatsLog.write(
+                DocumentsStatsLog.DOCS_UI_PROVIDER_FILE_OP,
+                providerType,
+                getOpCode(operationType, MetricConsts.PROVIDER_INTRA),
+                srcRoot,
+                dstRoot);
     }
 
     /**
@@ -363,7 +403,8 @@ public final class Metrics {
                 result.isSearching(),
                 result.getRoot(),
                 result.getMimeType(),
-                result.getRepeatedPickTimes());
+                result.getRepeatedPickTimes(),
+                result.getSearchResultType());
 
         DevicePolicyEventLogger.write(DevicePolicyMetricConsts.EVENT_ID_DOCSUI_PICK_RESULT,
                 result.hasCrossProfileUri());
@@ -391,6 +432,52 @@ public final class Metrics {
     }
 
     /**
+     * Logs folder load time in milliseconds.
+     *
+     * @param loadMs load time in milliseconds.
+     * @param root root containing the folder loaded.
+     */
+    public static void logFolderLoadEvent(int loadMs, RootInfo root) {
+        DocumentsStatsLog.write(
+                DocumentsStatsLog.DOCS_UI_FOLDER_EVENT_REPORTED, loadMs, sanitizeRoot(root));
+    }
+
+    /**
+     * Logs changes in the consent status of AI features.
+     *
+     * @param consent new consent status
+     */
+    public static void logAiConsentStatusChange(@MetricConsts.AiConsentStatus int consent) {
+        DocumentsStatsLog.write(DocumentsStatsLog.DOCS_UI_AI_CONSENT_STATUS_REPORTED, consent);
+    }
+
+    /**
+     * Logs changes in the state of the summary provider.
+     *
+     * @param state new state of the summary provider
+     */
+    public static void logSummaryProviderStateChange(@MetricConsts.SummaryProviderState int state) {
+        DocumentsStatsLog.write(DocumentsStatsLog.DOCS_UI_SUMMARY_PROVIDER_STATE_REPORTED, state);
+    }
+
+    /**
+     * Logs file opens at a sampled rate.
+     *
+     * @param document file being opened.
+     * @param resultType whether the file being opened is a search result, and what type it is.
+     */
+    public static void logFileOpenSampled(
+            DocumentInfo document, @MetricConsts.SearchResultType int resultType) {
+        if (RANDOM.nextInt(100) < FILE_OPEN_SAMPLE_PERCENT) {
+            DocumentsStatsLog.write(
+                    DocumentsStatsLog.DOCS_UI_FILE_OPEN_REPORTED,
+                    sanitizeRoot(document),
+                    sanitizeMime(document.mimeType),
+                    resultType);
+        }
+    }
+
+    /**
      * Generates an integer identifying the given root. For privacy, this function only recognizes a
      * small set of hard-coded roots (ones provided by the system). Other roots are all grouped into
      * a single ROOT_OTHER bucket.
@@ -398,6 +485,10 @@ public final class Metrics {
     private static @MetricConsts.Root int sanitizeRoot(Uri uri) {
         if (uri == null || uri.getAuthority() == null || LauncherActivity.isLaunchUri(uri)) {
             return MetricConsts.ROOT_NONE;
+        }
+        if (!sTrackedProviderAuthority.isEmpty()
+                && uri.getAuthority().equals(sTrackedProviderAuthority)) {
+            return MetricConsts.ROOT_TRACKED_PROVIDER;
         }
         switch (uri.getAuthority()) {
             case Providers.AUTHORITY_MEDIA:
@@ -448,6 +539,65 @@ public final class Metrics {
         } else {
             return sanitizeRoot(root.getUri());
         }
+    }
+
+    /**
+     * @see #sanitizeRoot(Uri)
+     */
+    public static @MetricConsts.Root int sanitizeRoot(ShortcutInfo shortcut) {
+        return switch (shortcut.getDerivedType()) {
+            case SidebarEntryItemInfo.TYPE_RECENTS -> MetricConsts.ROOT_RECENTS;
+            case SidebarEntryItemInfo.TYPE_HOME_SCREEN -> MetricConsts.ROOT_HOME_SCREEN;
+            case SidebarEntryItemInfo.TYPE_DOWNLOADS -> MetricConsts.ROOT_DOWNLOADS;
+            default -> sanitizeRoot(shortcut.getRoot());
+        };
+    }
+
+    /**
+     * @see #sanitizeRoot(Uri)
+     */
+    public static @MetricConsts.Root int sanitizeRoot(DocumentInfo document) {
+        if (document == null || document.authority == null || document.documentId == null) {
+            return MetricConsts.ROOT_NONE;
+        }
+        if (!sTrackedProviderAuthority.isEmpty()
+                && document.authority.equals(sTrackedProviderAuthority)) {
+            return MetricConsts.ROOT_TRACKED_PROVIDER;
+        }
+        switch (document.authority) {
+            case Providers.AUTHORITY_STORAGE -> {
+                if (FlagUtils.isHomeScreenFilesFlagEnabled()) {
+                    // Split the documentId at the first folder.
+                    String topLevelFolder = document.documentId.split("/", 2)[0];
+                    return switch (topLevelFolder) {
+                        case Providers.DOWNLOAD_DOCUMENT_ID -> MetricConsts.ROOT_DOWNLOADS;
+                        case Providers.HOME_SCREEN_DOCUMENT_ID -> MetricConsts.ROOT_HOME_SCREEN;
+                        default -> MetricConsts.ROOT_DEVICE_STORAGE;
+                    };
+                } else {
+                    return MetricConsts.ROOT_DEVICE_STORAGE;
+                }
+            }
+            case Providers.AUTHORITY_MEDIA -> {
+                String rootId = document.documentId.split(":", 2)[0];
+                return switch (rootId) {
+                    case "audio" -> MetricConsts.ROOT_AUDIO;
+                    case "image" -> MetricConsts.ROOT_IMAGES;
+                    case "video" -> MetricConsts.ROOT_VIDEOS;
+                    case "document" -> MetricConsts.ROOT_DOCUMENTS;
+                    // All files media root is only used for recents.
+                    case "file" -> MetricConsts.ROOT_RECENTS;
+                    default -> MetricConsts.ROOT_OTHER_DOCS_PROVIDER;
+                };
+            }
+            case Providers.AUTHORITY_DOWNLOADS -> {
+                return MetricConsts.ROOT_DOWNLOADS;
+            }
+            case Providers.AUTHORITY_MTP -> {
+                return MetricConsts.ROOT_MTP;
+            }
+        }
+        return MetricConsts.ROOT_OTHER_DOCS_PROVIDER;
     }
 
     /** @see #sanitizeRoot(Uri) */
@@ -650,6 +800,26 @@ public final class Metrics {
             Log.w(TAG, "Invalid root Uri " + redact(uri));
         }
         return null;
+    }
+
+    /**
+     * Gets the common root for a list of documents, or returns ROOT_NONE if the documents are from
+     * different roots.
+     *
+     * @param documents list of documents to find the root for.
+     * @return An enum value representing the common root of the given documents.
+     */
+    private static @MetricConsts.Root int getCommonMetricsRoot(List<DocumentInfo> documents) {
+        @MetricConsts.Root int root = MetricConsts.ROOT_UNKNOWN;
+        for (DocumentInfo doc : documents) {
+            @MetricConsts.Root int curRoot = sanitizeRoot(doc);
+            if (root == MetricConsts.ROOT_UNKNOWN || root == curRoot) {
+                root = curRoot;
+            } else {
+                return MetricConsts.ROOT_NONE;
+            }
+        }
+        return root;
     }
 
     /**

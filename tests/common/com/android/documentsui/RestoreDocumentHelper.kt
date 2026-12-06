@@ -82,7 +82,7 @@ object RestoreDocumentHelper {
 
         // Extract the prefix and original name using the defined pattern
         val matcher: Matcher = PATTERN_EXPIRES_FILE.matcher(trashedFileName)
-        if (matcher.matches() && matcher.group(1).equals(PREFIX_TRASHED)) {
+        if (matcher.matches() && matcher.group(1) == PREFIX_TRASHED) {
             // Group 1 is "trashed"
             // Group 2 is the timestamp
             // Group 3 is the original file name
@@ -108,7 +108,7 @@ object RestoreDocumentHelper {
         val validTargetPath: String? = getValidTargetPath(targetPath)
         Log.d(TAG, "Restoring: $trashedFilePath to $validTargetPath")
 
-        val targetParent = File(validTargetPath)
+        val targetParent = File(validTargetPath!!)
 
         if (!targetParent.exists()) {
             if (!targetParent.mkdirs()) {
@@ -280,7 +280,7 @@ object RestoreDocumentHelper {
         val trashBase = File(rootDir, TRASH_LOCATION)
         while (parent != null && parent != trashBase) { // Stop at .trash-storage root
             // If the parent is not an empty directory.
-            if (!parent.isDirectory || parent.list().size != 0) {
+            if (!parent.isDirectory || parent.list()?.size != 0) {
                 break
             }
 

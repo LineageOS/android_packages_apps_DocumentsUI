@@ -103,6 +103,8 @@ public class ProvidersCache implements ProvidersAccess, LookupApplicationName {
             // ArchivesProvider doesn't support any roots.
             ArchivesProvider.AUTHORITY);
     private static final int FIRST_LOAD_TIMEOUT_MS = 5000;
+    // Only send one Trash update per this time window per authority.
+    private static final long TRASH_UPDATE_THROTTLE_MS = 1000;
     private static final int NUM_THREADS = 10;
     private static final ExecutorService ASYNC_TASKS_THREAD_POOL =
             Executors.newFixedThreadPool(NUM_THREADS);
@@ -212,7 +214,7 @@ public class ProvidersCache implements ProvidersAccess, LookupApplicationName {
                 derivedIcon = getRes(R.drawable.ic_root_trash);
                 derivedType = RootInfo.TYPE_TRASH;
                 rootId = TRASH_ROOT_ID;
-                flags = Root.FLAG_LOCAL_ONLY | Root.FLAG_SUPPORTS_IS_CHILD;
+                flags = Root.FLAG_SUPPORTS_IS_CHILD;
                 title = mContext.getString(getRes(R.string.root_trash));
                 availableBytes = -1;
             }
@@ -234,6 +236,12 @@ public class ProvidersCache implements ProvidersAccess, LookupApplicationName {
                 user -> new RootsChangedObserver(user));
     }
 
+    @VisibleForTesting
+    ContentObserver createOrGetRootsChangedObserver(UserId userId, Handler handler) {
+        return createOrGetByUserId(
+                mRootsChangedObservers, userId, user -> new RootsChangedObserver(user, handler));
+    }
+
     private static <T> T createOrGetByUserId(Map<UserId, T> map, UserId userId,
             Function<UserId, T> supplier) {
         synchronized (map) {
@@ -247,10 +255,18 @@ public class ProvidersCache implements ProvidersAccess, LookupApplicationName {
     private class RootsChangedObserver extends ContentObserver {
 
         private final UserId mUserId;
+        private final Handler mHandler;
+        // Rate-limit trash updates per authority.
+        private final HashSet<String> mPendingTrashUpdates = new HashSet<>();
 
         RootsChangedObserver(UserId userId) {
-            super(new Handler(Looper.getMainLooper()));
+            this(userId, new Handler(Looper.getMainLooper()));
+        }
+
+        RootsChangedObserver(UserId userId, Handler handler) {
+            super(handler);
             mUserId = userId;
+            mHandler = handler;
         }
 
         @Override
@@ -262,7 +278,42 @@ public class ProvidersCache implements ProvidersAccess, LookupApplicationName {
             if (DEBUG) {
                 Log.i(TAG, "Updating roots due to change on user " + mUserId + "at " + uri);
             }
-            updateAuthorityAsync(mUserId, uri.getAuthority());
+            if (!isTrashFlowEnabled()) {
+                updateAuthorityAsync(mUserId, uri.getAuthority());
+                return;
+            }
+            final String authority = uri.getAuthority();
+            if (authority == null) {
+                return;
+            }
+            if (!isThrottledUri(uri)) {
+                updateAuthorityAsync(mUserId, authority);
+                return;
+            }
+            if (mPendingTrashUpdates.add(authority)) {
+                mHandler.postDelayed(
+                        () -> {
+                            mPendingTrashUpdates.remove(authority);
+                            updateAuthorityAsync(mUserId, authority);
+                        },
+                        TRASH_UPDATE_THROTTLE_MS);
+            }
+        }
+
+        private static boolean isThrottledUri(Uri uri) {
+            // A lightweight check: we already know it's a DocumentsProvider
+            // URI, so not necessary to call DocumentsContract.isX functions
+            // all of which do a blocking call to package manager.
+            final List<String> paths = uri.getPathSegments();
+            boolean isTrash =
+                    paths.size() == 3
+                            && "root".equals(paths.get(0))
+                            && "trash".equals(paths.get(2));
+            boolean isMediaDocumentsProviderRoot =
+                    uri.getAuthority().equals(Providers.AUTHORITY_MEDIA)
+                            && paths.size() == 1
+                            && "root".equals(paths.get(0));
+            return isTrash || isMediaDocumentsProviderRoot;
         }
     }
 

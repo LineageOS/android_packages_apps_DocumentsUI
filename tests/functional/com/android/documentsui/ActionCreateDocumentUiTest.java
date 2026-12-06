@@ -29,6 +29,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withClassName;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 
 import static com.android.documentsui.base.Providers.AUTHORITY_STORAGE;
+import static com.android.documentsui.base.Providers.ROOT_ID_DEVICE;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -38,6 +39,7 @@ import static org.hamcrest.Matchers.endsWith;
 import android.app.Instrumentation;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.RemoteException;
 import android.os.SystemClock;
 import android.provider.DocumentsContract;
 
@@ -53,6 +55,16 @@ import java.util.UUID;
 
 @LargeTest
 public class ActionCreateDocumentUiTest extends ActivityTestJunit4<PickActivity> {
+
+    @Override
+    protected String getTestingProviderAuthority() {
+        return AUTHORITY_STORAGE;
+    }
+
+    @Override
+    protected void setupTestingRoots() throws RemoteException {
+        this.setInitialRoot(mDocsHelper.getRoot(ROOT_ID_DEVICE));
+    }
 
     @Override
     protected void launchActivity() {

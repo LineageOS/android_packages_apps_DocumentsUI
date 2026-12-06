@@ -21,13 +21,13 @@ import android.content.Intent
 import android.content.pm.PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT
 import android.content.res.Resources
 import android.graphics.Rect
+import android.net.Uri
 import android.os.RemoteException
 import android.platform.test.annotations.DesktopTest
 import android.platform.test.annotations.EnableFlags
-import android.platform.test.annotations.RequiresFlagsEnabled
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.provider.DocumentsContract
 import android.view.Display
+import androidx.lifecycle.ViewModelProvider
 import androidx.media3.ui.R as ExoPlayerR
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
@@ -37,25 +37,31 @@ import androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withId
+import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
 import com.android.documentsui.ActivityTestJunit4
 import com.android.documentsui.R
 import com.android.documentsui.TestUtils.Companion.dpToPx
 import com.android.documentsui.TestUtils.Companion.pxToDp
+import com.android.documentsui.actions.WaitUntilExists
 import com.android.documentsui.bots.PeekBot
 import com.android.documentsui.files.FilesActivity
 import com.android.documentsui.flags.Flags
 import com.android.documentsui.rules.OverrideFlagsRule
 import com.android.documentsui.rules.TestFilesRule
+import com.android.documentsui.util.FlagUtils
 import java.io.IOException
+import java.util.regex.Pattern
 import junit.framework.Assert.assertNotNull
-import junit.framework.Assert.assertNull
 import kotlin.math.roundToInt
 import org.hamcrest.CoreMatchers.allOf
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -65,13 +71,8 @@ import org.junit.runner.RunWith
 @LargeTest
 @RunWith(AndroidJUnit4::class)
 @EnableFlags(Flags.FLAG_USE_MATERIAL3)
-// TODO(b/433858983): Change to EnableFlags once peek is overridable in FlagUtils.
-@RequiresFlagsEnabled(Flags.FLAG_USE_PEEK_PREVIEW_RO)
 class PeekUiTest : ActivityTestJunit4<FilesActivity?>() {
     @get:Rule val setFlags = OverrideFlagsRule()
-
-    // TODO(b/433858983): Remove CheckFlagsRule once peek is overridable in FlagUtils.
-    @get:Rule val checkFlags = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     @Suppress("ktlint:standard:comment-wrapping")
     @get:Rule
@@ -126,6 +127,10 @@ class PeekUiTest : ActivityTestJunit4<FilesActivity?>() {
 
     @Before
     fun setUpTest() {
+        assumeTrue(
+            "Skipping test because FLAG_USE_PEEK_PREVIEW_RO is disabled",
+            FlagUtils.isUsePeekPreviewFlagEnabled(),
+        )
         peekBot = PeekBot(device!!, context!!, TIMEOUT, activityLayoutId!!)
         initFiles()
     }
@@ -133,10 +138,11 @@ class PeekUiTest : ActivityTestJunit4<FilesActivity?>() {
     @Throws(RemoteException::class, IOException::class)
     fun initFiles() {
         createFile("images/sample.jpg", "image/jpeg", "image.jpg")
+        createFile("images/sample.jpg", "image/png", "image.png")
         createFile("images/sample.svg", "image/svg+xml", "image.svg")
         createFile("videos/sample.webm", "video/webm", "sample.webm")
         createFile("videos/invalid.mp4", "video/mp4", "invalid.mp4")
-        createFile("documents/sample.log", "text/plain", "file0.log")
+        createFile("documents/sample.log", "application/octet-stream", "file0.bin")
     }
 
     private fun createFile(sourcePath: String, mimeType: String, fileName: String) {
@@ -150,7 +156,7 @@ class PeekUiTest : ActivityTestJunit4<FilesActivity?>() {
     private fun showAndCheckPreview(fileName: String) {
         peekBot.assertPeekHidden()
         bots.directory.selectDocument(fileName, 1)
-        bots.main.clickActionItem("Get info")
+        bots.main.clickActionItem(context!!.getString(R.string.menu_preview))
         checkPreviewActive(fileName)
     }
 
@@ -159,30 +165,31 @@ class PeekUiTest : ActivityTestJunit4<FilesActivity?>() {
         peekBot.assertHasTitle(fileName)
     }
 
+    private fun hidePeek() {
+        peekBot.hide()
+        bots.directory.clearSelection()
+    }
+
     @Test
     @Throws(Exception::class)
     fun testSequentialFilePreview() {
         showAndCheckPreview("image.jpg")
-        peekBot.hide()
-        showAndCheckPreview("file0.log")
+        hidePeek()
+        showAndCheckPreview("file0.bin")
     }
 
     @DesktopTest(cujs = ["b/434068614"])
     @Test
     @Throws(Exception::class)
     fun testFileCantBeSelectedDuringFilePreview() {
-        // Selecting a document should show the "1 selected" label.
-        bots.directory.selectDocument("file0.log", 1)
-        // Show preview.
-        bots.main.clickActionItem("Get info")
-        checkPreviewActive("file0.log")
+        showAndCheckPreview("file0.bin")
         // When the preview is shown, the selection is still technically possible, but the scrim
-        // intercepts click events. The "1 selected" label shouldn't show.
-        val selectionHotspot: UiObject2 = bots.directory.findSelectionHotspot("file0.log")
+        // intercepts click events. The existing "1 selected" message should show, but it should
+        // not select any more when Peek is active.
+        val selectionHotspot: UiObject2 = bots.directory.findSelectionHotspot("image.jpg")
         assertNotNull(selectionHotspot)
         selectionHotspot.click()
-        device!!.waitForIdle()
-        assertNull(device!!.findObject(By.text("1 selected")))
+        bots.directory.assertSelection(1)
     }
 
     @Test
@@ -195,24 +202,22 @@ class PeekUiTest : ActivityTestJunit4<FilesActivity?>() {
         mActivityScenario!!.recreate()
         checkPreviewActive("image.jpg")
 
-        peekBot.hide()
+        hidePeek()
         // Ensure that the Peek overlay isn't showing when the activity gets recreated after the
         // overlay has been hidden.
         mActivityScenario!!.recreate()
         peekBot.assertPeekHidden()
 
-        bots.directory.selectDocument("file0.log", 1)
-        bots.main.clickActionItem("Get info")
-        checkPreviewActive("file0.log")
+        showAndCheckPreview("file0.bin")
         // Check Peek's contents when restoring a different preview.
         mActivityScenario!!.recreate()
-        checkPreviewActive("file0.log")
+        checkPreviewActive("file0.bin")
     }
 
     @Test
     @Throws(Exception::class)
     fun testNoPreview() {
-        showAndCheckPreview("file0.log")
+        showAndCheckPreview("file0.bin")
 
         // Use the "No preview available" content description to ensure that the "No preview" shape
         // is showing.
@@ -226,13 +231,7 @@ class PeekUiTest : ActivityTestJunit4<FilesActivity?>() {
         showAndCheckPreview("image.jpg")
         onView(withContentDescription("No preview available")).check(doesNotExist())
         onView(withContentDescription("Image preview of image.jpg")).check(matches(isDisplayed()))
-        peekBot.hide()
-
-        // SVG files are not handled by ImageViews, check that the "no preview" fallback screen
-        // shows instead.
-        showAndCheckPreview("image.svg")
-        onView(withContentDescription("No preview available")).check(matches(isDisplayed()))
-        onView(withContentDescription("Image preview of image.svg")).check(doesNotExist())
+        hidePeek()
     }
 
     @Test
@@ -248,40 +247,40 @@ class PeekUiTest : ActivityTestJunit4<FilesActivity?>() {
         showAndCheckPreview("sample.webm")
         onView(playerContentFrameMatcher).check(matches(isDisplayed()))
         onView(withContentDescription("No preview available")).check(doesNotExist())
-        peekBot.hide()
+        hidePeek()
 
         // Invalid.mp4 does not contain video contents, check that "no preview" shows.
         showAndCheckPreview("invalid.mp4")
         onView(withContentDescription("No preview available")).check(matches(isDisplayed()))
         onView(playerContentFrameMatcher).check(doesNotExist())
-        peekBot.hide()
+        hidePeek()
     }
 
     @Test
     @Throws(Exception::class)
     fun testLargeScreenMetadataSheet() {
-        showAndCheckPreview("file0.log")
+        showAndCheckPreview("file0.bin")
 
         // The metadata sheet is expanded by default. Check the metadata sheet state before and
         // after recreating the activity.
-        peekBot.validateCoplanarMetadataSheetState(true)
+        peekBot.validateMetadataSideSheetState(true)
         mActivityScenario!!.recreate()
-        peekBot.validateCoplanarMetadataSheetState(true)
+        peekBot.validateMetadataSideSheetState(true)
 
         // Check the metadata sheet state after clicking the info toggle button, before and after
         // hiding Peek, recreating the activity, and showing peek again.
         peekBot.toggleMetadataSheet()
-        peekBot.validateCoplanarMetadataSheetState(false)
-        peekBot.hide()
+        peekBot.validateMetadataSideSheetState(false)
+        hidePeek()
         mActivityScenario!!.recreate()
         showAndCheckPreview("image.jpg")
-        peekBot.validateCoplanarMetadataSheetState(false)
+        peekBot.validateMetadataSideSheetState(false)
 
         // Check the metadata sheet state after restoring the metadata sheet with the toggle button.
         peekBot.toggleMetadataSheet()
-        peekBot.validateCoplanarMetadataSheetState(true)
-        peekBot.closeCoplanarMetadataSheet()
-        peekBot.validateCoplanarMetadataSheetState(false)
+        peekBot.validateMetadataSideSheetState(true)
+        peekBot.closeMetadataSideSheet()
+        peekBot.validateMetadataSideSheetState(false)
     }
 
     @Test
@@ -294,15 +293,14 @@ class PeekUiTest : ActivityTestJunit4<FilesActivity?>() {
 
         // Check the large layout version of the metadata sheet.
         relaunchActivityWithBounds(largeWindowWidth, windowHeight)
-        showAndCheckPreview("file0.log")
-        peekBot.validateCoplanarMetadataSheetState(true)
+        showAndCheckPreview("file0.bin")
+        peekBot.validateMetadataSideSheetState(true)
         mActivityScenario!!.close()
 
         // Check the medium layout version of the metadata sheet.
         relaunchActivityWithBounds(mediumWindowWidth, windowHeight)
-        bots.directory.selectDocument("image.jpg", 1)
-        bots.main.clickActionItem("Get info")
-        peekBot.validateModalMetadataSheetStateExpanded()
+        showAndCheckPreview("image.jpg")
+        peekBot.validateMetadataSideSheetState(true)
 
         // Check the small layout version of the metadata sheet.
         relaunchActivityWithBounds(smallWindowWidth, windowHeight)
@@ -310,5 +308,90 @@ class PeekUiTest : ActivityTestJunit4<FilesActivity?>() {
         peekBot.validateBottomMetadataSheetStateExpanded(true)
         peekBot.toggleMetadataSheet()
         peekBot.validateBottomMetadataSheetStateExpanded(false)
+    }
+
+    @Test
+    @Throws(Exception::class)
+    fun testViewModelScoping() {
+        showAndCheckPreview("image.jpg")
+
+        mActivityScenario!!.onActivity { activity ->
+            val fragment =
+                activity!!.supportFragmentManager.findFragmentById(R.id.peek_overlay)
+                    as? PeekFragment
+            assertNotNull(fragment)
+
+            val activityViewModel = ViewModelProvider(activity!!)[PeekViewModel::class.java]
+            val fragmentViewModel = ViewModelProvider(fragment!!)[PeekViewModel::class.java]
+            assertNotEquals(activityViewModel, fragmentViewModel)
+        }
+    }
+
+    @Test
+    @Throws(Exception::class)
+    fun testMetadataRendering() {
+        showAndCheckPreview("image.png")
+
+        // Check that the metadata titles/labels are displayed in the metadata sheet.
+        val sizeTitle = context!!.getString(R.string.peek_metadata_size)
+        val typeTitle = context!!.getString(R.string.peek_metadata_type)
+        val dateModifiedTitle = context!!.getString(R.string.peek_metadata_date_modified)
+        val locationTitle = context!!.getString(R.string.metadata_file_location)
+        val generalSectionTitle = context!!.getString(R.string.peek_metadata_general_info_title)
+        val imageSectionTitle = context!!.getString(R.string.peek_metadata_image_info_title)
+        val imageDimensionsTitle = context!!.getString(R.string.metadata_dimensions)
+        val debugSectionTitle = context!!.getString(R.string.inspector_debug_section)
+
+        // Wait and verify that all section titles and metadata elements are visible
+        onView(withId(R.id.peek_metadata_content))
+            .perform(
+                WaitUntilExists(allOf(withText(sizeTitle), isDisplayed())),
+                WaitUntilExists(allOf(withText(typeTitle), isDisplayed())),
+                WaitUntilExists(allOf(withText(dateModifiedTitle), isDisplayed())),
+                WaitUntilExists(allOf(withText(locationTitle), isDisplayed())),
+                WaitUntilExists(allOf(withText(generalSectionTitle), isDisplayed())),
+                WaitUntilExists(allOf(withText(imageSectionTitle), isDisplayed())),
+                WaitUntilExists(allOf(withText(imageDimensionsTitle), isDisplayed())),
+                WaitUntilExists(allOf(withText(debugSectionTitle), isDisplayed())),
+            )
+    }
+
+    @Test
+    @Throws(Exception::class)
+    fun testOpenButtonVisibleAndClickable() {
+        showAndCheckPreview("image.jpg")
+        peekBot.assertOpenButtonVisible()
+        peekBot.clickOpenButton()
+
+        // Query PackageManager for packages capable of handling the ACTION_VIEW intent for images
+        val viewIntent =
+            Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(
+                    Uri.parse("content://com.android.documentsui/document/test"),
+                    "image/jpeg",
+                )
+                addCategory(Intent.CATEGORY_DEFAULT)
+            }
+        val candidatePackages =
+            context!!
+                .packageManager
+                .queryIntentActivities(viewIntent, 0)
+                .mapNotNull { it.activityInfo?.packageName }
+                .toMutableSet()
+                .apply {
+                    // Also allow the Intent Resolver in case multiple viewer apps are available
+                    add("com.android.intentresolver")
+                }
+
+        // Wait for an expected viewer or the intent resolver to launch
+        val regex = candidatePackages.joinToString("|") { Pattern.quote(it) }
+        val launchedViewer = device!!.wait(Until.hasObject(By.pkg(Pattern.compile(regex))), TIMEOUT)
+        assertTrue(
+            "Expected a viewer app or resolver to open, candidate packages: $candidatePackages",
+            launchedViewer,
+        )
+
+        // Clean up by dismissing the newly opened window
+        device!!.pressBack()
     }
 }

@@ -53,6 +53,9 @@
     effectively hard-coded to "show") unless the single_click_to_select flag is also enabled. -->
     <bool name="show_selection_checkmark">true</bool>
 
+    <!-- Indicates if the scrollbar should be shown for the file list. -->
+    <bool name="show_files_list_scrollbar">false</bool>
+
     <string name="default_root_uri" translatable="false">content://com.android.providers.downloads.documents/root/downloads</string>
     <!-- The value is used in sorting process on Drawer menu. If the root's package name
      start with it, the item will have higher order than others.-->
@@ -124,4 +127,6 @@
 
     <!-- The list of approved documents handlers that have registered for ACTION_SEND/ACTION_SEND_MULTIPLE intents. -->
     <string-array name="approved_document_handlers"></string-array>
+
+    <string name="config_tracked_provider_authority" translatable="false" />
 </resources>

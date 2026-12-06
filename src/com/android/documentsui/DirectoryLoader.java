@@ -101,6 +101,7 @@ public class DirectoryLoader extends AsyncTaskLoader<DirectoryResult> {
         mSearchMode = queryArgs != null;
         mQueryArgs = queryArgs;
         mObserver = new LockingContentObserver(lock, this::onContentChanged);
+        mObserver.setTag("Loader ID: " + getId() + ", URI: " + mUri.toString());
         mPhotoPicking = state.isPhotoPicking();
     }
 

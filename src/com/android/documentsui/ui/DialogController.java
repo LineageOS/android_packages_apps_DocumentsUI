@@ -41,6 +41,12 @@ public interface DialogController {
     void showFileOperationStatus(int status, int opType, int docCount);
 
     /**
+     * Shows a snackbar notifying the user that some virtual files were skipped during a file
+     * operation.
+     */
+    void showFilesSkipped(@OpType int opType, int count);
+
+    /**
      * There can be only one progress dialog active at the time. Each call to this
      * method will discard any previously created progress dialogs.
      */
@@ -77,6 +83,11 @@ public interface DialogController {
         public RuntimeDialogController(Features features, Activity activity) {
             mFeatures = features;
             mActivity = activity;
+        }
+
+        @Override
+        public void showFilesSkipped(@OpType int opType, int count) {
+            Snackbars.showFilesSkipped(mActivity, opType, count);
         }
 
         @Override

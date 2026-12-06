@@ -21,6 +21,7 @@ import static com.android.documentsui.flags.Flags.FLAG_HOME_SCREEN_FILES_RO;
 import static com.android.documentsui.flags.Flags.FLAG_USE_MATERIAL3;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -180,5 +181,48 @@ public class StateTest {
 
         Parcelables.assertParcelable(mState, 0,
             (State left, State right) -> Objects.equals(left.toString(), right.toString()));
+    }
+
+    @Test
+    public void testGetTitleAtPositionZeroWithShortcut() {
+        RootInfo root = new RootInfo();
+        root.userId = UserId.of(100);
+        root.authority = "aaa";
+        root.rootId = "rrr";
+        root.title = "root_title";
+        mState.shortcut = new ShortcutInfo(root, "ppp", "ttt", "lll", 10);
+
+        assertEquals("root_title", mState.getTitleAtPosition(0));
+    }
+
+    @Test
+    public void testGetTitleAtPositionZeroWithoutShortcut() {
+        RootInfo root = new RootInfo();
+        root.userId = UserId.of(100);
+        root.authority = "aaa";
+        root.rootId = "rrr";
+        root.title = "root_title";
+        mState.stack.changeRoot(root);
+
+        assertEquals("root_title", mState.getTitleAtPosition(0));
+    }
+
+    @Test
+    public void testGetTitleAtPositionTop() {
+        RootInfo root = new RootInfo();
+        root.userId = UserId.of(100);
+        root.authority = "aaa";
+        root.rootId = "rrr";
+        root.title = "root_title";
+        mState.shortcut = new ShortcutInfo(root, "ppp", "ttt", "lll", 10);
+
+        DocumentInfo doc1 = new DocumentInfo();
+        doc1.displayName = "doc1";
+        DocumentInfo doc2 = new DocumentInfo();
+        doc2.displayName = "doc2";
+        mState.stack.push(doc1);
+        mState.stack.push(doc2);
+
+        assertEquals("doc2", mState.getTitleAtPosition(mState.stack.size() - 1));
     }
 }

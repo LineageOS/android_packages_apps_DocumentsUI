@@ -16,14 +16,24 @@
 
 package com.android.documentsui;
 
+import static com.android.documentsui.flags.Flags.FLAG_IN_MEMORY_SORTING;
 import static com.android.documentsui.flags.Flags.FLAG_USE_MATERIAL3;
+import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
+
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
 
 import android.net.Uri;
+import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.view.KeyEvent;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.annotation.StringRes;
 import androidx.test.filters.LargeTest;
+import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.Until;
 
 import com.android.documentsui.base.RootInfo;
 import com.android.documentsui.files.FilesActivity;
@@ -35,36 +45,35 @@ import com.android.documentsui.sorting.SortModel;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
-import org.junit.runner.RunWith;
 
 @LargeTest
-@RunWith(AndroidJUnit4.class)
+@DisableFlags(FLAG_IN_MEMORY_SORTING)
 public class SortDocumentUiTest extends ActivityTestJunit4<FilesActivity> {
 
-    private static final String DIR_1 = "folder_1";
-    private static final String DIR_2 = "dir_2";
+    protected static final String DIR_1 = "folder_1";
+    protected static final String DIR_2 = "dir_2";
 
-    private static final String FILE_1 = "file_1";
-    private static final String FILE_2 = "doc_2";
-    private static final String FILE_3 = "image_3";
+    protected static final String FILE_1 = "file_1";
+    protected static final String FILE_2 = "doc_2";
+    protected static final String FILE_3 = "image_3";
 
-    private static final String MIME_1 = "text/plain"; // Plain text
-    private static final String MIME_2 = "text/html"; // HTML document
-    private static final String MIME_3 = "image/jpeg"; // JPG image
+    protected static final String MIME_1 = "text/plain"; // Plain text
+    protected static final String MIME_2 = "text/html"; // HTML document
+    protected static final String MIME_3 = "image/jpeg"; // JPG image
 
-    private static final String[] FILES = {FILE_1, FILE_3, FILE_2};
-    private static final String[] FILES_IN_MODIFIED_DESC = reverse(FILES);
-    private static final String[] MIMES = {MIME_1, MIME_3, MIME_2};
-    private static final String[] DIRS = {DIR_1, DIR_2};
-    private static final String[] DIRS_IN_MODIFIED_DESC = reverse(DIRS);
-    private static final String[] DIRS_IN_NAME_ASC = {DIR_2, DIR_1};
-    private static final String[] DIRS_IN_NAME_DESC = reverse(DIRS_IN_NAME_ASC);
-    private static final String[] FILES_IN_NAME_ASC = {FILE_2, FILE_1, FILE_3};
-    private static final String[] FILES_IN_NAME_DESC = reverse(FILES_IN_NAME_ASC);
-    private static final String[] FILES_IN_SIZE_ASC = {FILE_2, FILE_1, FILE_3};
-    private static final String[] FILES_IN_SIZE_DESC = reverse(FILES_IN_SIZE_ASC);
-    private static final String[] FILES_IN_TYPE_ASC = {FILE_2, FILE_3, FILE_1};
-    private static final String[] FILES_IN_TYPE_DESC = reverse(FILES_IN_TYPE_ASC);
+    protected static final String[] FILES = {FILE_1, FILE_3, FILE_2};
+    protected static final String[] FILES_IN_MODIFIED_DESC = reverse(FILES);
+    protected static final String[] MIMES = {MIME_1, MIME_3, MIME_2};
+    protected static final String[] DIRS = {DIR_1, DIR_2};
+    protected static final String[] DIRS_IN_MODIFIED_DESC = reverse(DIRS);
+    protected static final String[] DIRS_IN_NAME_ASC = {DIR_2, DIR_1};
+    protected static final String[] DIRS_IN_NAME_DESC = reverse(DIRS_IN_NAME_ASC);
+    protected static final String[] FILES_IN_NAME_ASC = {FILE_2, FILE_1, FILE_3};
+    protected static final String[] FILES_IN_NAME_DESC = reverse(FILES_IN_NAME_ASC);
+    protected static final String[] FILES_IN_SIZE_ASC = {FILE_2, FILE_1, FILE_3};
+    protected static final String[] FILES_IN_SIZE_DESC = reverse(FILES_IN_SIZE_ASC);
+    protected static final String[] FILES_IN_TYPE_ASC = {FILE_2, FILE_3, FILE_1};
+    protected static final String[] FILES_IN_TYPE_DESC = reverse(FILES_IN_TYPE_ASC);
 
     @Rule
     public final OverrideFlagsRule mOverrideFlagsRule = new OverrideFlagsRule();
@@ -87,7 +96,7 @@ public class SortDocumentUiTest extends ActivityTestJunit4<FilesActivity> {
         bots.roots.closeDrawer();
     }
 
-    private void initFiles() throws Exception {
+    protected void initFiles() throws Exception {
         initFiles(0);
     }
 
@@ -97,7 +106,7 @@ public class SortDocumentUiTest extends ActivityTestJunit4<FilesActivity> {
      *
      * @param sleep time to sleep in ms
      */
-    private void initFiles(long sleep) throws Exception {
+    protected void initFiles(long sleep) throws Exception {
         RootInfo root = mTestFilesRule.docsHelper.getRoot(StubProvider.ROOT_0_ID);
         for (int i = 0; i < FILES.length; ++i) {
             Uri uri =
@@ -115,7 +124,15 @@ public class SortDocumentUiTest extends ActivityTestJunit4<FilesActivity> {
     }
 
     @Test
-    public void testDefaultSortByNameAscending() throws Exception {
+    public void testDefaultSortByNameAscending_M3Disabled() throws Exception {
+        // With use_material3 enabled, the initial sorting order is not predictable (based on the
+        // local preference).
+        // Do not use DisableFlags(FLAG_USE_MATERIAL3) annotation here because the subclass
+        // InMemorySortDocumentUiTest requires use_material3 flag to be true, there will be a flag
+        // conflict during test setup.
+        assumeFalse(
+                "skip when use_material3 flag is ON because the default sorting is not predictable",
+                isUseMaterial3FlagEnabled());
         initFiles();
         bots.directory.assertOrder(DIRS_IN_NAME_ASC, FILES_IN_NAME_ASC);
     }
@@ -282,7 +299,7 @@ public class SortDocumentUiTest extends ActivityTestJunit4<FilesActivity> {
         // Tab in reverse order until the sort icon is the focus (this avoids tabbing through the
         // roots list which is quite long in tests).
         while (!bots.sort.isSortIconFocused()) {
-            bots.keyboard.pressKey(KeyEvent.KEYCODE_TAB, KeyEvent.META_SHIFT_LEFT_ON);
+            bots.keyboard.pressKey(KeyEvent.KEYCODE_TAB, KeyEvent.META_SHIFT_ON);
         }
 
         // Press enter on the sort icon and ensure the sort direction is changed.
@@ -292,5 +309,154 @@ public class SortDocumentUiTest extends ActivityTestJunit4<FilesActivity> {
         // Space should also work in the same way as the ENTER key.
         bots.keyboard.pressKey(KeyEvent.KEYCODE_SPACE);
         bots.directory.assertOrder(DIRS_IN_NAME_DESC, FILES_IN_NAME_DESC);
+    }
+
+    @Test
+    @EnableFlags(FLAG_USE_MATERIAL3)
+    public void testSort_ApplyOnDone_M3() throws Exception {
+        initFiles();
+
+        bots.sort.clickMenuSort();
+        bots.sort.selectItem(
+                SortModel.SORT_DIMENSION_ID_SIZE, SortDimension.SORT_DIRECTION_ASCENDING);
+
+        // Click "Done"
+        bots.main.clickDialogOkButton(false);
+
+        // Verify list IS sorted by Size Asc
+        bots.directory.assertOrder(DIRS_IN_NAME_ASC, FILES_IN_SIZE_ASC);
+    }
+
+    @Test
+    @EnableFlags(FLAG_USE_MATERIAL3)
+    public void testSort_Cancel_DoesNotApply_M3() throws Exception {
+        initFiles();
+        // Force initial sorting by Name.
+        bots.sort.sortBy(SortModel.SORT_DIMENSION_ID_TITLE, SortDimension.SORT_DIRECTION_ASCENDING);
+
+        bots.sort.clickMenuSort();
+        bots.sort.selectItem(
+                SortModel.SORT_DIMENSION_ID_SIZE, SortDimension.SORT_DIRECTION_ASCENDING);
+
+        // Click "Cancel"
+        bots.main.clickDialogCancelButton(false);
+
+        // Verify list is NOT sorted (still Name Asc)
+        bots.directory.assertOrder(DIRS_IN_NAME_ASC, FILES_IN_NAME_ASC);
+    }
+
+    @Test
+    @EnableFlags(FLAG_USE_MATERIAL3)
+    public void testSort_PersistenceOnRotation_M3() throws Exception {
+        initFiles();
+
+        bots.sort.clickMenuSort();
+        @StringRes
+        int labelRes =
+                bots.sort.selectItem(
+                        SortModel.SORT_DIMENSION_ID_SIZE, SortDimension.SORT_DIRECTION_ASCENDING);
+
+        // Rotate
+        device.setOrientationLeft();
+        device.waitForIdle();
+
+        // Verify selection is preserved (checked state)
+        // Must scroll to avoid errors when label is not displayed on certain form factors
+        String label = context.getString(labelRes);
+        bots.sort.scrollIntoView(label);
+        UiObject2 verifyLabel = device.wait(Until.findObject(By.text(label)), TIMEOUT);
+        assertNotNull("Sort label should be present after rotation", verifyLabel);
+        assertTrue("Selection should be preserved after rotation", verifyLabel.isChecked());
+
+        // Click "Done"
+        bots.main.clickDialogOkButton(false);
+
+        // Verify list IS sorted
+        bots.directory.assertOrder(DIRS_IN_NAME_ASC, FILES_IN_SIZE_ASC);
+
+        // Reset orientation
+        device.setOrientationNatural();
+    }
+
+    @Test
+    @EnableFlags(FLAG_USE_MATERIAL3)
+    public void testSort_KeyboardSelection_M3() throws Exception {
+        initFiles();
+
+        bots.sort.clickMenuSort();
+
+        // Use DPAD to focus and select "Size"
+        // In default sort order, we need to go down to find Size Asc.
+        // Title Asc (0), Title Desc (1), Date Desc (2), Date Asc (3), Type Asc (4), Type Desc (5),
+        // Size Desc (6), Size Asc (7).
+        // Since Title Asc is already selected, we start from there.
+        // The first KEYCODE_DPAD_DOWN will bring focus to the already selected item.
+        // This is why we must loop one additional iteration.
+        for (int i = 0; i < 8; i++) {
+            bots.keyboard.pressKey(KeyEvent.KEYCODE_DPAD_DOWN);
+        }
+        bots.keyboard.pressKey(KeyEvent.KEYCODE_ENTER);
+
+        // Click "Done"
+        bots.main.clickDialogOkButton(false);
+
+        // Verify list IS sorted by Size Asc
+        bots.directory.assertOrder(DIRS_IN_NAME_ASC, FILES_IN_SIZE_ASC);
+    }
+
+    @Test
+    @EnableFlags(FLAG_USE_MATERIAL3)
+    public void testSort_PersistOrderAfterAppRestart() throws Exception {
+        initFiles();
+        bots.main.switchToListMode();
+
+        bots.sort.sortBy(
+                SortModel.SORT_DIMENSION_ID_FILE_TYPE, SortDimension.SORT_DIRECTION_ASCENDING);
+        bots.directory.assertOrder(DIRS_IN_NAME_ASC, FILES_IN_TYPE_ASC);
+
+        // Simulate app restart.
+        mActivityScenario.recreate();
+
+        switchRoot(StubProvider.ROOT_0_ID);
+        bots.directory.assertOrder(DIRS_IN_NAME_ASC, FILES_IN_TYPE_ASC);
+    }
+
+    @Test
+    @EnableFlags(FLAG_USE_MATERIAL3)
+    public void testSort_ForceDateSortInRecents() throws Exception {
+        initFiles();
+        bots.main.switchToListMode();
+
+        bots.sort.sortBy(
+                SortModel.SORT_DIMENSION_ID_FILE_TYPE, SortDimension.SORT_DIRECTION_ASCENDING);
+        bots.directory.assertOrder(DIRS_IN_NAME_ASC, FILES_IN_TYPE_ASC);
+
+        // Switch to Recent and check its order is always "Modified Date".
+        switchRoot("Recent");
+        bots.directory.assertSortOrderByMenuLabel(R.string.sort_dimension_date_descending);
+    }
+
+    @Test
+    @EnableFlags(FLAG_USE_MATERIAL3)
+    public void testSort_ChangeSortInRecentNotAffectOthers() throws Exception {
+        initFiles();
+        bots.main.switchToListMode();
+        bots.sort.sortBy(
+                SortModel.SORT_DIMENSION_ID_FILE_TYPE, SortDimension.SORT_DIRECTION_ASCENDING);
+        bots.directory.assertOrder(DIRS_IN_NAME_ASC, FILES_IN_TYPE_ASC);
+
+        // Switch to Recent and change sort order.
+        switchRoot("Recent");
+        bots.sort.sortBy(SortModel.SORT_DIMENSION_ID_SIZE, SortDimension.SORT_DIRECTION_ASCENDING);
+        bots.directory.assertSortOrderByMenuLabel(R.string.sort_dimension_size_ascending);
+
+        // Go back to ROOT_0, the sorting order is still the "Type".
+        switchRoot(StubProvider.ROOT_0_ID);
+        bots.directory.assertOrder(DIRS_IN_NAME_ASC, FILES_IN_TYPE_ASC);
+
+        // Go back to Recent, the sorting order is still the "Date", i.e. sorting order change in
+        // Recent won't be persisted.
+        switchRoot("Recent");
+        bots.directory.assertSortOrderByMenuLabel(R.string.sort_dimension_date_descending);
     }
 }

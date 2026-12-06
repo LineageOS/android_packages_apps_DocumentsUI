@@ -21,6 +21,7 @@ import static com.android.documentsui.util.FlagUtils.isTrashFlowEnabled;
 import static com.android.documentsui.util.FlagUtils.isUseApprovedDocumentHandlerEnabled;
 import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isUseNewOpenWithEnabled;
+import static com.android.documentsui.util.FlagUtils.isUsePeekPreviewFlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isZipNgFlagEnabled;
 import static com.android.documentsui.util.Material3Config.getRes;
 
@@ -40,7 +41,6 @@ import androidx.recyclerview.selection.SelectionTracker;
 import com.android.documentsui.Injector;
 import com.android.documentsui.JobPanelController;
 import com.android.documentsui.R;
-import com.android.documentsui.approveddochandlers.ApprovedDocHandlers;
 import com.android.documentsui.approveddochandlers.ApprovedDocMenuController;
 import com.android.documentsui.base.DocumentInfo;
 import com.android.documentsui.base.Features;
@@ -104,6 +104,11 @@ public final class MenuManager extends com.android.documentsui.MenuManager {
         }
     }
 
+    /**
+     * The shortcut key defined here are for help information only, they will be shown when pressing
+     * `SEARCH+/` shortcut when the app is open. Note: the shortcut key definition here need to be
+     * consistent with the menu resource XML files.
+     */
     @Override
     public void updateKeyboardShortcutsMenu(
             List<KeyboardShortcutGroup> data, IntFunction<String> stringSupplier) {
@@ -126,11 +131,6 @@ public final class MenuManager extends com.android.documentsui.MenuManager {
                         KeyEvent.META_CTRL_ON));
         group.addItem(
                 new KeyboardShortcutInfo(
-                        stringSupplier.apply(getRes(R.string.menu_create_dir)),
-                        KeyEvent.KEYCODE_E,
-                        KeyEvent.META_CTRL_ON));
-        group.addItem(
-                new KeyboardShortcutInfo(
                         stringSupplier.apply(getRes(R.string.menu_select_all)),
                         KeyEvent.KEYCODE_A,
                         KeyEvent.META_CTRL_ON));
@@ -150,16 +150,47 @@ public final class MenuManager extends com.android.documentsui.MenuManager {
                             stringSupplier.apply(getRes(R.string.menu_rename)),
                             KeyEvent.KEYCODE_ENTER,
                             KeyEvent.META_CTRL_ON));
+            group.addItem(
+                    new KeyboardShortcutInfo(
+                            stringSupplier.apply(getRes(R.string.menu_create_dir)),
+                            KeyEvent.KEYCODE_N,
+                            KeyEvent.META_CTRL_ON | KeyEvent.META_SHIFT_ON));
+            if (isTrashFlowEnabled()) {
+                group.addItem(
+                        new KeyboardShortcutInfo(
+                                stringSupplier.apply(getRes(R.string.menu_move_to_trash)),
+                                KeyEvent.KEYCODE_DEL,
+                                KeyEvent.META_ALT_ON));
+            }
+            group.addItem(
+                    new KeyboardShortcutInfo(
+                            stringSupplier.apply(getRes(R.string.menu_permanently_delete)),
+                            KeyEvent.KEYCODE_DEL,
+                            KeyEvent.META_ALT_ON | KeyEvent.META_SHIFT_ON));
+        } else {
+            group.addItem(
+                    new KeyboardShortcutInfo(
+                            stringSupplier.apply(getRes(R.string.menu_create_dir)),
+                            KeyEvent.KEYCODE_E,
+                            KeyEvent.META_CTRL_ON));
         }
         data.add(group);
     }
 
     @Override
-    public void instantiateJobProgress(Menu menu) {
+    public void instantiateOptionsMenuJobProgress(MenuItem jobProgress) {
         if (mJobPanelController == null) {
             return;
         }
-        mJobPanelController.setMenuItem(menu.findItem(getRes(R.id.option_menu_job_progress)));
+        mJobPanelController.setOptionsMenuItem(jobProgress);
+    }
+
+    @Override
+    public void instantiateActionMenuJobProgress(MenuItem jobProgress) {
+        if (mJobPanelController == null) {
+            return;
+        }
+        mJobPanelController.setActionMenuItem(jobProgress);
     }
 
     @Override
@@ -227,6 +258,10 @@ public final class MenuManager extends com.android.documentsui.MenuManager {
     @Override
     protected void updateMoveTo(MenuItem moveTo, SelectionDetails selectionDetails) {
         boolean enabled = !selectionDetails.containsPartialFiles() && selectionDetails.canDelete();
+        if (isTrashFlowEnabled()) {
+            enabled = enabled && !selectionDetails.canRestore();
+        }
+
         if (!disableIfContentUnavailable(moveTo, selectionDetails, enabled)) {
             Menus.setEnabledAndVisible(moveTo, enabled);
         }
@@ -235,9 +270,11 @@ public final class MenuManager extends com.android.documentsui.MenuManager {
     @Override
     protected void updateCopyTo(MenuItem copyTo, SelectionDetails selectionDetails) {
         boolean enabled =
-                !selectionDetails.containsPartialFiles()
-                        && !selectionDetails.canExtract()
-                        && !selectionDetails.canRestore();
+                !selectionDetails.containsPartialFiles() && !selectionDetails.canExtract();
+        if (isTrashFlowEnabled()) {
+            enabled = enabled && !selectionDetails.canRestore();
+        }
+
         if (!disableIfContentUnavailable(copyTo, selectionDetails, enabled)) {
             Menus.setEnabledAndVisible(copyTo, enabled);
         }
@@ -330,6 +367,14 @@ public final class MenuManager extends com.android.documentsui.MenuManager {
      */
     @Override
     protected void updateInspect(MenuItem inspect, SidebarEntryItemInfo itemInfo) {
+        if (inspect == null) {
+            return;
+        }
+        if (isUsePeekPreviewFlagEnabled()) {
+            inspect.setTitle(getRes(R.string.menu_preview));
+        } else {
+            inspect.setTitle(getRes(R.string.menu_inspect));
+        }
         Menus.setEnabledAndVisible(inspect, itemInfo.supportsInspect());
     }
 

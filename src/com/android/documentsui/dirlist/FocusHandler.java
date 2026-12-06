@@ -16,9 +16,10 @@
 
 package com.android.documentsui.dirlist;
 
-import androidx.annotation.Nullable;
 import android.view.KeyEvent;
 import android.view.View;
+
+import androidx.annotation.Nullable;
 
 /**
  * A class that manages focus and keyboard driven navigation in the activity.
@@ -42,6 +43,12 @@ public interface FocusHandler extends View.OnFocusChangeListener {
     void onLayoutCompleted();
 
     void focusDocument(String modelId);
+
+    /**
+     * Updates the underlying focus position without requesting focus on the document view itself.
+     * Scrolls the directory list to keep the updated item visible.
+     */
+    void updateFocusPosition(String modelId);
 
     /**
      * Requests focus on the the directory list. Will specifically
@@ -78,4 +85,14 @@ public interface FocusHandler extends View.OnFocusChangeListener {
      * @return The modelId of the last focused item. If no item is focused, this should return null.
      */
     @Nullable String getFocusModelId();
+
+    /**
+     * Move the focus out of the directory list, e.g. focus the view before/after the directory list
+     * (depends on the direction param).
+     *
+     * @param direction the focus search direction, usually it's FOCUS_FORWARD for Tab press, and
+     *     FOCUS_BACKWARD for Shift+Tab press.
+     * @return if the focus of the next view has been successful or not.
+     */
+    boolean focusOutOfDirectoryList(int direction);
 }

@@ -157,7 +157,8 @@ public class DocumentsProviderHelper {
     public boolean deleteDocument(Uri documentUri) {
         try {
             return DocumentsContract.deleteDocument(wrap(mClient), documentUri);
-        } catch (FileNotFoundException e) {
+        } catch (Exception e) {
+            Log.w(TAG, "Could not delete document: " + documentUri, e);
             return false;
         }
     }
@@ -169,7 +170,7 @@ public class DocumentsProviderHelper {
         try {
             Uri uri = DocumentsContract.createDocument(wrap(mClient), parentUri, mimeType, name);
             return uri;
-        } catch (FileNotFoundException e) {
+        } catch (Exception e) {
             throw new RuntimeException("Couldn't create document: " + name + " with mimetype "
                     + mimeType, e);
         }

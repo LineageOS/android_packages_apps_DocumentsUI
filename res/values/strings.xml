@@ -19,6 +19,9 @@
     <!-- Error when rename does not have any string-->
     <string name="missing_rename_error">You need to rename this</string>
 
+    <!-- Error when rename does not have any string-->
+    <string name="empty_string_rename_error">Enter a name</string>
+
     <!-- Error when rename does not have a string prior to file extension -->
     <string name="hidden_file_rename_warning">Files with "." at the beginning of their name are hidden</string>
 
@@ -44,9 +47,9 @@
     <!-- Label for the confirmation button for the summary consent dialog. -->
     <string name="summary_consent_ok_button">Turn on</string>
     <!-- Label for the cancel button for the summary consent dialog. -->
-    <string name="summary_consent_cancel_button">Don\u2019t ask me again</string>
+    <string name="summary_consent_cancel_button">No thanks</string>
     <!-- Label for the remind me later button for the summary consent dialog. -->
-    <string name="summary_consent_remind_later_button">Not now</string>
+    <string name="summary_consent_remind_later_button">Ask again later</string>
 
     <!-- Title of the documents application [CHAR LIMIT=32] -->
     <string name="launcher_label">@string/files_label</string>
@@ -81,8 +84,8 @@
     <string name="menu_share">Share</string>
     <!-- Menu item title that deletes the selected documents [CHAR LIMIT=28] -->
     <string name="menu_delete">Delete</string>
-    <!-- Menu item title that permanently deletes the selected documents [CHAR LIMIT=28] -->
-    <string name="menu_permanently_delete">Delete forever</string>
+    <!-- Menu item title that permanently deletes the selected documents [CHAR LIMIT=28] [SCREENSHOT=screen/BDLeRx6G5kGSGtt] -->
+    <string name="menu_permanently_delete">Delete</string>
     <!-- Menu item title that trashes the selected documents [CHAR LIMIT=28] -->
     <string name="menu_move_to_trash">Move to trash</string>
     <!-- Menu item title that restores the selected trashed documents [CHAR LIMIT=28] -->
@@ -121,6 +124,8 @@
     <string name="menu_rename">Rename</string>
     <!-- Menu item that displays properties about the selected document [CHAR LIMIT=28] -->
     <string name="menu_inspect">Get info</string>
+    <!-- Menu item that opens Peek preview for the selected document [CHAR LIMIT=28] -->
+    <string name="menu_preview">Preview</string>
     <!-- Menu item that shows hidden files [CHAR LIMIT=36] -->
     <string name="menu_show_hidden_files">Show hidden files</string>
     <!-- Menu item that hides hidden files [CHAR LIMIT=36] -->
@@ -345,6 +350,12 @@
 
     <!-- Title of dialog when prompting user to select an app to share documents with [CHAR LIMIT=32] -->
     <string name="share_via">Share via</string>
+
+    <!-- Notification channel name for homescreen operations (dragging files to homescreen).
+         Notifications for homescreen operations are shown as heads-up notifications by default so they show up as a separate "category" in settings.
+         Other than settings, users see this if they long-press on notifications (to see settings) or possibly in notification history.
+         [CHAR LIMIT=40] [SCREENSHOT=screen/6EM35VKbBpPuKrR]-->
+    <string name="homescreen_operations_notification_label">Files on Home screen</string>
 
     <!-- Title of the copy notification [CHAR LIMIT=24] -->
     <string name="copy_notification_title">Copying files</string>
@@ -726,6 +737,8 @@
     <string name="job_progress_panel_dismiss_all">Dismiss all</string>
     <!-- Status message shown when a file operation is completed. -->
     <string name="job_progress_item_completed">Completed</string>
+    <!-- Status message shown when a file operation failed. [SCREENSHOT=screen/c8iAMfhKgCHFEUr] -->
+    <string name="job_progress_item_failed">Failed</string>
     <!-- Status message shown when a file operation is canceled by the user. -->
     <string name="job_progress_item_canceled">Canceled</string>
     <!-- Label prompting the user to interact to view more details about errors/warnings encountered during a file operation. -->
@@ -739,10 +752,24 @@
          copying one or more files finished successfully.  [CHAR_LIMIT=24] -->
     <string name="copy_completed">Copied</string>
 
+    <!-- Success message shown by the Android File Manager when a copy operation
+         completes but some files were skipped. -->
+    <string name="copy_completed_with_skipped">{count, plural,
+        =1 {Copy completed with 1 file skipped.}
+        other {Copy completed with # files skipped.}
+    }</string>
+
     <!-- Success message shown by the Android File Manager when the operation
          moving one or more files from one folder to another finished
          successfully.  [CHAR_LIMIT=24] -->
     <string name="move_completed">Moved</string>
+
+    <!-- Success message shown by the Android File Manager when a move operation
+         completes but some files were skipped. -->
+    <string name="move_completed_with_skipped">{count, plural,
+        =1 {Move completed with 1 file skipped.}
+        other {Move completed with # files skipped.}
+    }</string>
 
     <!-- Success message shown by the Android File Manager when the operation
          deleting one or more files finished successfully.  [CHAR_LIMIT=24] -->
@@ -796,6 +823,28 @@
          failed to be restored from trash. [CHAR_LIMIT=24] -->
     <string name="restore_failed">Couldn\u2019t restore</string>
 
+    <!-- Success announcement when a copy/paste operation finishes. [CHAR_LIMIT=30] -->
+    <string name="pasted_announcement">Items pasted</string>
+    <!-- Success announcement when a move operation finishes. [CHAR_LIMIT=30] -->
+    <string name="moved_announcement">Items moved</string>
+    <!-- Success announcement when a delete operation finishes. [CHAR_LIMIT=30] -->
+    <string name="deleted_announcement">Items deleted</string>
+    <!-- Success announcement when a zip/compress operation finishes. [CHAR_LIMIT=30] -->
+    <string name="zipped_announcement">Items zipped</string>
+    <!-- Success announcement when an extraction operation finishes. [CHAR_LIMIT=30] -->
+    <string name="extracted_announcement">Items extracted</string>
+
+    <!-- Error announcement when a copy/paste operation fails. [CHAR_LIMIT=30] -->
+    <string name="paste_failed_announcement">Couldn\u2019t paste items</string>
+    <!-- Error announcement when a move operation fails. [CHAR_LIMIT=30] -->
+    <string name="move_failed_announcement">Couldn\u2019t move items</string>
+    <!-- Error announcement when a delete operation fails. [CHAR_LIMIT=30] -->
+    <string name="delete_failed_announcement">Couldn\u2019t delete items</string>
+    <!-- Error announcement when a zip/compress operation fails. [CHAR_LIMIT=30] -->
+    <string name="zip_failed_announcement">Couldn\u2019t zip items</string>
+    <!-- Error announcement when an extraction operation fails. [CHAR_LIMIT=30] -->
+    <string name="extract_failed_announcement">Couldn\u2019t extract items</string>
+
     <!-- Accessibility label for a button to expand a notification. -->
     <string name="expand_label">Expand</string>
     <!-- Accessibility label for a button to collapse a notification. -->
@@ -839,6 +888,10 @@
          list/grid for normal document in picking mode.
          For example: Double tap and hold to select multiple. -->
     <string name="document_long_click_action_picker">select multiple</string>
+    <!-- The voice announcement used as the description of the context menu action in the file
+         list/grid for selected document. This is shown as a custom a11y action in Talkback's
+         action list. -->
+    <string name="document_context_menu_action">Open context menu</string>
 
     <!-- Label text showing user how many items are being dragged. Can be one or more elements. -->
     <plurals name="elements_dragged">
@@ -849,7 +902,7 @@
     <!-- Dialog title shown to users when asking if they want to delete documents. -->
     <string name="delete_forever_dialog_title">Delete forever?</string>
 
-    <!-- Dialog text shown to users when asking if they want to delete documents (a confirmation). -->
+    <!-- Dialog text shown to users when asking if they want to delete documents (a confirmation). [SCREENSHOT=screen/8DynEBdBEJnNPyP] -->
     <string name="delete_forever_confirmation_message">{count, plural,
         =1 {\u201C<xliff:g id="name" example="image.jpg">{name}</xliff:g>\u201D will be deleted forever. This can\u2019t be undone.}
         other {# items will be deleted forever. This can\u2019t be undone.}
@@ -860,6 +913,23 @@
         =1 {\u201C<xliff:g id="name" example="image.jpg">{name}</xliff:g>\u201D will be deleted forever. This can\u2019t be undone.}
         other {# items in trash will be deleted forever. This can\u2019t be undone.}
     }</string>
+
+    <!-- Dialog title shown to users when asking if they want to delete documents. [SCREENSHOT=screen/MkAmTwEu5rVLz28] -->
+    <string name="delete_confirmation_title_non_local_roots">{count, plural,
+        =1 {Delete item?}
+        other {Delete items?}
+    }</string>
+
+    <!-- Dialog text shown to users when asking if they want to delete documents (a confirmation). [SCREENSHOT=screen/3GoQpgPYAGbnK5X] -->
+    <string name="delete_confirmation_message_non_local_roots">{count, plural,
+        =1 {\u201C<xliff:g id="name" example="image.jpg">{name}</xliff:g>\u201D will be moved to the trash or deleted permanently, depending on where it’s stored.}
+        other {# items will be moved to the trash or deleted permanently, depending on where they’re stored.}
+    }</string>
+
+    <!-- Dialog action button label shown to users when asking for confirmation of the committal deletion (i.e. permanent deletion). [SCREENSHOT=screen/ADEWmgkxs56C46b] -->
+    <string name="committal_deletion_dialog_action_button">Delete forever</string>
+    <!-- Dialog action button label shown to users when asking for confirmation of the non-committal deletion. [SCREENSHOT=screen/3m3FCtFq6XFh2oL] -->
+    <string name="non_committal_deletion_dialog_action_button">Delete</string>
 
     <!-- Shortcut label of Images root folder -->
     <string name="images_shortcut_label">Images</string>
@@ -993,6 +1063,9 @@
     <!-- Search location selector placeholder for everywhere -->
     <string name="search_location_everywhere">Everywhere</string>
 
+    <!-- Search location selector placeholder for this folder -->
+    <string name="search_location_this_folder">This folder</string>
+
     <!-- Search last modified time selector any time-->
     <string name="search_last_modified_any_time">Any time</string>
 
@@ -1003,10 +1076,19 @@
     <string name="search_last_modified_2_days">Yesterday</string>
 
     <!-- Search last modified time selector for last 7 day -->
-    <string name="search_last_modified_7_days">Last week</string>
+    <string name="search_last_modified_7_days">Last 7 days</string>
+
+    <!-- Search last modified time selector for the last week -->
+    <string name="search_last_modified_last_week">Last week</string>
 
     <!-- Search last modified time selector for last 30 days -->
-    <string name="search_last_modified_30_days">Last month</string>
+    <string name="search_last_modified_30_days">Last 30 days</string>
+
+    <!-- Search last modified time selector for the last month -->
+    <string name="search_last_modified_last_month">Last month</string>
+
+    <!-- Search last modified time selector for this calendar year -->
+    <string name="search_last_modified_this_year">This year</string>
 
     <!-- Search last modified time selector for last 365 days -->
     <string name="search_last_modified_365_days">Last year</string>
@@ -1051,6 +1133,9 @@
     <!-- Peek metadata panel header title. -->
     <string name="peek_metadata_general_info_title">General info</string>
 
+    <!-- Peek metadata "Description" row. -->
+    <string name="peek_metadata_description">Description</string>
+
     <!-- Peek metadata "Size" row. -->
     <string name="peek_metadata_size">Size</string>
 
@@ -1072,11 +1157,35 @@
     <!-- Accessibility label for an image preview in Peek. -->
     <string name="a11y_peek_image_preview">Image preview of <xliff:g id="filename" example="image.png">%s</xliff:g></string>
 
+    <!-- Accessibility label for a PDF preview in Peek. -->
+    <string name="a11y_peek_pdf_preview">PDF preview of <xliff:g id="filename" example="sample.pdf">%s</xliff:g></string>
+
+    <!-- Accessibility label for a video preview in Peek. -->
+    <string name="a11y_peek_video_preview">Video preview of <xliff:g id="filename" example="video.mp4">%s</xliff:g></string>
+
+    <!-- Accessibility label for a web preview in Peek. -->
+    <string name="a11y_peek_web_preview">Web view preview of <xliff:g id="filename" example="document.html">%s</xliff:g></string>
+
+    <!-- Accessibility label for a thumbnail preview in Peek. -->
+    <string name="a11y_peek_thumbnail_preview">Thumbnail preview of <xliff:g id="filename" example="image.png">%s</xliff:g></string>
+
+    <!-- Accessibility label for no preview in Peek. -->
+    <string name="a11y_peek_no_preview">No preview available for <xliff:g id="filename" example="file.txt">%s</xliff:g></string>
+
     <!-- Accessibility label for the toolbar's "show info" toggle button in Peek. -->
     <string name="a11y_peek_hide_info_button">Hide info panel</string>
 
     <!-- Accessibility label for the toolbar's "hide info" toggle button in Peek. -->
     <string name="a11y_peek_show_info_button">Show info panel</string>
+
+    <!-- Talkback accessibility readout to peek/preview the selected document -->
+    <string name="spacebar_peek_action">press the space bar to preview selected file</string>
+
+    <!-- Separator used to append alternative accessibility actions. [CHAR_LIMIT=NONE] -->
+    <string name="a11y_action_alternative_separator">", or "</string>
+
+    <!-- Accessibility label for previewing a file on the Talkback menu. -->
+    <string name="a11y_action_peek">Preview file</string>
 
     <!-- Title displayed on the trash page when it contains no files. [CHAR_LIMIT=48] -->
     <string name="trash_page_empty_title">Trash is empty</string>
@@ -1113,4 +1222,28 @@
 
     <!-- Message shown in a banner when offline for roots that have limited functionality when offline. [CHAR_LIMIT=NONE] -->
     <string name="you_are_offline_banner_message">You are currently offline. Some files and functionality are not available. Connect to the internet for full access.</string>
+
+    <!-- Name used to refer to the "Enter" key on the keyboard. -->
+    <string name="keyboard_key_enter">Enter</string>
+    <!-- Name used to refer to the "Backspace" key on the keyboard. -->
+    <string name="keyboard_key_backspace">Backspace</string>
+
+    <!-- String shown to users on positive button for dialog appearing when sorting documents. [SCREENSHOT=screen/944dFMjXCLgTe2E]-->
+    <string name="dialog_done">Done</string>
+
+    <!-- Toast informing that storage unmount operation was successful. [CHAR LIMIT=64] [SCREENSHOT=AVa2FsXo2K7sqLG]-->
+    <string name="storage_unmount_success"><xliff:g id="name" example="SD card">%1$s</xliff:g> is safely ejected</string>
+    <!-- Toast informing that storage unmount operation failed. [CHAR LIMIT=64] [SCREENSHOT=C4AZdwxHN4Qakbb]-->
+    <string name="storage_unmount_failure">Couldn\u2019t safely eject <xliff:g id="name" example="SD card">%1$s</xliff:g></string>
+
+    <!-- Title shown to users to confirm that they wish to proceed and eject a removable storage device. [CHAR LIMIT=64] [SCREENSHOT=screen/8sbQeoBrapCjXfd]-->
+    <string name="confirm_eject_title">Eject storage device?</string>
+    <!-- Message shown to users to confirm that they wish to proceed and eject a removable storage device. [CHAR LIMIT=64] [SCREENSHOT=screen/3Jh7FeHc6CUfPtX]-->
+    <string name="confirm_eject_body">This device is in use. Ejecting it may cause data loss.</string>
+    <!-- String shown to users when a file operation fails because removable storage device was ejected. [CHAR LIMIT=64] [SCREENSHOT=screen/8XyNep54eZEqrER]-->
+    <string name="storage_device_disconnected">Storage device disconnected</string>
+
+    <!-- String shown as a summary beneath a root that is not mountable. [SCREENSHOT=screen/8SjFpkX4FfVj2yK] -->
+    <string name="unmountable_root_summary">This device is unsupported</string>
+
 </resources>

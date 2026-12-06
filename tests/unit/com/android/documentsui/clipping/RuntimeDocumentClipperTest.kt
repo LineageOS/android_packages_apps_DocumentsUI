@@ -22,18 +22,25 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.PersistableBundle
+import android.platform.test.annotations.DisableFlags
+import android.platform.test.annotations.EnableFlags
 import android.provider.DocumentsContract.Document
 import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.documentsui.DocumentsAccess
 import com.android.documentsui.base.DocumentInfo
 import com.android.documentsui.base.DocumentStack
+import com.android.documentsui.flags.Flags
+import com.android.documentsui.rules.OverrideFlagsRule
 import com.android.documentsui.services.FileOperationService
 import com.android.documentsui.services.FileOperations
 import com.android.documentsui.testing.ClipDatas
 import com.android.documentsui.testing.TestEventListener
 import com.android.documentsui.testing.TestProvidersAccess
+import java.util.concurrent.Executor
+import org.junit.Assert
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -47,6 +54,8 @@ import org.mockito.kotlin.whenever
 @SmallTest
 class RuntimeDocumentClipperTest {
 
+    @get:Rule val overrideFlagsRule = OverrideFlagsRule()
+
     @get:Rule var folder: TemporaryFolder = TemporaryFolder()
 
     private lateinit var clipper: RuntimeDocumentClipper
@@ -59,6 +68,9 @@ class RuntimeDocumentClipperTest {
     private val callback =
         FileOperations.Callback { status, _, _ -> callbackListener.accept(status) }
     private lateinit var clipboard: ClipboardManager
+    private lateinit var docsAccess: DocumentsAccess
+    private lateinit var bgExecutor: Executor
+    private lateinit var mainExecutor: Executor
 
     @Before
     fun setUp() {
@@ -71,7 +83,10 @@ class RuntimeDocumentClipperTest {
 
         context = Mockito.mock(Context::class.java)
         clipboard = Mockito.mock(ClipboardManager::class.java)
-        clipper = RuntimeDocumentClipper(context, storage, clipboard)
+        docsAccess = Mockito.mock(DocumentsAccess::class.java)
+        bgExecutor = Executor { it.run() }
+        mainExecutor = Executor { it.run() }
+        clipper = RuntimeDocumentClipper(context, storage, clipboard, bgExecutor, mainExecutor)
     }
 
     @Test
@@ -81,7 +96,7 @@ class RuntimeDocumentClipperTest {
         val description = ClipDescription("", emptyArray<String>())
         val clipData = ClipDatas.createTestClipData(description)
 
-        clipper.copyFromClipData(stack, clipData, callback)
+        clipper.copyFromClipData(stack, clipData, docsAccess, callback)
         callbackListener.assertLastArgument(FileOperations.Callback.STATUS_REJECTED)
     }
 
@@ -97,7 +112,7 @@ class RuntimeDocumentClipperTest {
         description.extras = PersistableBundle()
         val clipData = ClipDatas.createTestClipData(description)
 
-        clipper.copyFromClipData(stack, clipData, callback)
+        clipper.copyFromClipData(stack, clipData, docsAccess, callback)
         callbackListener.assertLastArgument(FileOperations.Callback.STATUS_REJECTED)
     }
 
@@ -112,12 +127,11 @@ class RuntimeDocumentClipperTest {
         description.extras = PersistableBundle().apply { putInt("clipper:opType", 9999) }
         val clipData = ClipDatas.createTestClipData(description)
 
-        clipper.copyFromClipData(stack, clipData, callback)
+        clipper.copyFromClipData(stack, clipData, docsAccess, callback)
         callbackListener.assertLastArgument(FileOperations.Callback.STATUS_REJECTED)
     }
 
-    @Test
-    fun testCopyFromClipDataSameSourceAndDestFolderStatusRejected() {
+    fun testCopyFromClipDataSameSourceAndDestFolder(expectedStatus: Int) {
         val destDoc = DocumentInfo()
         destDoc.derivedUri = TestProvidersAccess.HAMMY.uri
         destDoc.mimeType = Document.MIME_TYPE_DIR
@@ -126,7 +140,7 @@ class RuntimeDocumentClipperTest {
         val description = ClipDescription("", emptyArray<String>())
 
         // Provide the same source and destination folder in the clip data and stack so that the
-        // move operation is rejected.
+        // move operation is expectedStatus.
         description.extras =
             PersistableBundle().apply {
                 putString("clipper:srcParent", destDoc.documentUri.toString())
@@ -136,8 +150,20 @@ class RuntimeDocumentClipperTest {
         whenever(mockItem.uri).thenReturn("some-uri".toUri())
         val clipData = ClipDatas.createTestClipData(description, listOf(mockItem))
 
-        clipper.copyFromClipData(stack, clipData, callback)
-        callbackListener.assertLastArgument(FileOperations.Callback.STATUS_REJECTED)
+        clipper.copyFromClipData(stack, clipData, docsAccess, callback)
+        callbackListener.assertLastArgument(expectedStatus)
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_USE_MATERIAL3)
+    fun testCopyFromClipDataSameSourceAndDestFolder_UseMaterial3Off() {
+        testCopyFromClipDataSameSourceAndDestFolder(FileOperations.Callback.STATUS_REJECTED)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_USE_MATERIAL3)
+    fun testCopyFromClipDataSameSourceAndDestFolder_UseMaterial3On() {
+        testCopyFromClipDataSameSourceAndDestFolder(FileOperations.Callback.STATUS_ACCEPTED)
     }
 
     @Test
@@ -160,8 +186,81 @@ class RuntimeDocumentClipperTest {
         whenever(mockItem.uri).thenReturn("some-uri".toUri())
         val clipData = ClipDatas.createTestClipData(description, listOf(mockItem))
 
-        clipper.copyFromClipData(stack, clipData, callback)
+        clipper.copyFromClipData(stack, clipData, docsAccess, callback)
         callbackListener.assertLastArgument(FileOperations.Callback.STATUS_ACCEPTED)
         verify(clipboard).clearPrimaryClip()
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER)
+    fun testCopyFromClipData_invalidDestinationAuthority_isRejected() {
+        val destDoc = DocumentInfo()
+        destDoc.derivedUri = TestProvidersAccess.HAMMY.uri
+        destDoc.mimeType = Document.MIME_TYPE_DIR
+        destDoc.flags = destDoc.flags or Document.FLAG_DIR_SUPPORTS_CREATE
+        val stack = DocumentStack(TestProvidersAccess.HAMMY, destDoc)
+        val description = ClipDescription("", emptyArray<String>())
+
+        description.extras =
+            PersistableBundle().apply {
+                putInt("clipper:opType", FileOperationService.OPERATION_COPY)
+                putString(
+                    ClipperSupportedDestination.EXTRA_SUPPORTED_DESTINATION_AUTHORITY,
+                    "auth1",
+                )
+            }
+        val clipData = ClipDatas.createTestClipData(description)
+
+        clipper.copyFromClipData(stack, clipData, docsAccess, callback)
+        callbackListener.assertLastArgument(FileOperations.Callback.STATUS_REJECTED)
+    }
+
+    @Test
+    fun testMediaStoreUriIsConverted() {
+        val destDoc = DocumentInfo()
+        destDoc.derivedUri = TestProvidersAccess.HAMMY.uri
+        destDoc.mimeType = Document.MIME_TYPE_DIR
+        destDoc.flags = destDoc.flags or Document.FLAG_DIR_SUPPORTS_CREATE
+        val stack = DocumentStack(TestProvidersAccess.HAMMY, destDoc)
+
+        val description = ClipDescription("", emptyArray<String>())
+
+        val mockItem = Mockito.mock(ClipData.Item::class.java)
+        val mediaStoreUri = "content://media/external/images/media/123".toUri()
+        whenever(mockItem.uri).thenReturn(mediaStoreUri)
+        val clipData = ClipDatas.createTestClipData(description, listOf(mockItem))
+
+        val documentUri =
+            "content://com.android.providers.media.documents/document/image%3A123".toUri()
+        whenever(docsAccess.getDocumentUri(mediaStoreUri)).thenReturn(documentUri)
+        whenever(docsAccess.isDocumentUri(documentUri)).thenReturn(true)
+
+        clipper.copyFromClipData(stack, clipData, docsAccess, callback)
+        callbackListener.assertLastArgument(FileOperations.Callback.STATUS_ACCEPTED)
+    }
+
+    @Test
+    fun testHasItemsToPaste_nullPrimaryClip_returnsFalse() {
+        whenever(clipboard.hasPrimaryClip()).thenReturn(true)
+        whenever(clipboard.primaryClip).thenReturn(null)
+
+        Assert.assertFalse(clipper.hasItemsToPaste())
+    }
+
+    @Test
+    fun testCopyFromClipData_rewriteClipDataReturnsNull_rejected() {
+        val stack = DocumentStack()
+
+        val description = ClipDescription("", emptyArray<String>())
+
+        val mockItem = Mockito.mock(ClipData.Item::class.java)
+        val uri = "some-uri".toUri()
+        whenever(mockItem.uri).thenReturn(uri)
+        val clipData = ClipDatas.createTestClipData(description, listOf(mockItem))
+
+        whenever(docsAccess.isDocumentUri(uri)).thenReturn(false)
+
+        clipper.copyFromClipData(stack, clipData, docsAccess, callback)
+        callbackListener.assertLastArgument(FileOperations.Callback.STATUS_REJECTED)
     }
 }

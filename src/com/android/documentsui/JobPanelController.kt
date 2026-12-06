@@ -15,6 +15,10 @@
  */
 package com.android.documentsui
 
+import android.animation.Animator
+import android.animation.AnimatorInflater
+import android.animation.AnimatorListenerAdapter
+import android.animation.AnimatorSet
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -57,6 +61,7 @@ import com.android.documentsui.services.FileOperationService
 import com.android.documentsui.services.FileOperations
 import com.android.documentsui.services.Job
 import com.android.documentsui.services.JobProgress
+import com.android.documentsui.util.FlagUtils
 import com.android.documentsui.util.FormatUtils
 import com.android.documentsui.util.Material3Config.Companion.getRes
 import com.google.android.material.button.MaterialButton
@@ -95,6 +100,46 @@ class JobPanelController(
 ) : BroadcastReceiver(), DefaultLifecycleObserver {
     companion object {
         private const val TAG = "JobPanelController"
+
+        fun getCompletionAnnouncementString(
+            context: Context,
+            @FileOperationService.OpType opType: Int,
+        ): String {
+            return when (opType) {
+                FileOperationService.OPERATION_COPY ->
+                    context.getString(R.string.pasted_announcement)
+                FileOperationService.OPERATION_MOVE ->
+                    context.getString(R.string.moved_announcement)
+                FileOperationService.OPERATION_DELETE ->
+                    context.getString(R.string.deleted_announcement)
+                FileOperationService.OPERATION_COMPRESS ->
+                    context.getString(R.string.zipped_announcement)
+                FileOperationService.OPERATION_EXTRACT,
+                FileOperationService.OPERATION_UNPACK ->
+                    context.getString(R.string.extracted_announcement)
+                else -> ""
+            }
+        }
+
+        fun getFailedAnnouncementString(
+            context: Context,
+            @FileOperationService.OpType opType: Int,
+        ): String {
+            return when (opType) {
+                FileOperationService.OPERATION_COPY ->
+                    context.getString(R.string.paste_failed_announcement)
+                FileOperationService.OPERATION_MOVE ->
+                    context.getString(R.string.move_failed_announcement)
+                FileOperationService.OPERATION_DELETE ->
+                    context.getString(R.string.delete_failed_announcement)
+                FileOperationService.OPERATION_COMPRESS ->
+                    context.getString(R.string.zip_failed_announcement)
+                FileOperationService.OPERATION_EXTRACT,
+                FileOperationService.OPERATION_UNPACK ->
+                    context.getString(R.string.extract_failed_announcement)
+                else -> ""
+            }
+        }
     }
 
     private class ProgressItemHolder(
@@ -133,7 +178,11 @@ class JobPanelController(
         private val openTrashButton =
             cardView.findViewById<Button>(getRes(R.id.job_progress_item_open_trash))
 
-        fun setJobProgress(jobProgress: JobProgress, expanded: Boolean) {
+        fun setJobProgress(model: ProgressViewModel) {
+            val jobProgress = model.jobProgress
+            val expanded = model.expanded
+            val showInFolderState = model.showInFolderState
+
             titleView.text = jobProgress.getProgressMessage(context)
             if (expanded) {
                 titleView.isSingleLine = false
@@ -152,6 +201,9 @@ class JobPanelController(
             updateProgressBar(jobProgress)
             setStatusText(jobProgress, expanded)
 
+            // We set the current state as a tag on the card view to allow tests to synchronize
+            // with the asynchronous support check.
+            cardView.tag = showInFolderState
             cardView.setOnClickListener { controller.toggleExpanded(jobProgress.id) }
             toggleExpandButton.setOnClickListener { controller.toggleExpanded(jobProgress.id) }
 
@@ -183,9 +235,21 @@ class JobPanelController(
                 if (isTrashOperation) {
                     openTrashButton.isVisible = true
                     openTrashButton.setOnClickListener { controller.openTrash() }
-                } else if (hasDestination) {
-                    showInFolderButton.isVisible = true
-                    showInFolderButton.setOnClickListener { controller.showInFolder(jobProgress) }
+                } else if (hasDestination || jobProgress.homescreenDestination != null) {
+                    // Check if we already have a cached result for "Show in folder" support. If
+                    // unknown, we trigger an asynchronous check.
+                    if (showInFolderState == JobPanelViewModel.ShowInFolderState.UNKNOWN) {
+                        controller.checkShowInFolderSupport(jobProgress)
+                    }
+
+                    showInFolderButton.isVisible =
+                        showInFolderState == JobPanelViewModel.ShowInFolderState.SUPPORTED
+
+                    if (showInFolderButton.isVisible) {
+                        showInFolderButton.setOnClickListener {
+                            controller.showInFolder(jobProgress)
+                        }
+                    }
                 }
             }
         }
@@ -203,7 +267,16 @@ class JobPanelController(
         private fun setStatusText(jobProgress: JobProgress, expanded: Boolean) {
             primaryStatusView.isGone = false
             secondaryStatusView.isGone = false
-            if (jobProgress.state == Job.STATE_COMPLETED) {
+            if (FlagUtils.isEnableEjectConfirmation() && jobProgress.isEjectionFailure) {
+                primaryStatusView.setTextAppearance(
+                    getRes(R.style.JobProgressItemStatusText_Failure)
+                )
+                primaryStatusView.text =
+                    context.getString(getRes(R.string.job_progress_item_failed))
+                secondaryStatusView.text =
+                    context.getString(getRes(R.string.storage_device_disconnected))
+                secondaryStatusView.isGone = false
+            } else if (jobProgress.state == Job.STATE_COMPLETED) {
                 if (jobProgress.hasFailures) {
                     primaryStatusView.setTextAppearance(
                         getRes(R.style.JobProgressItemStatusText_Failure)
@@ -228,7 +301,9 @@ class JobPanelController(
                     context.getString(getRes(R.string.job_progress_item_canceled))
                 secondaryStatusView.isGone = true
             } else if (
-                expanded && jobProgress.state == Job.STATE_SET_UP && !jobProgress.isIndeterminate
+                expanded &&
+                    jobProgress.state == Job.STATE_SET_UP &&
+                    !(jobProgress.currentBytes < 0 || jobProgress.requiredBytes <= 0)
             ) {
                 primaryStatusView.setTextAppearance(getRes(R.style.JobProgressItemStatusText))
                 primaryStatusView.text =
@@ -237,11 +312,16 @@ class JobPanelController(
                         Formatter.formatFileSize(context, jobProgress.currentBytes),
                         Formatter.formatFileSize(context, jobProgress.requiredBytes),
                     )
-                secondaryStatusView.text =
-                    context.getString(
-                        getRes(R.string.copy_remaining),
-                        FormatUtils.formatDuration(jobProgress.msRemaining),
-                    )
+                if (FlagUtils.isSpeedometerEnabled() && jobProgress.msRemaining < 0) {
+                    secondaryStatusView.isGone = true
+                } else {
+                    secondaryStatusView.isGone = false
+                    secondaryStatusView.text =
+                        context.getString(
+                            getRes(R.string.copy_remaining),
+                            FormatUtils.formatDuration(jobProgress.msRemaining),
+                        )
+                }
             } else {
                 primaryStatusView.isGone = true
                 secondaryStatusView.isGone = true
@@ -341,8 +421,7 @@ class JobPanelController(
         }
 
         override fun onBindViewHolder(holder: ProgressItemHolder, position: Int) {
-            val (jobProgress, expanded) = getItem(position)
-            holder.setJobProgress(jobProgress, expanded)
+            holder.setJobProgress(getItem(position))
         }
 
         object JobDiffCallback : DiffUtil.ItemCallback<ProgressViewModel>() {
@@ -357,7 +436,8 @@ class JobPanelController(
     }
 
     /** Current menu item being controlled by this class. */
-    private var menuItem: MenuItem? = null
+    private var optionsMenuItem: MenuItem? = null
+    private var actionMenuItem: MenuItem? = null
 
     /** Current panel popup shown if any. */
     private var popup: PopupWindow? = null
@@ -365,31 +445,94 @@ class JobPanelController(
     /** Adapter used to display JobProgresses in the recycler list. */
     private var progressListAdapter: ProgressListAdapter? = null
 
+    /** Whether the menu icon was showing. Used to know when the icon is entering/exiting. */
+    private var menuIconWasShowing = false
+
+    /** Disable animation for tests. */
+    @VisibleForTesting var disableAnimation = false
+
+    /** Set of completed job IDs to prevent duplicate accessibility live region announcements. */
+    private val completedJobIds = hashSetOf<String>()
+
     init {
         val filter = IntentFilter(FileOperationService.ACTION_PROGRESS)
         activityContext.registerReceiver(this, filter, Context.RECEIVER_NOT_EXPORTED)
     }
 
+    private fun createEnterAnim(view: View) {
+        (AnimatorInflater.loadAnimator(view.context, R.animator.job_progress_toolbar_icon_enter)
+                as AnimatorSet)
+            .apply {
+                setTarget(view)
+                start()
+            }
+    }
+
+    private fun createExitAnim(view: View, callback: () -> Unit) {
+        (AnimatorInflater.loadAnimator(view.context, R.animator.job_progress_toolbar_icon_exit)
+                as AnimatorSet)
+            .apply {
+                setTarget(view)
+                addListener(
+                    object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: Animator) {
+                            callback()
+                        }
+                    }
+                )
+                start()
+            }
+    }
+
     private fun updateMenuItem(menuIconState: MenuIconState, animate: Boolean) {
+        val shouldAnimate = animate && !disableAnimation
         if (menuIconState is MenuIconState.INVISIBLE) {
             popup?.dismiss()
         }
 
-        menuItem?.let {
-            Menus.setEnabledAndVisible(it, menuIconState !is MenuIconState.INVISIBLE)
-            val icon =
-                it.actionView!!.findViewById<ProgressBar>(R.id.job_progress_toolbar_indicator)
-            when (menuIconState) {
-                is MenuIconState.INDETERMINATE -> icon.isIndeterminate = true
-                is MenuIconState.VISIBLE ->
-                    icon.apply {
-                        isIndeterminate = false
-                        setProgress(menuIconState.totalProgress, animate)
-                    }
-                is MenuIconState.INVISIBLE -> {}
+        val showing = menuIconState !is MenuIconState.INVISIBLE
+        listOfNotNull(optionsMenuItem, actionMenuItem).forEach {
+            val applyMenuItemChange = {
+                Menus.setEnabledAndVisible(it, showing)
+                val icon =
+                    it.actionView!!.findViewById<ProgressBar>(R.id.job_progress_toolbar_indicator)
+                when (menuIconState) {
+                    is MenuIconState.INDETERMINATE -> icon.isIndeterminate = true
+                    is MenuIconState.VISIBLE ->
+                        icon.apply {
+                            isIndeterminate = false
+                            setProgress(menuIconState.totalProgress, shouldAnimate)
+                        }
+                    is MenuIconState.INVISIBLE -> {}
+                }
+                val badge = it.actionView!!.findViewById<ImageView>(R.id.job_progress_toolbar_badge)
+                badge.isVisible = menuIconState.hasFailures
             }
-            val badge = it.actionView!!.findViewById<ImageView>(R.id.job_progress_toolbar_badge)
-            badge.isVisible = menuIconState.hasFailures
+            if (shouldAnimate) {
+                if (!menuIconWasShowing && showing) {
+                    createEnterAnim(it.actionView!!)
+                } else if (menuIconWasShowing && !showing) {
+                    it.setEnabled(false)
+                    createExitAnim(it.actionView!!, applyMenuItemChange)
+                    return@forEach
+                }
+            }
+            applyMenuItemChange()
+        }
+        menuIconWasShowing = showing
+    }
+
+    fun setOptionsMenuItem(newMenuItem: MenuItem?) {
+        optionsMenuItem = newMenuItem
+        if (newMenuItem != null) {
+            prepareMenuItem(newMenuItem)
+        }
+    }
+
+    fun setActionMenuItem(newMenuItem: MenuItem?) {
+        actionMenuItem = newMenuItem
+        if (newMenuItem != null) {
+            prepareMenuItem(newMenuItem)
         }
     }
 
@@ -397,7 +540,7 @@ class JobPanelController(
      * Sets the menu item controlled by this class. The item's actionView must be a [ProgressBar].
      */
     @Suppress("ktlint:standard:comment-wrapping")
-    fun setMenuItem(newMenuItem: MenuItem) {
+    private fun prepareMenuItem(newMenuItem: MenuItem) {
         val progressIcon =
             newMenuItem.actionView!!.findViewById<View>(R.id.job_progress_toolbar_container)
         ViewCompat.setAccessibilityDelegate(
@@ -454,10 +597,11 @@ class JobPanelController(
                         /* focusable= */ true,
                     )
                     .apply {
-                        elevation =
-                            activityContext.resources.getDimension(
-                                getRes(R.dimen.job_progress_panel_elevation)
+                        setBackgroundDrawable(
+                            android.graphics.drawable.ColorDrawable(
+                                android.graphics.Color.TRANSPARENT
                             )
+                        )
                         setOnDismissListener {
                             progressListAdapter = null
                             popup = null
@@ -470,13 +614,12 @@ class JobPanelController(
                         )
                     }
         }
-        // Restore the popup if we had saved state.
-        if (viewModel.listState != null) {
-            progressIcon.callOnClick()
-        }
-        menuItem = newMenuItem
         // Don't animate for the initial state update.
         updateMenuItem(viewModel.menuIconState.value, animate = false)
+        // Restore the popup if we had saved state.
+        if (viewModel.listState != null && progressIcon.isVisible) {
+            progressIcon.callOnClick()
+        }
     }
 
     override fun onCreate(owner: LifecycleOwner) {
@@ -490,6 +633,7 @@ class JobPanelController(
     suspend fun observeViewModel() = coroutineScope {
         launch {
             viewModel.jobUpdateEvent.collect {
+                completedJobIds.retainAll(viewModel.currentJobs.keys)
                 progressListAdapter?.submitList(ArrayList(viewModel.currentJobs.values))
             }
         }
@@ -529,9 +673,56 @@ class JobPanelController(
                 JobProgress::class.java,
             )
         viewModel.updateProgress(progresses!!)
+
+        if (FlagUtils.isHomeScreenFileOperationsContentProviderEnabled()) {
+            progresses.forEach { jobProgress ->
+                if (
+                    jobProgress.state == Job.STATE_COMPLETED &&
+                        jobProgress.skippedFilesCount > 0 &&
+                        !jobProgress.isHomescreenFileOperation
+                ) {
+                    actions.showFilesSkipped(
+                        jobProgress.operationType,
+                        jobProgress.skippedFilesCount,
+                    )
+                }
+            }
+        }
+
+        progresses.forEach { jobProgress ->
+            if (
+                jobProgress.state == Job.STATE_COMPLETED && !jobProgress.isHomescreenFileOperation
+            ) {
+                if (completedJobIds.add(jobProgress.id)) {
+                    val statusString =
+                        if (jobProgress.hasFailures) {
+                            getFailedAnnouncementString(activityContext, jobProgress.operationType)
+                        } else {
+                            getCompletionAnnouncementString(
+                                activityContext,
+                                jobProgress.operationType,
+                            )
+                        }
+                    if (statusString.isNotEmpty()) {
+                        val announcer =
+                            optionsMenuItem
+                                ?.actionView
+                                ?.findViewById<View>(R.id.job_progress_accessibility_announcer)
+                                ?: actionMenuItem
+                                    ?.actionView
+                                    ?.findViewById<View>(R.id.job_progress_accessibility_announcer)
+                        if (announcer != null) {
+                            announcer.contentDescription = ""
+                            announcer.contentDescription = statusString
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private fun dismissProgress(id: String) {
+        completedJobIds.remove(id)
         viewModel.dismissProgress(id)
     }
 
@@ -540,7 +731,7 @@ class JobPanelController(
     }
 
     private fun showInFolder(jobProgress: JobProgress) {
-        actions.jumpToDirectory(jobProgress.destination)
+        actions.jumpToDirectory(jobProgress.destinationForJump)
         popup?.dismiss()
     }
 
@@ -553,5 +744,36 @@ class JobPanelController(
         val root = providers.getTrashRoot(UserId.CURRENT_USER)
         actions.openRoot(root)
         popup?.dismiss()
+    }
+
+    /** Checks if the destination provider supports "Show in folder" and updates the cache. */
+    private fun checkShowInFolderSupport(jobProgress: JobProgress) {
+        val destination = jobProgress.destinationForJump ?: return
+        val root = destination.root ?: return
+        val authority = root.authority ?: return
+        val userId = root.userId ?: UserId.CURRENT_USER
+
+        // Double check the global cache to ensure we don't kick off multiple checks for the same
+        // authority (e.g. if multiple jobs share the same destination).
+        if (
+            viewModel.getShowInFolderState(authority) != JobPanelViewModel.ShowInFolderState.UNKNOWN
+        ) {
+            return
+        }
+
+        // Set the state to CHECKING immediately to prevent redundant asynchronous checks while
+        // the result is being fetched.
+        viewModel.setShowInFolderState(authority, JobPanelViewModel.ShowInFolderState.CHECKING)
+
+        // We use the existing loadDocument method in ActionHandler to verify support. This
+        // confirms if the provider reliably supports findDocumentPath.
+        actions.loadDocument(destination.peek().derivedUri, userId) { stack ->
+            // Update the cache with the definitive result (SUPPORTED or UNSUPPORTED), which
+            // will refresh all associated jobs in the UI.
+            val finalState =
+                if (stack != null) JobPanelViewModel.ShowInFolderState.SUPPORTED
+                else JobPanelViewModel.ShowInFolderState.UNSUPPORTED
+            viewModel.setShowInFolderState(authority, finalState)
+        }
     }
 }

@@ -20,6 +20,7 @@ import android.app.Application
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.test.mock.MockContentResolver
+import androidx.core.os.BundleCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.documentsui.ModelId
@@ -125,7 +126,7 @@ class SummariesViewModelTest {
             // Check that query args were passed
             val queryArgs = summaryProvider.lastQueryArgs
             assertThat(queryArgs).isNotNull()
-            val extraUri = queryArgs?.getParcelable<Uri>("uri")
+            val extraUri = BundleCompat.getParcelable(queryArgs!!, "uri", Uri::class.java)
 
             assertThat(extraUri)
                 .isEqualTo(DocumentsContract.buildDocumentUri(authority, parentDoc.documentId))

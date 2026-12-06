@@ -216,13 +216,14 @@ public final class Bots {
             return ViewActions.click(rollbackAction);
         }
 
-        /**
-         * Asserts that the specified view or one of its descendents has focus.
-         */
-        protected void assertHasFocus(String resourceName) {
+        /** Asserts that the specified view or one of its descendants has focus. */
+        protected void assertFocus(String resourceName, boolean hasFocus) {
             UiObject2 candidate = mDevice.findObject(By.res(resourceName));
-            assertNotNull("Expected " + resourceName + " to have focus, but it didn't.",
-                    candidate.findObject(By.focused(true)));
+            final String message =
+                    hasFocus
+                            ? "Expected " + resourceName + " to have focus, but it didn't."
+                            : "Expected " + resourceName + " to not have focus, but it's focused.";
+            assertNotNull(message, candidate.findObject(By.focused(hasFocus)));
         }
 
         protected UiObject2 find(BySelector selector) {

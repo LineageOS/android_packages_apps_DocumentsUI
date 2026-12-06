@@ -199,7 +199,7 @@ public class State implements android.os.Parcelable {
 
     public String getTitleAtPosition(int pos) {
         if (pos == 0 && shortcut != null) {
-            return shortcut.getTitle();
+            return shortcut.getRoot().title;
         } else if ((pos == 0 || stack.isEmpty()) && stack.getRoot() != null) {
             return stack.getRoot().title;
         } else if (!stack.isEmpty() && pos < stack.size()) {

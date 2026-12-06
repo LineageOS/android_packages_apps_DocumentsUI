@@ -17,6 +17,7 @@
 <resources xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="missing_rename_error" msgid="9098952207447981103">"이름을 변경해야 합니다."</string>
+    <string name="empty_string_rename_error" msgid="2758796092556148316">"이름을 입력하세요"</string>
     <string name="hidden_file_rename_warning" msgid="5427365657393208836">"이름이 .로 시작하는 파일은 숨겨집니다."</string>
     <string name="rename_invalid_character" msgid="5795828095376129943">"잘못된 문자입니다. "</string>
     <string name="add_folder_name_error" msgid="6014615052491406810">"폴더 이름을 추가해야 합니다."</string>
@@ -27,8 +28,8 @@
     <string name="summary_consent_title" msgid="649526095415341516"></string>
     <string name="summary_consent_message" msgid="5608129539202973666"></string>
     <string name="summary_consent_ok_button" msgid="7813177426978382632">"사용"</string>
-    <string name="summary_consent_cancel_button" msgid="2971058893677958570">"다시 묻지 않음"</string>
-    <string name="summary_consent_remind_later_button" msgid="1499532238918418225">"나중에"</string>
+    <string name="summary_consent_cancel_button" msgid="2040886337024654711">"나중에"</string>
+    <string name="summary_consent_remind_later_button" msgid="696862535537336103">"나중에 다시 확인"</string>
     <!-- no translation found for launcher_label (799410258349837668) -->
     <skip />
     <string name="title_open" msgid="3165686459158020921">"다음에서 열기:"</string>
@@ -45,7 +46,7 @@
     <string name="menu_save" msgid="5195367497138965168">"저장"</string>
     <string name="menu_share" msgid="4307140947108068356">"공유"</string>
     <string name="menu_delete" msgid="1022254131543256626">"삭제"</string>
-    <string name="menu_permanently_delete" msgid="7144967435018939304">"영구 삭제"</string>
+    <string name="menu_permanently_delete" msgid="981952018203371863">"삭제"</string>
     <string name="menu_move_to_trash" msgid="1809017212900920775">"휴지통으로 이동"</string>
     <string name="menu_restore_from_trash" msgid="6335501796145576127">"복원"</string>
     <string name="menu_select_all" msgid="7600576812185570403">"모두 선택"</string>
@@ -62,6 +63,7 @@
     <string name="menu_browse" msgid="6007716414766674967">"둘러보기"</string>
     <string name="menu_rename" msgid="1883113442688817554">"이름 바꾸기"</string>
     <string name="menu_inspect" msgid="7279855349299446224">"정보 확인"</string>
+    <string name="menu_preview" msgid="3341023513495462000">"미리보기"</string>
     <string name="menu_show_hidden_files" msgid="5140676344684492769">"숨겨진 파일 표시"</string>
     <string name="menu_hide_hidden_files" msgid="5654495713350153702">"숨겨진 파일 표시 안함"</string>
     <string name="menu_refresh" msgid="1724946627254685997">"새로고침"</string>
@@ -149,6 +151,7 @@
     <string name="no_application_dialog_message" msgid="5444094365658346573">"지원되는 앱이 설치되어 있지 않습니다. Google Play 스토어에서 앱을 설치해 보세요."</string>
     <string name="no_application_dialog_button" msgid="5317480122655874659">"Google Play 스토어 검색"</string>
     <string name="share_via" msgid="8725082736005677161">"공유에 사용할 앱"</string>
+    <string name="homescreen_operations_notification_label" msgid="216955963017815961">"홈 화면의 파일"</string>
     <string name="copy_notification_title" msgid="52256435625098456">"파일 복사"</string>
     <string name="compress_notification_title" msgid="6830195148113751021">"파일 압축 중"</string>
     <string name="zip_notification_title" msgid="2858653527172763548">"파일 압축 중"</string>
@@ -263,11 +266,14 @@
     <string name="job_progress_panel_title" msgid="1640388840961608168">"파일 진행 상황"</string>
     <string name="job_progress_panel_dismiss_all" msgid="5858398094668912463">"모두 닫기"</string>
     <string name="job_progress_item_completed" msgid="3933347715328014840">"완료됨"</string>
+    <string name="job_progress_item_failed" msgid="9045663083185427837">"실패"</string>
     <string name="job_progress_item_canceled" msgid="8915289522101993231">"취소됨"</string>
     <string name="job_progress_item_see_details" msgid="2069387639574541325">"세부정보 보기"</string>
     <string name="job_progress_item_byte_progress" msgid="5457665342067136443">"<xliff:g id="CURRENTBYTES">%1$s</xliff:g>/<xliff:g id="TOTALBYTES">%2$s</xliff:g>"</string>
     <string name="copy_completed" msgid="3749037014674785400">"복사됨"</string>
+    <string name="copy_completed_with_skipped" msgid="2074747401321923428">"{count,plural, =1{복사가 완료되었으며 파일 1개를 건너뛰었습니다.}other{복사가 완료되었으며 파일 #개를 건너뛰었습니다.}}"</string>
     <string name="move_completed" msgid="3981250605092729273">"이동됨"</string>
+    <string name="move_completed_with_skipped" msgid="2193540070385616554">"{count,plural, =1{이동이 완료되었으며 파일 1개를 건너뛰었습니다.}other{이동이 완료되었으며 파일 #개를 건너뛰었습니다.}}"</string>
     <string name="delete_completed" msgid="4149401155614626199">"삭제됨"</string>
     <string name="compress_completed" msgid="6522047921428919799">"압축됨"</string>
     <string name="extract_completed" msgid="8824595789915249972">"추출됨"</string>
@@ -280,6 +286,16 @@
     <string name="extract_failed" msgid="8372397499452831323">"추출할 수 없음"</string>
     <string name="trash_failed" msgid="4655759218201171408">"휴지통으로 이동할 수 없음"</string>
     <string name="restore_failed" msgid="1967876571708544126">"복원할 수 없음"</string>
+    <string name="pasted_announcement" msgid="4207907416308911424">"항목을 붙여넣음"</string>
+    <string name="moved_announcement" msgid="6288639145039009481">"항목이 이동됨"</string>
+    <string name="deleted_announcement" msgid="9223114041456144122">"항목이 삭제됨"</string>
+    <string name="zipped_announcement" msgid="2927367965988919341">"항목이 압축됨"</string>
+    <string name="extracted_announcement" msgid="2060181752878692274">"항목이 추출됨"</string>
+    <string name="paste_failed_announcement" msgid="2596582402385689243">"항목을 붙여넣을 수 없음"</string>
+    <string name="move_failed_announcement" msgid="1492255379875813662">"항목을 이동할 수 없음"</string>
+    <string name="delete_failed_announcement" msgid="8070812303844415565">"항목을 삭제할 수 없음"</string>
+    <string name="zip_failed_announcement" msgid="2489055640343814484">"항목을 압축할 수 없음"</string>
+    <string name="extract_failed_announcement" msgid="7344310239548781802">"항목을 추출할 수 없음"</string>
     <string name="expand_label" msgid="5683357671239615207">"펼치기"</string>
     <string name="collapse_label" msgid="4530974883269531062">"접기"</string>
     <string name="open_external_dialog_request" msgid="8173558471322861268">"<xliff:g id="APPNAME"><b>^1</b></xliff:g>이(가) <xliff:g id="STORAGE"><i>^3</i></xliff:g>에서 <xliff:g id="DIRECTORY"><i>^2</i></xliff:g> 디렉터리에 액세스하도록 허용하시겠습니까?"</string>
@@ -297,6 +313,7 @@
     <string name="document_long_click_action" msgid="3789836661597702666">"선택"</string>
     <string name="selected_document_long_click_action" msgid="666372407184527109">"드래그"</string>
     <string name="document_long_click_action_picker" msgid="943888101827856784">"여러 항목 선택"</string>
+    <string name="document_context_menu_action" msgid="24442745128358262">"컨텍스트 메뉴 열기"</string>
     <plurals name="elements_dragged" formatted="false" msgid="5932571296037626279">
       <item quantity="other">항목 <xliff:g id="COUNT_1">%1$d</xliff:g>개</item>
       <item quantity="one">항목 <xliff:g id="COUNT_0">%1$d</xliff:g>개</item>
@@ -304,6 +321,10 @@
     <string name="delete_forever_dialog_title" msgid="799779565921010957">"영구 삭제하시겠습니까?"</string>
     <string name="delete_forever_confirmation_message" msgid="514849549688443881">"{count,plural, =1{“<xliff:g id="NAME">{name}</xliff:g>” 항목이 영구 삭제됩니다. 이 작업은 되돌릴 수 없습니다.}other{항목 #개가 영구 삭제됩니다. 이 작업은 되돌릴 수 없습니다.}}"</string>
     <string name="delete_forever_from_trash_confirmation_message" msgid="2152471525710826703">"{count,plural, =1{“<xliff:g id="NAME">{name}</xliff:g>” 항목이 영구 삭제됩니다. 이 작업은 되돌릴 수 없습니다.}other{휴지통에 있는 항목 #개가 영구 삭제됩니다. 이 작업은 되돌릴 수 없습니다.}}"</string>
+    <string name="delete_confirmation_title_non_local_roots" msgid="4495498157364082591">"{count,plural, =1{항목을 삭제하시겠습니까?}other{항목을 삭제하시겠습니까?}}"</string>
+    <string name="delete_confirmation_message_non_local_roots" msgid="2436874284470655082">"{count,plural, =1{저장된 위치에 따라 “<xliff:g id="NAME">{name}</xliff:g>” 항목이 휴지통으로 이동되거나 영구적으로 삭제됩니다.}other{저장된 위치에 따라 #개 항목이 휴지통으로 이동되거나 영구적으로 삭제됩니다.}}"</string>
+    <string name="committal_deletion_dialog_action_button" msgid="4629291448726548316">"영구 삭제"</string>
+    <string name="non_committal_deletion_dialog_action_button" msgid="7263211436244133340">"삭제"</string>
     <string name="images_shortcut_label" msgid="2545168016070493574">"이미지"</string>
     <string name="archive_loading_failed" msgid="7243436722828766996">"보관 파일을 열어 탐색할 수 없습니다. 파일이 손상되었거나 지원되지 않는 형식입니다."</string>
     <string name="name_conflict" msgid="28407269328862986">"이름이 같은 파일이 이미 존재합니다."</string>
@@ -359,11 +380,15 @@
     <string name="search_bar_clear" msgid="2072000748823434188">"텍스트 삭제"</string>
     <string name="search_location_root_folder" msgid="4280523560213522303">"루트 폴더"</string>
     <string name="search_location_everywhere" msgid="747799487494833887">"모든 위치"</string>
+    <string name="search_location_this_folder" msgid="6458835123175563013">"이 폴더"</string>
     <string name="search_last_modified_any_time" msgid="6027501367865939696">"전체 기간"</string>
     <string name="search_last_modified_1_day" msgid="7775353928859139915">"오늘"</string>
     <string name="search_last_modified_2_days" msgid="7885735119033678756">"어제"</string>
-    <string name="search_last_modified_7_days" msgid="7634290601544418836">"지난주"</string>
-    <string name="search_last_modified_30_days" msgid="4936787546211708940">"지난달"</string>
+    <string name="search_last_modified_7_days" msgid="2196848438553364656">"지난 7일"</string>
+    <string name="search_last_modified_last_week" msgid="4091781619567116170">"지난주"</string>
+    <string name="search_last_modified_30_days" msgid="1908328924623630931">"지난 30일"</string>
+    <string name="search_last_modified_last_month" msgid="2599783690911771529">"지난달"</string>
+    <string name="search_last_modified_this_year" msgid="7255990517864657031">"올해"</string>
     <string name="search_last_modified_365_days" msgid="7147134152974373466">"작년"</string>
     <string name="search_file_type_all" msgid="6613664493134355781">"모든 유형"</string>
     <string name="delete_search_history" msgid="2202015025607694515">"검색 기록 삭제 <xliff:g id="TEXT">%1$s</xliff:g>"</string>
@@ -378,6 +403,7 @@
     <string name="peek_no_preview" msgid="8717084152736749464">"사용 가능한 미리보기 없음"</string>
     <string name="peek_metadata_header_title" msgid="6196387248590120756">"세부정보"</string>
     <string name="peek_metadata_general_info_title" msgid="5805064715498467299">"일반 정보"</string>
+    <string name="peek_metadata_description" msgid="7421899754020596517">"설명"</string>
     <string name="peek_metadata_size" msgid="2377426288276139988">"크기"</string>
     <string name="peek_metadata_type" msgid="1386923517471758392">"유형"</string>
     <string name="peek_metadata_date_modified" msgid="5403086549396155362">"수정 날짜"</string>
@@ -385,8 +411,16 @@
     <string name="get_info_unknown_file_type" msgid="7976646447316381912">"알 수 없음"</string>
     <string name="a11y_peek_navigation_icon" msgid="6692873662104342476">"파일 미리보기 숨기기"</string>
     <string name="a11y_peek_image_preview" msgid="3917148390186060263">"<xliff:g id="FILENAME">%s</xliff:g> 이미지 미리보기"</string>
+    <string name="a11y_peek_pdf_preview" msgid="8053711864075442979">"<xliff:g id="FILENAME">%s</xliff:g>의 PDF 미리보기"</string>
+    <string name="a11y_peek_video_preview" msgid="4432201242281529647">"<xliff:g id="FILENAME">%s</xliff:g> 동영상 미리보기"</string>
+    <string name="a11y_peek_web_preview" msgid="4170322062848705260">"<xliff:g id="FILENAME">%s</xliff:g> 웹뷰 미리보기"</string>
+    <string name="a11y_peek_thumbnail_preview" msgid="1886156775171853301">"<xliff:g id="FILENAME">%s</xliff:g> 썸네일 미리보기"</string>
+    <string name="a11y_peek_no_preview" msgid="2877599335047126779">"<xliff:g id="FILENAME">%s</xliff:g>의 미리보기를 사용할 수 없음"</string>
     <string name="a11y_peek_hide_info_button" msgid="918293386310947930">"정보 패널 숨기기"</string>
     <string name="a11y_peek_show_info_button" msgid="9028075652389911413">"정보 패널 표시"</string>
+    <string name="spacebar_peek_action" msgid="8810914376944019481">"선택한 파일을 미리 보려면 스페이스바를 누르세요"</string>
+    <string name="a11y_action_alternative_separator" msgid="1452394899855625908">"또는 "</string>
+    <string name="a11y_action_peek" msgid="1105336422573524158">"파일 미리보기"</string>
     <string name="trash_page_empty_title" msgid="7738038596025884023">"휴지통이 비어 있습니다"</string>
     <string name="empty_trash_banner_message" msgid="2993707579621525486">"휴지통에 있는 항목은 30일이 지나면 자동으로 삭제됩니다."</string>
     <string name="empty_trash_banner_button" msgid="1519946484798771236">"휴지통 비우기"</string>
@@ -397,4 +431,13 @@
     <string name="file_open_in_trash_dialog_message" msgid="907046525752260366">"{count,plural, =1{이 항목에 액세스하려면 복원하거나 휴지통 밖으로 드래그하세요.}other{이 항목에 액세스하려면 복원하거나 휴지통 밖으로 드래그하세요.}}"</string>
     <string name="file_open_in_trash_dialog_restore_action_button" msgid="3361861500466913305">"복원"</string>
     <string name="you_are_offline_banner_message" msgid="4188603129472293852">"현재 오프라인 상태입니다. 일부 파일 및 기능을 사용할 수 없습니다. 모든 기능을 사용하려면 인터넷에 연결하세요."</string>
+    <string name="keyboard_key_enter" msgid="7023277394515935244">"Enter"</string>
+    <string name="keyboard_key_backspace" msgid="7465158587538266635">"Backspace"</string>
+    <string name="dialog_done" msgid="5473319490770279004">"완료"</string>
+    <string name="storage_unmount_success" msgid="3655361784644479550">"<xliff:g id="NAME">%1$s</xliff:g>이(가) 안전하게 제거되었습니다."</string>
+    <string name="storage_unmount_failure" msgid="9058420973958042506">"<xliff:g id="NAME">%1$s</xliff:g>을(를) 안전하게 제거할 수 없습니다."</string>
+    <string name="confirm_eject_title" msgid="8230219073325113862">"저장 장치를 꺼내시겠습니까?"</string>
+    <string name="confirm_eject_body" msgid="7827598289578799833">"이 기기는 사용 중입니다. 꺼내면 데이터가 손실될 수 있습니다."</string>
+    <string name="storage_device_disconnected" msgid="537489103119188771">"저장 장치 연결 해제됨"</string>
+    <string name="unmountable_root_summary" msgid="3357638365463568646">"이 기기는 지원되지 않습니다."</string>
 </resources>

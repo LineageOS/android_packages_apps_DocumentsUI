@@ -17,12 +17,19 @@
 package com.android.documentsui;
 
 import static android.content.ContentResolver.wrap;
+import static android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
+import static android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+import static android.content.pm.PackageManager.DONT_KILL_APP;
 
+import static com.android.documentsui.base.Shared.LAUNCHER_TARGET_CLASS;
+import static com.android.documentsui.base.Shared.isLauncherEnabled;
 import static com.android.documentsui.base.SharedMinimal.DEBUG;
 import static com.android.documentsui.util.FlagUtils.isDesktopFileHandlingFlagEnabled;
+import static com.android.documentsui.util.FlagUtils.isDocumentsProviderAsyncSequenceNumberEnabled;
 import static com.android.documentsui.util.FlagUtils.isGetInfoDialogEnabled;
 import static com.android.documentsui.util.FlagUtils.isHomeScreenFilesFlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isMovingContentIntoPrivateSpaceEnabled;
+import static com.android.documentsui.util.FlagUtils.isPickerFilterShowsGrayedOutEnabled;
 import static com.android.documentsui.util.FlagUtils.isSearchV2Enabled;
 import static com.android.documentsui.util.FlagUtils.isTrashFlowEnabled;
 import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
@@ -96,19 +103,24 @@ import com.android.documentsui.files.LauncherActivity;
 import com.android.documentsui.files.QuickViewIntentBuilder;
 import com.android.documentsui.files.getinfo.GetInfoDialogFragment;
 import com.android.documentsui.inspector.InspectorActivity;
+import com.android.documentsui.loaders.ContinuousSearchLoader;
 import com.android.documentsui.loaders.FolderLoader;
 import com.android.documentsui.loaders.LoaderIds;
 import com.android.documentsui.loaders.QueryOptions;
 import com.android.documentsui.loaders.SearchLoader;
+import com.android.documentsui.loaders.SingleProviderSearchLoader;
 import com.android.documentsui.loaders.TrashFileLoader;
-import com.android.documentsui.peek.PeekViewManager;
+import com.android.documentsui.peek.PeekController;
 import com.android.documentsui.queries.SearchViewManager;
+import com.android.documentsui.queries.SearchableLocation;
 import com.android.documentsui.roots.GetDocumentTask;
 import com.android.documentsui.roots.LoadFirstRootTask;
 import com.android.documentsui.roots.LoadRootTask;
+import com.android.documentsui.roots.LoadShortcutTask;
 import com.android.documentsui.roots.ProvidersAccess;
 import com.android.documentsui.services.FileOperation;
 import com.android.documentsui.services.FileOperationService;
+import com.android.documentsui.services.FileOperationService.OpType;
 import com.android.documentsui.services.FileOperations;
 import com.android.documentsui.services.JobProgress;
 import com.android.documentsui.sidebar.EjectRootTask;
@@ -147,7 +159,7 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
     private final Semaphore mLoaderSemaphore = new Semaphore(1);
     private final @Nullable LoadingHandler mHandler;
     private final @NonNull Runnable mShowLoadingRunnable;
-    private final @Nullable PeekViewManager mPeekViewManager;
+    private final @Nullable PeekController mPeekController;
 
     protected final T mActivity;
     protected final State mState;
@@ -192,7 +204,7 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
             SearchViewManager searchMgr,
             Lookup<String, Executor> executors,
             Injector<?> injector,
-            @Nullable PeekViewManager peekViewManager,
+            @Nullable PeekController peekController,
             @Nullable ActionModeAddons actionModeAddons,
             Runnable closeSelectionBar,
             ClipStore clipStore) {
@@ -204,7 +216,7 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
                 searchMgr,
                 executors,
                 injector,
-                peekViewManager,
+                peekController,
                 actionModeAddons,
                 closeSelectionBar,
                 clipStore,
@@ -219,7 +231,7 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
             SearchViewManager searchMgr,
             Lookup<String, Executor> executors,
             Injector<?> injector,
-            @Nullable PeekViewManager peekViewManager,
+            @Nullable PeekController peekController,
             @Nullable ActionModeAddons actionModeAddons,
             Runnable closeSelectionBar,
             ClipStore clipStore,
@@ -232,7 +244,7 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
                 searchMgr,
                 executors,
                 injector,
-                peekViewManager,
+                peekController,
                 actionModeAddons,
                 closeSelectionBar,
                 clipStore,
@@ -250,7 +262,7 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
             SearchViewManager searchMgr,
             Lookup<String, Executor> executors,
             Injector<?> injector,
-            @Nullable PeekViewManager peekViewManager,
+            @Nullable PeekController peekController,
             @Nullable ActionModeAddons actionModeAddons,
             Runnable closeSelectionBar,
             ClipStore clipStore,
@@ -276,7 +288,7 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
         mDialogs = injector.dialogs;
         mModel = injector.getModel();
         mInjector = injector;
-        mPeekViewManager = peekViewManager;
+        mPeekController = peekController;
         mActionModeAddons = actionModeAddons;
         mCloseSelectionBar = closeSelectionBar;
         mClipStore = clipStore;
@@ -399,6 +411,12 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
     }
 
     @Override
+    public boolean openMultipleItems(
+            Iterable<String> docs, @ViewType int type, @ViewType int fallback) {
+        throw new UnsupportedOperationException("Can't open documents.");
+    }
+
+    @Override
     public void openDocumentViewOnly(DocumentInfo doc) {
         throw new UnsupportedOperationException("Open doc not supported!");
     }
@@ -448,11 +466,11 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
     }
 
     private void showPeek(DocumentInfo doc) {
-        if (mPeekViewManager == null) {
-            Log.e(TAG, "Attempting to show Peek when PeekViewManager is not defined");
+        if (mPeekController == null) {
+            Log.e(TAG, "Attempting to show Peek when PeekController is not defined");
             return;
         }
-        mPeekViewManager.peekDocument(doc);
+        mPeekController.peekDocument(doc);
     }
 
     @Override
@@ -473,10 +491,36 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
 
     @Override
     public void jumpToDirectory(DocumentStack stack) {
-        // reset() takes ownership of the passed in stack's document list, so we need to make a copy
-        // first.
-        mState.stack.reset(new DocumentStack(stack));
-        mActivity.refreshCurrentRootAndDirectory(AnimationView.ANIM_NONE);
+        if (isHomeScreenFilesFlagEnabled() && stack.getRoot() != null) {
+            // If we copy-pasted/moved to a shortcut destination, we need to build the entire stack
+            // starting from the root to show the correct breadcrumb and window title.
+            loadDocument(
+                    stack.peek().derivedUri,
+                    stack.getRoot().userId,
+                    (completeStack) -> {
+                        if (completeStack != null) {
+                            mState.stack.reset(completeStack);
+                        } else {
+                            // This can happen if the provider does not support findDocumentPath. In
+                            // this case, we fall back to the original stack which might be
+                            // incomplete (e.g. missing parents) but at least we can still navigate
+                            // to the destination.
+                            Log.w(
+                                    TAG,
+                                    "Failed to rebuild document stack (likely provider doesn't"
+                                            + " support findDocumentPath). Falling back to original"
+                                            + " stack.");
+                            mState.stack.reset(new DocumentStack(stack));
+                        }
+                        mState.shortcut = null;
+                        mActivity.refreshCurrentRootAndDirectory(AnimationView.ANIM_NONE);
+                    });
+        } else {
+            // reset() takes ownership of the passed in stack's document list, so we need to make a
+            // copy first.
+            mState.stack.reset(new DocumentStack(stack));
+            mActivity.refreshCurrentRootAndDirectory(AnimationView.ANIM_NONE);
+        }
     }
 
     @Override
@@ -576,6 +620,11 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
             @DialogType int dialogType, JobProgress jobProgress) {
         OperationDialogFragment.show(
                 mActivity.getSupportFragmentManager(), dialogType, jobProgress);
+    }
+
+    @Override
+    public void showFilesSkipped(@OpType int opType, int count) {
+        mDialogs.showFilesSkipped(opType, count);
     }
 
     @Override
@@ -976,13 +1025,12 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
     public void switchLauncherIcon() {
         PackageManager pm = mActivity.getPackageManager();
         if (pm != null) {
-            final boolean enalbled = Shared.isLauncherEnabled(mActivity);
-            ComponentName component = new ComponentName(
-                    mActivity.getPackageName(), Shared.LAUNCHER_TARGET_CLASS);
-            pm.setComponentEnabledSetting(component, enalbled
-                            ? PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-                            : PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                    PackageManager.DONT_KILL_APP);
+            pm.setComponentEnabledSetting(
+                    new ComponentName(mActivity.getPackageName(), LAUNCHER_TARGET_CLASS),
+                    isLauncherEnabled(mActivity)
+                            ? COMPONENT_ENABLED_STATE_DISABLED
+                            : COMPONENT_ENABLED_STATE_ENABLED,
+                    DONT_KILL_APP);
         }
     }
 
@@ -1022,6 +1070,14 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
 
     public Selection<String> getSelectedOrFocused() {
         final MutableSelection<String> selection = this.getStableSelection();
+
+        // When use_material3 is ON, the selected state and the focused state are consistent for
+        // most of the navigation scenarios, for clarity we only respond to the selected states
+        // for keyboard shortcuts.
+        if (isUseMaterial3FlagEnabled()) {
+            return selection;
+        }
+
         if (selection.isEmpty()) {
             String focusModelId = mFocusHandler.getFocusModelId();
             if (focusModelId != null) {
@@ -1029,21 +1085,6 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
             }
         }
 
-        return selection;
-    }
-
-    /**
-     * If an item is currently focused, then returns it, else returns the items that are currently
-     * selected.
-     */
-    public Selection<String> getFocusedOrSelected() {
-        final MutableSelection<String> selection = new MutableSelection<>();
-        final String focused = mFocusHandler.getFocusModelId();
-        if (focused != null) {
-            selection.add(focused);
-        } else {
-            mSelectionMgr.copySelection(selection);
-        }
         return selection;
     }
 
@@ -1078,11 +1119,17 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
             parentDocumentInfo = null;
         }
 
+        // For non-local roots or Recents, we show a non-committal delete message because
+        // we don't know if the file will be deleted forever or moved to trash.
+        boolean showNonCommittalDeleteMessage =
+                !mState.stack.isLocalOnlyRoot() || mState.stack.isRecents();
+
         DeleteDocumentFragment.show(
                 mActivity.getSupportFragmentManager(),
                 mModel.getDocuments(selection),
                 parentDocumentInfo,
-                mState.stack.isTrashRoot());
+                mState.stack.isTrashRoot(),
+                showNonCommittalDeleteMessage);
     }
 
     @Override
@@ -1191,6 +1238,12 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
             return;
         }
         new LoadRootTask<>(mActivity, mProviders, uri, userId, this::onRootLoaded)
+                .executeOnExecutor(mExecutors.lookup(uri.getAuthority()));
+    }
+
+    @Override
+    public final void loadShortcut(Uri uri, UserId userId) {
+        new LoadShortcutTask<>(mActivity, mProviders, uri, userId, this::onShortcutLoaded)
                 .executeOnExecutor(mExecutors.lookup(uri.getAuthority()));
     }
 
@@ -1314,6 +1367,14 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
         }
     }
 
+    private void onShortcutLoaded(@Nullable ShortcutInfo shortcut) {
+        if (shortcut != null) {
+            mActivity.onShortcutPicked(shortcut);
+        } else {
+            launchToDefaultLocation();
+        }
+    }
+
     /**
      * Creates a new {@link TrashFileLoader} for a specific user.
      *
@@ -1334,6 +1395,7 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
                 mExecutors,
                 mInjector.fileTypeLookup,
                 userId);
+        observer.setTag("TrashFileLoader-" + loader.getMyInstance());
         loader.setObserver(observer);
         return loader;
     }
@@ -1453,6 +1515,7 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
             if (mState.stack.isRecents()) {
                 final LockingContentObserver observer = new LockingContentObserver(
                         mContentLock, AbstractActionHandler.this::loadDocumentsForCurrentStack);
+                observer.setTag("MultiRootDocumentsLoader-" + id);
                 MultiRootDocumentsLoader loader;
 
                 if (mSearchMgr.isSearching()) {
@@ -1576,27 +1639,38 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
             // search is performed. Thus before creating a loader we update the search view
             // manager with the current root. Search view manager then is ready to act
             // appropriately, once it gets notified about search starting.
-            mSearchMgr.setCurrentRoot(root);
+            mSearchMgr.setCurrentRoot(stack);
 
             if (mState.stack.isTrashTopLevel()) {
                 return createTrashFileLoader(mActivity, initialUser);
             }
 
-            Duration lastModifiedDelta = stack.isRecents()
-                    ? Duration.ofMillis(RecentsLoader.REJECT_OLDER_THAN)
-                    : null;
+            // Only apply the default Recents 45-day time limit when not searching. This allows
+            // user-selected search time filters (e.g., "Any time") to correctly override the
+            // default limit and show older files.
+            Duration lastModifiedDelta =
+                    (stack.isRecents() && !mSearchMgr.isSearching())
+                            ? Duration.ofMillis(RecentsLoader.REJECT_OLDER_THAN)
+                            : null;
             int maxResults = (root == null || root.isRecents())
                     ? RecentsLoader.MAX_DOCS_FROM_ROOT : MAX_RESULTS;
             // acceptMimes, if not null, represents restrictions on types of files loader should
             // return. However, when listing directories, we must include the directory MIME type
             // itself, as otherwise directories containing only directories appear empty.
             String[] acceptMimes = null;
-            if (stack.isRecents() || mSearchMgr.isSearching()) {
+            if (mSearchMgr.isSearching()) {
+                acceptMimes = getAcceptMimesFilter();
+            } else if (isPickerFilterShowsGrayedOutEnabled()
+                    && (mState.action != State.ACTION_BROWSE)) {
+                // No-op. For the picker (not ACTION_BROWSE), leave acceptMimes as empty and we
+                // will show-but-disable, instead of hide, filtered-out items.
+            } else if (stack.isRecents()) {
                 acceptMimes = getAcceptMimesFilter();
             } else if (mState.isPhotoPicking()) {
-                acceptMimes = new String[]{
-                        DocumentsContract.Document.MIME_TYPE_DIR, MimeTypes.IMAGE_MIME,
-                };
+                acceptMimes =
+                        new String[] {
+                            DocumentsContract.Document.MIME_TYPE_DIR, MimeTypes.IMAGE_MIME,
+                        };
             } else if (mState.acceptMimes != null) {
                 acceptMimes = getAcceptMimesFilter();
                 if (acceptMimes != null) {
@@ -1617,6 +1691,59 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
                             mSearchMgr.buildQueryArgs());
 
             if (stack.isRecents() || mSearchMgr.isSearching()) {
+                Collection<RootInfo> roots = mProviders.getMatchingRootsBlocking(mState);
+                Collection<SearchableLocation> searchableLocations =
+                        mSearchMgr.getSearchLocations(roots, stack);
+
+                RootInfo localSearchRoot = null;
+                for (RootInfo rootInfo : roots) {
+                    if (rootInfo.isLocalSearch(mActivity)) {
+                        localSearchRoot = rootInfo;
+                        break;
+                    }
+                }
+
+                String query = mSearchMgr.getCurrentSearch();
+                if (isDocumentsProviderAsyncSequenceNumberEnabled()
+                        && searchableLocations.size() == 1) {
+                    if (DEBUG) {
+                        Log.d(
+                                TAG,
+                                "Creating SingleProviderSearchLoader for async single-root search");
+                    }
+                    // Use the specialized synchronous loader that correctly handles async
+                    // re-queries.
+                    return new SingleProviderSearchLoader(
+                            mActivity,
+                            searchableLocations.iterator().next(),
+                            localSearchRoot,
+                            query,
+                            options,
+                            mState.sortModel,
+                            mInjector.fileTypeLookup,
+                            mContentLock);
+                }
+
+                if (FlagUtils.isContinuousSearchEnabled()) {
+                    // We use ContinuousSearchLoader only if it is enabled to be the only loader
+                    // or we are searching with a non-empty query multiple roots.
+                    if (FlagUtils.isContinuousSearchOnlyEnabled()
+                            || (searchableLocations.size() > 1 && !TextUtils.isEmpty(query))) {
+                        if (DEBUG) {
+                            Log.d(TAG, "Creating continuous search loader");
+                        }
+                        return new ContinuousSearchLoader(
+                                mActivity,
+                                searchableLocations,
+                                localSearchRoot,
+                                mInjector.fileTypeLookup,
+                                mContentLock,
+                                query,
+                                options,
+                                mState.sortModel);
+                    }
+                }
+
                 if (DEBUG) {
                     Log.d(TAG, "Creating search loader V2");
                 }
@@ -1624,24 +1751,19 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
                 // one of the searched content providers reports a change.
                 final LockingContentObserver observer = new LockingContentObserver(
                         mContentLock, AbstractActionHandler.this::loadDocumentsForCurrentStack);
-                Collection<RootInfo> roots = mProviders.getMatchingRootsBlocking(mState);
-                Collection<RootInfo> searchableRoots = mSearchMgr.getSearchRoots(roots, stack);
-                @Nullable
-                RootInfo localSearchRoot =
-                        roots.stream()
-                                .filter(it -> it.isLocalSearch(mActivity))
-                                .findFirst()
-                                .orElse(null);
-                return new SearchLoader(
-                        mActivity,
-                        searchableRoots,
-                        localSearchRoot,
-                        mInjector.fileTypeLookup,
-                        observer,
-                        mSearchMgr.getCurrentSearch(),
-                        options,
-                        mState.sortModel,
-                        mExecutorService);
+                final SearchLoader loader =
+                        new SearchLoader(
+                                mActivity,
+                                searchableLocations,
+                                localSearchRoot,
+                                mInjector.fileTypeLookup,
+                                observer,
+                                query,
+                                options,
+                                mState.sortModel,
+                                mExecutorService);
+                observer.setTag("SearchLoader-" + loader.getMyInstance());
+                return loader;
             }
             if (DEBUG) {
                 Log.d(TAG, "Creating folder loader V2");
@@ -1656,14 +1778,28 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
                     root,
                     stack.peek(),
                     options,
-                    mState.sortModel
-            );
+                    mState);
         }
 
         @Override
         public void onLoadFinished(Loader<DirectoryResult> loader, DirectoryResult result) {
             if (isSearchV2Enabled()) {
-                mHandler.removeCallbacks(mShowLoadingRunnable);
+                final Cursor cursor = result != null ? result.getCursor() : null;
+                final Bundle extras = cursor != null ? cursor.getExtras() : null;
+                final boolean isLoading =
+                        extras != null && extras.getBoolean(DocumentsContract.EXTRA_LOADING, false);
+
+                if (isDocumentsProviderAsyncSequenceNumberEnabled()) {
+                    if (!isLoading) {
+                        mHandler.removeCallbacks(mShowLoadingRunnable);
+                    } else if (cursor != null && cursor.getCount() == 0) {
+                        // Drop empty intermediate cursors to prevent visual UI bouncing.
+                        // The 200ms loading runnable handles the spinner if this takes too long.
+                        return;
+                    }
+                } else {
+                    mHandler.removeCallbacks(mShowLoadingRunnable);
+                }
             }
             if (DEBUG) {
                 Log.d(
@@ -1735,7 +1871,12 @@ public abstract class AbstractActionHandler<T extends FragmentActivity & CommonA
                 return;
             }
 
-            List<String> documentIds = Arrays.asList(result.getModelIds());
+            String[] modelIds = result.getModelIds();
+            if (modelIds == null) {
+                return;
+            }
+
+            List<String> documentIds = Arrays.asList(modelIds);
 
             final Uri summaryProviderAuthority = summaryProviderManager.getAuthorityUri();
             if (summaryProviderAuthority == null || Uri.EMPTY.equals(summaryProviderAuthority)) {

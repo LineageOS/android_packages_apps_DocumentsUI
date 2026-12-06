@@ -14,27 +14,53 @@
      limitations under the License.
 -->
 
-<HorizontalScrollView
+<RelativeLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/relative_layout_added_for_arrows"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:scrollbars="none">
+    android:layout_height="wrap_content">
 
-    <!-- This additional FrameLayout layer is essential to make HorizontalScrollView work with the
-         marginHorizontal on the ChipGroup below, without this the scroll behavior is weird.
-         Alternatively we could use paddingHorizontal on the ChipGroup below to make it work with
-         HorizontalScrollView, but that cause a weird padding issue in RTL.
-    -->
-    <FrameLayout
+    <HorizontalScrollView
+        android:id="@+id/search_chip_scroll_view"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:scrollbars="none">
 
-        <com.google.android.material.chip.ChipGroup
-            android:id="@+id/search_chip_group"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/main_container_padding_start"
-            android:paddingVertical="@dimen/search_chip_group_padding_vertical" />
+        <!-- This additional FrameLayout layer is essential to make HorizontalScrollView work with the
+             marginHorizontal on the ChipGroup below, without this the scroll behavior is weird.
+             Alternatively we could use paddingHorizontal on the ChipGroup below to make it work with
+             HorizontalScrollView, but that cause a weird padding issue in RTL.
+        -->
+        <FrameLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content">
 
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/search_chip_group"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/main_container_padding_start"
+                android:paddingVertical="@dimen/search_chip_group_padding_vertical" />
+
+        </FrameLayout>
+    </HorizontalScrollView>
+
+    <FrameLayout
+        style="@style/SearchChipRowArrowContainerStyle"
+        android:layout_alignParentStart="true"
+        android:scaleX="-1">
+        <com.google.android.material.button.MaterialButton
+            style="@style/SearchChipRowArrowButtonStyle"
+            android:id="@+id/chip_bar_scroll_left_arrow" />
     </FrameLayout>
-</HorizontalScrollView>
+
+    <FrameLayout
+        style="@style/SearchChipRowArrowContainerStyle"
+        android:layout_alignParentEnd="true">
+        <com.google.android.material.button.MaterialButton
+            style="@style/SearchChipRowArrowButtonStyle"
+            android:id="@+id/chip_bar_scroll_right_arrow" />
+    </FrameLayout>
+
+</RelativeLayout>

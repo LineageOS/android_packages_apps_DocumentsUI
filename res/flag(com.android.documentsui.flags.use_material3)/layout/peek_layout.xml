@@ -24,15 +24,15 @@
     android:clickable="true"
     android:focusable="false">
 
-    <FrameLayout
-        android:id="@+id/peek_preview_container"
+    <!-- AppBarLayout is required by CoordinatorLayout so that peek_preview_container's
+         appbar_scrolling_view_behavior can automatically position the preview content below the
+         toolbar. -->
+    <com.google.android.material.appbar.AppBarLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="wrap_content"
+        android:background="@android:color/transparent"
+        app:elevation="0dp">
 
-        <FrameLayout
-            android:id="@+id/peek_preview_frame"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
         <!-- Text and icons using android:white because the underlying black scrim doesn't
         dynamically change colour. -->
         <com.google.android.material.appbar.MaterialToolbar
@@ -48,32 +48,46 @@
             app:navigationIconTint="@android:color/white"
             app:titleMarginStart="@dimen/space_extra_small_2"
             app:titleTextAppearance="@style/PeekTopBarTitleText" />
-    </FrameLayout>
+    </com.google.android.material.appbar.AppBarLayout>
 
-    <!--
-    The half expanded state of the bottom sheet is the intermediary state between the collapsed
-    state, when only the very top of the bottom sheet is visible, and the expanded state. The bottom
-    sheet can also be completely hidden.
-
-    Behavior attributes: the peek height is the height of the collapsed bottom sheet, the half
-    expanded ration is a ratio relative to the height of the parent, and the expanded offset is
-    the gap between the top of the bottom sheet and the top of its parent, when the bottom sheet
-    is fully expanded. `fitToContents` is false so that those attributes aren't set automatically.
-    -->
-    <FrameLayout
-        android:id="@+id/peek_bottom_metadata_sheet_container"
-        style="@style/Widget.Material3.BottomSheet"
+    <androidx.coordinatorlayout.widget.CoordinatorLayout
+        android:id="@+id/peek_preview_container"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        app:behavior_halfExpandedRatio="@dimen/peek_metadata_bottom_sheet_half_expanded_ratio"
-        app:behavior_expandedOffset="@dimen/peek_metadata_bottom_sheet_expanded_offset"
-        app:behavior_peekHeight="@dimen/peek_metadata_bottom_sheet_collapsed_height"
-        app:behavior_fitToContents="false"
-        app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior">
-        <!-- Drag handle for accessibility -->
-        <com.google.android.material.bottomsheet.BottomSheetDragHandleView
-            android:id="@+id/drag_handle"
+        app:layout_behavior="@string/appbar_scrolling_view_behavior">
+
+        <FrameLayout
+            android:id="@+id/peek_preview_frame"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"/>
-    </FrameLayout>
+            android:layout_height="match_parent"
+            android:background="@drawable/peek_preview_frame_background"
+            android:focusable="true"
+            android:descendantFocusability="blocksDescendants" />
+
+        <!-- The half expanded state of the bottom sheet is the intermediary state between the
+        collapsed state, when only the very top of the bottom sheet is visible, and the expanded
+        state. The bottom sheet can also be completely hidden.
+
+        Behavior attributes: the peek height is the height of the collapsed bottom sheet, the half
+        expanded ration is a ratio relative to the height of the parent, and the expanded offset is
+        the gap between the top of the bottom sheet and the top of its parent, when the bottom
+        sheet is fully expanded. `fitToContents` is false so that those attributes aren't set
+        automatically. -->
+        <FrameLayout
+            android:id="@+id/peek_bottom_metadata_sheet_container"
+            style="@style/Widget.Material3.BottomSheet"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            app:behavior_halfExpandedRatio="@dimen/peek_metadata_bottom_sheet_half_expanded_ratio"
+            app:behavior_expandedOffset="@dimen/peek_metadata_bottom_sheet_expanded_offset"
+            app:behavior_peekHeight="@dimen/peek_metadata_bottom_sheet_collapsed_height"
+            app:behavior_fitToContents="false"
+            app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior">
+            <!-- Drag handle for accessibility -->
+            <com.google.android.material.bottomsheet.BottomSheetDragHandleView
+                android:id="@+id/drag_handle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
+        </FrameLayout>
+    </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

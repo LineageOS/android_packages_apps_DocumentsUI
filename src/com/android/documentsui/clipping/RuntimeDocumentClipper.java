@@ -17,6 +17,7 @@
 package com.android.documentsui.clipping;
 
 import static com.android.documentsui.util.FlagUtils.isSearchV2Enabled;
+import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
 
 import android.content.ClipData;
 import android.content.ClipDescription;
@@ -32,8 +33,10 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.recyclerview.selection.Selection;
 
+import com.android.documentsui.DocumentsAccess;
 import com.android.documentsui.base.DocumentInfo;
 import com.android.documentsui.base.DocumentStack;
+import com.android.documentsui.base.Providers;
 import com.android.documentsui.base.Shared;
 import com.android.documentsui.services.FileOperation;
 import com.android.documentsui.services.FileOperationService;
@@ -46,6 +49,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.Executor;
 import java.util.function.Function;
 
 /**
@@ -62,31 +66,46 @@ final class RuntimeDocumentClipper implements DocumentClipper {
     private final Context mContext;
     private final ClipStore mClipStore;
     private final ClipboardManager mClipboard;
+    private final Executor mBgExecutor;
+    private final Executor mMainExecutor;
 
-    RuntimeDocumentClipper(Context context, ClipStore clipStore) {
+    RuntimeDocumentClipper(
+            Context context, ClipStore clipStore, Executor bgExecutor, Executor mainExecutor) {
         mContext = context;
         mClipStore = clipStore;
         mClipboard = context.getSystemService(ClipboardManager.class);
+        mBgExecutor = bgExecutor;
+        mMainExecutor = mainExecutor;
     }
 
     @VisibleForTesting
-    RuntimeDocumentClipper(Context context, ClipStore clipStore, ClipboardManager clipboard) {
+    RuntimeDocumentClipper(
+            Context context,
+            ClipStore clipStore,
+            ClipboardManager clipboard,
+            Executor bgExecutor,
+            Executor mainExecutor) {
         mContext = context;
         mClipStore = clipStore;
         mClipboard = clipboard;
+        mBgExecutor = bgExecutor;
+        mMainExecutor = mainExecutor;
     }
 
     @Override
     public boolean hasItemsToPaste() {
         if (mClipboard.hasPrimaryClip()) {
             ClipData clipData = mClipboard.getPrimaryClip();
+            if (clipData == null) {
+                return false;
+            }
 
             int count = clipData.getItemCount();
             if (count > 0) {
                 for (int i = 0; i < count; ++i) {
                     ClipData.Item item = clipData.getItemAt(i);
                     Uri uri = item.getUri();
-                    if (isDocumentUri(uri)) {
+                    if (isDocumentUri(uri) || Providers.isMediaStoreUri(uri)) {
                         return true;
                     }
                 }
@@ -202,10 +221,15 @@ final class RuntimeDocumentClipper implements DocumentClipper {
 
     @Override
     public void clipDocumentsForCopy(
-            Function<String, Uri> uriBuilder, Selection<String> selection) {
+            Function<String, Uri> uriBuilder,
+            Selection<String> selection,
+            String supportedDestinationAuthority) {
         ClipData data =
                 getClipDataForDocuments(uriBuilder, selection, FileOperationService.OPERATION_COPY);
         assert(data != null);
+
+        ClipperSupportedDestination.setSupportedDestinationAuthority(
+                data, supportedDestinationAuthority);
 
         mClipboard.setPrimaryClip(data);
     }
@@ -214,42 +238,46 @@ final class RuntimeDocumentClipper implements DocumentClipper {
     public void clipDocumentsForCut(
             Function<String, Uri> uriBuilder,
             Selection<String> selection,
-            DocumentInfo parent,
-            boolean isFromRecents) {
+            @Nullable DocumentInfo parent,
+            boolean isFromRecents,
+            String supportedDestinationAuthority) {
         assert(!selection.isEmpty());
-        assert(parent.derivedUri != null);
 
         ClipData data = getClipDataForDocuments(uriBuilder, selection,
                 FileOperationService.OPERATION_MOVE);
         assert(data != null);
 
         PersistableBundle bundle = data.getDescription().getExtras();
-        bundle.putString(SRC_PARENT_KEY, parent.derivedUri.toString());
+        if (parent != null && parent.derivedUri != null) {
+            bundle.putString(SRC_PARENT_KEY, parent.derivedUri.toString());
+        }
         // If search_v2 is enabled we need to know if the file is cut from Recents view to do
         // special handling (check copyFromClipData() below) to support the Cut/Paste flow.
         if (isSearchV2Enabled()) {
             bundle.putString(SRC_IS_RECENTS_VIEW_KEY, String.valueOf(isFromRecents));
         }
 
+        ClipperSupportedDestination.setSupportedDestinationAuthority(
+                data, supportedDestinationAuthority);
+
         mClipboard.setPrimaryClip(data);
     }
-
 
     @Override
     public void copyFromClipboard(
             DocumentInfo destination,
             DocumentStack docStack,
+            DocumentsAccess docsAccess,
             FileOperations.Callback callback) {
 
-        copyFromClipData(destination, docStack, mClipboard.getPrimaryClip(), callback);
+        copyFromClipData(destination, docStack, mClipboard.getPrimaryClip(), docsAccess, callback);
     }
 
     @Override
     public void copyFromClipboard(
-            DocumentStack docStack,
-            FileOperations.Callback callback) {
+            DocumentStack docStack, DocumentsAccess docsAccess, FileOperations.Callback callback) {
 
-        copyFromClipData(docStack, mClipboard.getPrimaryClip(), callback);
+        copyFromClipData(docStack, mClipboard.getPrimaryClip(), docsAccess, callback);
     }
 
     @Override
@@ -257,6 +285,7 @@ final class RuntimeDocumentClipper implements DocumentClipper {
             DocumentInfo destination,
             DocumentStack docStack,
             @Nullable ClipData clipData,
+            DocumentsAccess docsAccess,
             FileOperations.Callback callback) {
 
         // In the case where a destination is actually a root, the docStack contains a single value
@@ -266,7 +295,7 @@ final class RuntimeDocumentClipper implements DocumentClipper {
                 (docStack != null && docStack.size() == 1 && docStack.get(0).equals(destination))
                         ? docStack
                         : new DocumentStack(docStack, destination);
-        copyFromClipData(dstStack, clipData, callback);
+        copyFromClipData(dstStack, clipData, docsAccess, callback);
     }
 
     @Override
@@ -274,16 +303,18 @@ final class RuntimeDocumentClipper implements DocumentClipper {
             DocumentStack dstStack,
             ClipData clipData,
             @OpType int opType,
+            DocumentsAccess docsAccess,
             FileOperations.Callback callback) {
 
         clipData.getDescription().getExtras().putInt(OP_TYPE_KEY, opType);
-        copyFromClipData(dstStack, clipData, callback);
+        copyFromClipData(dstStack, clipData, docsAccess, callback);
     }
 
     @Override
     public void copyFromClipData(
             DocumentStack dstStack,
             @Nullable ClipData clipData,
+            DocumentsAccess docsAccess,
             FileOperations.Callback callback) {
 
         if (clipData == null) {
@@ -291,20 +322,106 @@ final class RuntimeDocumentClipper implements DocumentClipper {
             return;
         }
 
-        PersistableBundle bundle = clipData.getDescription().getExtras();
-        if (bundle == null) {
-            Log.i(TAG, "Unable to determine operation type due to null bundle. Ignoring.");
-            callback.onOperationResult(
-                    FileOperations.Callback.STATUS_REJECTED,
-                    FileOperationService.OPERATION_UNKNOWN,
-                    0);
+        // If the clipboard is set by another app, getOpType won't be able to identify the operation
+        // type. In that case we'll assume a copy operation and also convert any MediaStore URIs to
+        // ESP URIs which can be handled by FileOperationService.
+        // Note: Unlike DragAndDrop which is vulnerable to the confused deputy problem,
+        // ClipboardManager verifies the source application has access to grant read access to the
+        // URIs in the ClipData (see ClipboardService.checkUriOwner).
+        if (getOpType(clipData) == FileOperationService.OPERATION_UNKNOWN) {
+            if (clipData.getItemCount() == 0) {
+                callback.onOperationResult(
+                        FileOperations.Callback.STATUS_REJECTED,
+                        FileOperationService.OPERATION_UNKNOWN,
+                        0);
+                return;
+            }
+
+            // Converting MediaStore URIs to ESP is done on a background thread so the IPCs don't
+            // block the calling thread, but the callback is executed on the UI thread to allow it
+            // to show a snackbar or dialog to the user.
+            mBgExecutor.execute(
+                    () -> {
+                        ClipData newClipData = rewriteClipData(docsAccess, clipData);
+                        if (newClipData != null) {
+                            mMainExecutor.execute(
+                                    () ->
+                                            startCopyOperation(
+                                                    dstStack,
+                                                    newClipData,
+                                                    getOpType(newClipData),
+                                                    callback));
+                        } else {
+                            mMainExecutor.execute(
+                                    () ->
+                                            callback.onOperationResult(
+                                                    FileOperations.Callback.STATUS_REJECTED,
+                                                    FileOperationService.OPERATION_UNKNOWN,
+                                                    0));
+                        }
+                    });
             return;
         }
 
-        @OpType int opType = getOpType(bundle);
-        if (opType == FileOperationService.OPERATION_UNKNOWN) {
-            // Copying from clip data only supports copying content URIs currently. If raw file
-            // contents are on the clipboard, ignore that for now with a rejection status.
+        startCopyOperation(dstStack, clipData, getOpType(clipData), callback);
+    }
+
+    /**
+     * Attempt to rewrite ClipData from other apps.
+     *
+     * <p>Assume COPY operation and convert any MediaStore URIs to ESP URIs. If there are other
+     * non-DocumentsProvider URIs, return null, indicating unsupported operation.
+     */
+    private ClipData rewriteClipData(DocumentsAccess docsAccess, ClipData clipData) {
+        ArrayList<ClipData.Item> clipItems = new ArrayList<>();
+        for (int i = 0; i < clipData.getItemCount(); i++) {
+            ClipData.Item item = clipData.getItemAt(i);
+            if (item == null) {
+                continue;
+            }
+            Uri uri = item.getUri();
+            if (Providers.isMediaStoreUri(uri)) {
+                uri = docsAccess.getDocumentUri(uri);
+            }
+            if (!docsAccess.isDocumentUri(uri)) {
+                return null;
+            }
+            clipItems.add(new ClipData.Item(uri));
+        }
+
+        if (clipItems.isEmpty()) {
+            return null;
+        }
+
+        // Create a re-written ClipData with opType and converted URIs.
+        ClipDescription newClipDescription = new ClipDescription(clipData.getDescription());
+        if (newClipDescription.getExtras() != null) {
+            newClipDescription.setExtras(new PersistableBundle(newClipDescription.getExtras()));
+        } else {
+            newClipDescription.setExtras(new PersistableBundle());
+        }
+
+        newClipDescription.getExtras().putInt(OP_TYPE_KEY, FileOperationService.OPERATION_COPY);
+
+        ClipData newClipData = new ClipData(newClipDescription, clipItems.get(0));
+        for (int i = 1; i < clipItems.size(); i++) {
+            newClipData.addItem(clipItems.get(i));
+        }
+
+        return newClipData;
+    }
+
+    private void startCopyOperation(
+            DocumentStack dstStack,
+            ClipData clipData,
+            @OpType int opType,
+            FileOperations.Callback callback) {
+
+        PersistableBundle bundle = clipData.getDescription().getExtras();
+
+        if (!ClipperSupportedDestination.isDestinationValid(
+                clipData, dstStack.getRoot() != null ? dstStack.getRoot().authority : null)) {
+            Log.w(TAG, "Virtual files cannot be copied/moved to a different authority.");
             callback.onOperationResult(FileOperations.Callback.STATUS_REJECTED, opType, 0);
             return;
         }
@@ -333,7 +450,9 @@ final class RuntimeDocumentClipper implements DocumentClipper {
                         "Attempting to perform a cut and paste operation within the same folder."
                                 + " Ignoring and treating as no operation.");
                 callback.onOperationResult(
-                        FileOperations.Callback.STATUS_REJECTED,
+                        isUseMaterial3FlagEnabled()
+                                ? FileOperations.Callback.STATUS_ACCEPTED
+                                : FileOperations.Callback.STATUS_REJECTED,
                         getOpType(clipData),
                         uris.getItemCount());
                 return;
@@ -458,11 +577,9 @@ final class RuntimeDocumentClipper implements DocumentClipper {
 
     private @OpType int getOpType(ClipData data) {
         PersistableBundle bundle = data.getDescription().getExtras();
-        return getOpType(bundle);
-    }
-
-    private @OpType int getOpType(PersistableBundle bundle) {
-        return bundle.getInt(OP_TYPE_KEY, FileOperationService.OPERATION_UNKNOWN);
+        return bundle != null
+                ? bundle.getInt(OP_TYPE_KEY, FileOperationService.OPERATION_UNKNOWN)
+                : FileOperationService.OPERATION_UNKNOWN;
     }
 
     private static ClipData createClipData(

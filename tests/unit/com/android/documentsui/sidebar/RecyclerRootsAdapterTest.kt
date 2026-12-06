@@ -80,12 +80,14 @@ class RecyclerRootsAdapterTest {
         parent = RecyclerView(context)
         parent.layoutManager = LinearLayoutManager(context)
         items = mutableListOf()
-        adapter = RecyclerRootsAdapter(activity, items, dragListener)
+        whenever(activity.displayState).thenReturn(State())
+        adapter = RecyclerRootsAdapter(activity, items, dragListener, null)
     }
 
     @Test
     fun testOnBindViewHolderRootItem() {
         val mockItem = mock(RootItem::class.java)
+        whenever(mockItem.itemInfo).thenReturn(TestProvidersAccess.RECENTS)
         items.add(mockItem)
         val viewHolder = adapter.onCreateViewHolder(parent, 0)
 
@@ -184,6 +186,7 @@ class RecyclerRootsAdapterTest {
     @Test
     fun testOnBindViewHolder_withSelectedItem() {
         val mockItem = mock(RootItem::class.java)
+        whenever(mockItem.itemInfo).thenReturn(TestProvidersAccess.RECENTS)
         whenever(mockItem.isSelected).thenReturn(true)
         items.add(mockItem)
         val viewHolder = adapter.onCreateViewHolder(parent, 0)
@@ -197,6 +200,7 @@ class RecyclerRootsAdapterTest {
     @Test
     fun testOnBindViewHolder_withUnselectedItem() {
         val mockItem = mock(RootItem::class.java)
+        whenever(mockItem.itemInfo).thenReturn(TestProvidersAccess.RECENTS)
         whenever(mockItem.isSelected).thenReturn(false)
         items.add(mockItem)
         val viewHolder = adapter.onCreateViewHolder(parent, 0)
@@ -205,6 +209,62 @@ class RecyclerRootsAdapterTest {
 
         expect.that(viewHolder.itemView.isActivated).isFalse()
         expect.that(viewHolder.itemView.isSelected).isFalse()
+    }
+
+    @Test
+    fun testOnBindViewHolder_RecentItem_notLongClickable() {
+        val recentItem =
+            RootItem(TestProvidersAccess.RECENTS, mock(ActionHandler::class.java), false)
+        items.add(recentItem)
+        val viewHolder = adapter.onCreateViewHolder(parent, 0)
+
+        adapter.onBindViewHolder(viewHolder, 0)
+
+        expect.that(viewHolder.itemView.isLongClickable).isFalse()
+    }
+
+    @Test
+    fun testOnBindViewHolder_PepperItem_isLongClickable() {
+        val pepperItem =
+            RootItem(TestProvidersAccess.PEPPER, mock(ActionHandler::class.java), false)
+        items.add(pepperItem)
+        val viewHolder = adapter.onCreateViewHolder(parent, 0)
+
+        adapter.onBindViewHolder(viewHolder, 0)
+
+        expect.that(viewHolder.itemView.isLongClickable).isTrue()
+    }
+
+    @Test
+    fun testOnBindViewHolder_AppItem_isLongClickableInGetContentMode() {
+        val resolveInfo = TestResolveInfo.create()
+        val appItem =
+            AppItem(resolveInfo, "App", UserId.UNSPECIFIED_USER, mock(ActionHandler::class.java))
+        items.add(appItem)
+        val state = State().apply { action = State.ACTION_GET_CONTENT }
+        whenever(activity.displayState).thenReturn(state)
+
+        val viewHolder = adapter.onCreateViewHolder(parent, 0)
+
+        adapter.onBindViewHolder(viewHolder, 0)
+
+        expect.that(viewHolder.itemView.isLongClickable).isTrue()
+    }
+
+    @Test
+    fun testOnBindViewHolder_AppItem_notLongClickableInOtherMode() {
+        val resolveInfo = TestResolveInfo.create()
+        val appItem =
+            AppItem(resolveInfo, "App", UserId.UNSPECIFIED_USER, mock(ActionHandler::class.java))
+        items.add(appItem)
+        val state = State().apply { action = State.ACTION_OPEN }
+        whenever(activity.displayState).thenReturn(state)
+
+        val viewHolder = adapter.onCreateViewHolder(parent, 0)
+
+        adapter.onBindViewHolder(viewHolder, 0)
+
+        expect.that(viewHolder.itemView.isLongClickable).isFalse()
     }
 
     @Test
@@ -221,10 +281,11 @@ class RecyclerRootsAdapterTest {
     @Test
     fun testOnBindViewHolder_onLongClick() {
         val mockItem = mock(RootItem::class.java)
+        whenever(mockItem.itemInfo).thenReturn(TestProvidersAccess.RECENTS)
         whenever(activity.displayState)
             .thenReturn(State().apply { action = State.ACTION_GET_CONTENT })
 
-        adapter.onLongClick(mockItem)
+        adapter.onLongClick(mockItem, View(parent.context))
 
         verify(mockItem).showAppDetails()
     }

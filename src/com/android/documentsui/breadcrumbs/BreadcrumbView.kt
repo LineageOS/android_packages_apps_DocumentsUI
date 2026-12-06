@@ -53,6 +53,12 @@ class BreadcrumbView(context: Context, attrs: AttributeSet?, defStyleAttr: Int) 
     // The views representing each path part.
     private val pathItems = mutableListOf<TextView>()
 
+    private val onLayoutChangeListener = OnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+        val textView = v as TextView
+        val hasEllipsis = textView.layout?.let { it.getEllipsisCount(0) > 0 } ?: false
+        textView.tooltipText = if (hasEllipsis) textView.text else null
+    }
+
     init {
         val inflater = LayoutInflater.from(context)
         inflater.inflate(R.layout.breadcrumb_view_v2, this, true)
@@ -84,7 +90,9 @@ class BreadcrumbView(context: Context, attrs: AttributeSet?, defStyleAttr: Int) 
         // Remove excess elements if any. We have to remove 2 elements: a text view and an image.
         while (path.size < pathItems.size) {
             val viewIndex = 2 * (pathItems.size - 1)
-            pathItems.removeLast().setOnClickListener(null)
+            val removedView = pathItems.removeLast()
+            removedView.setOnClickListener(null)
+            removedView.removeOnLayoutChangeListener(onLayoutChangeListener)
             pathContainer.removeViewAt(viewIndex)
             pathContainer.removeViewAt(viewIndex - 1)
         }
@@ -100,6 +108,7 @@ class BreadcrumbView(context: Context, attrs: AttributeSet?, defStyleAttr: Int) 
                     inflater.inflate(getRes(R.layout.breadcrumb_path_item), pathContainer, false)
                         as TextView
                 pathItemView.setOnClickListener { clickConsumer?.accept(index) }
+                pathItemView.addOnLayoutChangeListener(onLayoutChangeListener)
                 pathItems.add(pathItemView)
                 pathContainer.addView(pathItemView)
             }
@@ -144,6 +153,7 @@ class BreadcrumbView(context: Context, attrs: AttributeSet?, defStyleAttr: Int) 
         // Clean up and discard old path.
         for (widget in pathItems) {
             widget.setOnClickListener(null)
+            widget.removeOnLayoutChangeListener(onLayoutChangeListener)
         }
         pathContainer.removeAllViews()
         pathItems.clear()

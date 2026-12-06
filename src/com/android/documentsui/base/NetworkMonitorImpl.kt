@@ -19,28 +19,31 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import androidx.annotation.MainThread
 import com.android.documentsui.base.NetworkMonitorImpl.Companion.defaultIsCurrentlyOnline
 import com.google.common.annotations.VisibleForTesting
 
 /**
  * Default implementation of [NetworkMonitor].
  *
- * The `isCurrentlyOnlineFun` is a function used to determine if the network is currently online
- * based on the `NetworkCapabilities`. Only test code will should set this method.
+ * The [isCurrentlyOnlineFun] is a function used to determine if the network is currently online
+ * based on the [NetworkCapabilities]. Only test code will should set this method.
+ *
+ * Synchronize access to the [isOnline] property and the [networkListeners] list with the UI thread.
  */
 open class NetworkMonitorImpl(
     context: Context,
     private val isCurrentlyOnlineFun: (NetworkCapabilities) -> Boolean,
+    private val handler: HandlerWrapper = HandlerWrapper(Handler(Looper.getMainLooper())),
 ) : NetworkMonitor {
 
     /** Secondary constructor that defaults to using [defaultIsCurrentlyOnline]. */
     constructor(context: Context) : this(context, ::defaultIsCurrentlyOnline)
 
-    override var isOnline: Boolean = false
-
-    private val handler = android.os.Handler(Looper.getMainLooper())
+    @Volatile override var isOnline: Boolean = false
 
     private val connectivityManager: ConnectivityManager? =
         context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE)
@@ -53,6 +56,7 @@ open class NetworkMonitorImpl(
     val networkCallback =
         object : ConnectivityManager.NetworkCallback() {
             override fun onLost(network: Network) {
+                Log.i(TAG, "onLost: $network")
                 onStateChanged(false)
             }
 
@@ -60,10 +64,16 @@ open class NetworkMonitorImpl(
                 network: Network,
                 networkCapabilities: NetworkCapabilities,
             ) {
-                onStateChanged(isCurrentlyOnlineFun(networkCapabilities))
+                val newIsOnline = isCurrentlyOnlineFun(networkCapabilities)
+                Log.i(
+                    TAG,
+                    "onCapabilitiesChanged: network=$network, isOnline=$newIsOnline, networkCapabilities=$networkCapabilities",
+                )
+                onStateChanged(newIsOnline)
             }
         }
 
+    @MainThread
     override fun init() {
         if (connectivityManager == null) {
             Log.e(TAG, "ConnectivityManager service not available.")
@@ -73,6 +83,10 @@ open class NetworkMonitorImpl(
             val activeNetwork = connectivityManager.activeNetwork
             val capabilities = activeNetwork?.let { connectivityManager.getNetworkCapabilities(it) }
             isOnline = if (capabilities != null) isCurrentlyOnlineFun(capabilities) else false
+            Log.i(
+                TAG,
+                "init: network=$activeNetwork, isOnline=$isOnline, networkCapabilities=$capabilities",
+            )
         }
     }
 
@@ -80,21 +94,33 @@ open class NetworkMonitorImpl(
         if (connectivityManager != null) {
             connectivityManager.unregisterNetworkCallback(networkCallback)
         }
+        handler.post { networkListeners.clear() }
     }
 
     override fun addNetworkListener(listener: NetworkMonitor.NetworkListener) {
-        networkListeners.add(listener)
+        handler.post {
+            if (!networkListeners.contains(listener)) {
+                networkListeners.add(listener)
+                listener.onNetworkStateChanged(isOnline)
+            }
+        }
     }
 
     override fun removeNetworkListener(listener: NetworkMonitor.NetworkListener) {
-        networkListeners.remove(listener)
+        handler.post { networkListeners.remove(listener) }
     }
 
-    private fun onStateChanged(newIsOnline: Boolean) {
-        if (newIsOnline != isOnline) {
-            isOnline = newIsOnline
-            for (listener in networkListeners) {
-                handler.post { listener.onNetworkStateChanged(isOnline) }
+    @VisibleForTesting
+    fun onStateChanged(newIsOnline: Boolean) {
+        handler.post {
+            if (newIsOnline != isOnline) {
+                Log.i(TAG, "onStateChanged: Transitioning $isOnline -> $newIsOnline")
+                isOnline = newIsOnline
+                for (listener in networkListeners) {
+                    listener.onNetworkStateChanged(isOnline)
+                }
+            } else {
+                Log.i(TAG, "onStateChanged: No change needed (already $isOnline)")
             }
         }
     }

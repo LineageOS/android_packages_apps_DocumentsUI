@@ -17,8 +17,7 @@
 package com.android.documentsui.util
 
 import android.content.flags.Flags.enableContentProviderClientAnrOnCancel
-import android.provider.Flags.enableDocumentsTrashApi
-import android.provider.Flags.enableSyncState
+import android.provider.Flags.enableDocumentsproviderSearchByDocumentApi
 import android.util.Log
 import com.android.documentsui.flags.Flags
 import com.android.modules.utils.build.SdkLevel
@@ -32,6 +31,7 @@ private constructor(private val overrides: MutableMap<String, Boolean> = mutable
         private val overridableFlags =
             listOf(
                 Flags.FLAG_CLOUD_FEATURES,
+                Flags.FLAG_CONTINUOUS_SEARCH,
                 Flags.FLAG_DESKTOP_FILE_HANDLING_RO,
                 Flags.FLAG_DESKTOP_UX_PHASE_2_RO,
                 Flags.FLAG_ENABLE_TRASH_FLOW_RO,
@@ -41,6 +41,7 @@ private constructor(private val overrides: MutableMap<String, Boolean> = mutable
                 // Tests need to use RequiresFlagsEnabled and CheckFlagsRule until then.
                 // Flags.FLAG_USE_PEEK_PREVIEW_RO,
                 Flags.FLAG_USE_SEARCH_V2_READ_ONLY,
+                Flags.FLAG_OBSERVE_URI,
                 Flags.FLAG_VISUAL_SIGNALS_RO,
                 Flags.FLAG_ZIP_NG_RO,
                 Flags.FLAG_HOME_SCREEN_FILES_RO,
@@ -52,6 +53,23 @@ private constructor(private val overrides: MutableMap<String, Boolean> = mutable
                 Flags.FLAG_USE_NEW_OPEN_WITH,
                 Flags.FLAG_GET_INFO_DIALOG,
                 Flags.FLAG_INCLUDE_REMOTE_ROOTS_IN_RECENTS,
+                Flags.FLAG_STOP_COPY_ON_EXCEPTION,
+                Flags.FLAG_USE_CONTINUOUS_SEARCH_ONLY,
+                Flags.FLAG_USE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API,
+                Flags.FLAG_DOCUMENTSPROVIDER_ASYNC_SEQUENCE_NUMBER,
+                Flags.FLAG_UPDATE_LOADING_STATE_ON_NULL_EXTRAS,
+                Flags.FLAG_IN_MEMORY_SORTING,
+                Flags.FLAG_USE_CUSTOM_MENU,
+                Flags.FLAG_HIDE_NON_SEARCH_CHIPS,
+                Flags.FLAG_PICKER_FILTER_SHOWS_GRAYED_OUT,
+                Flags.FLAG_USE_UPDATED_LAST_MODIFIED_FILTERS,
+                Flags.FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER,
+                Flags.FLAG_USE_FILE_OPERATION_SPEEDOMETER,
+                Flags.FLAG_ENABLE_DRAG_AND_DROP_MOVE_FROM_RECENTS_AND_SEARCH,
+                Flags.FLAG_NOTIFY_ON_SAFELY_EJECTED,
+                Flags.FLAG_ENABLE_EJECT_CONFIRMATION,
+                Flags.FLAG_ENABLE_FLAG_UNMOUNTABLE,
+                Flags.FLAG_LAUNCH_SEARCH_FROM_INTENT_RO,
             )
 
         @JvmStatic
@@ -82,6 +100,34 @@ private constructor(private val overrides: MutableMap<String, Boolean> = mutable
                     .overrides
                     .getOrDefault(Flags.FLAG_USE_SEARCH_V2_READ_ONLY, Flags.useSearchV2ReadOnly())
             return flag && isUseMaterial3FlagEnabled()
+        }
+
+        @JvmStatic
+        fun isObserveUriEnabled(): Boolean {
+            val flag =
+                getInstance().overrides.getOrDefault(Flags.FLAG_OBSERVE_URI, Flags.observeUri())
+            return flag && isSearchV2Enabled()
+        }
+
+        @JvmStatic
+        fun isContinuousSearchEnabled(): Boolean {
+            val flag =
+                getInstance()
+                    .overrides
+                    .getOrDefault(Flags.FLAG_CONTINUOUS_SEARCH, Flags.continuousSearch())
+            return flag && isSearchV2Enabled()
+        }
+
+        @JvmStatic
+        fun isContinuousSearchOnlyEnabled(): Boolean {
+            val flag =
+                getInstance()
+                    .overrides
+                    .getOrDefault(
+                        Flags.FLAG_USE_CONTINUOUS_SEARCH_ONLY,
+                        Flags.useContinuousSearchOnly(),
+                    )
+            return flag && isContinuousSearchEnabled()
         }
 
         @JvmStatic
@@ -132,13 +178,9 @@ private constructor(private val overrides: MutableMap<String, Boolean> = mutable
 
         @JvmStatic
         fun isTrashFlowEnabled(): Boolean {
-            // TODO(b/457843307): Replace with isAtLeastC when the new SDK is finalised.
-            if (!SdkLevel.isAtLeastB()) {
-                return false
-            }
-
-            // If API flag is not enabled, then trash flow will be disabled
-            if (!enableDocumentsTrashApi()) {
+            // The static trash constants are in the finalized SDK 37, so they should be
+            // guarded with an SDK check.
+            if (!SdkLevel.isAtLeastC()) {
                 return false
             }
 
@@ -154,25 +196,10 @@ private constructor(private val overrides: MutableMap<String, Boolean> = mutable
 
         @JvmStatic
         fun isSyncStateEnabled(): Boolean {
-            // An SDK check shouldn't be required (go/android-api-flagging-faq#api-finalization)
-            // because enableSyncState() should default to false when it doesn't exist on the
-            // current SDK version on the device. However, this doesn't work on Android U
-            // (API level 34) and a NoSuchMethodError will be thrown if enableSyncState() is called.
-            // This sync state API is targeting API level 37, however the version bump hasn't
-            // occurred yet so guard to ensure that the API level is at least 36 (Android B).
-            // TODO(b/458129770): Replace with isAtLeastC when the new SDK is finalised.
-            if (!SdkLevel.isAtLeastB()) {
+            // The static sync state constants are in the finalized SDK 37, so they should be
+            // guarded with an SDK check.
+            if (!SdkLevel.isAtLeastC()) {
                 Log.w(TAG, "SDK version is too low for the sync state feature")
-                return false
-            }
-
-            // The API flag that guards the static sync state constants needs to be enabled. If this
-            // function doesn't exist on the current SDK version on the device, it will default to
-            // false (on Android versions that are not U).
-            // TODO(b/469214605): After API 37 finalisation, guard with SDK version instead of
-            // enableSyncState.
-            if (!enableSyncState()) {
-                Log.w(TAG, "enableSyncState() returns false")
                 return false
             }
 
@@ -187,8 +214,7 @@ private constructor(private val overrides: MutableMap<String, Boolean> = mutable
 
         @JvmStatic
         fun isMovingContentIntoPrivateSpaceEnabled(): Boolean {
-            return SdkLevel.isAtLeastB() &&
-                android.multiuser.Flags.enableMovingContentIntoPrivateSpace()
+            return SdkLevel.isAtLeastB()
         }
 
         @JvmStatic
@@ -202,6 +228,16 @@ private constructor(private val overrides: MutableMap<String, Boolean> = mutable
                 getInstance()
                     .overrides
                     .getOrDefault(Flags.FLAG_HOME_SCREEN_FILES_RO, Flags.homeScreenFilesRo())
+        }
+
+        @JvmStatic
+        fun isHomeScreenFileOperationsContentProviderEnabled(): Boolean {
+            return getInstance()
+                .overrides
+                .getOrDefault(
+                    Flags.FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER,
+                    Flags.homescreenFileOperationsContentprovider(),
+                )
         }
 
         @JvmStatic
@@ -290,6 +326,195 @@ private constructor(private val overrides: MutableMap<String, Boolean> = mutable
                         Flags.includeRemoteRootsInRecents(),
                     )
             return flag && isSearchV2Enabled()
+        }
+
+        @JvmStatic
+        fun isStopCopyOnException(): Boolean {
+            return getInstance()
+                .overrides
+                .getOrDefault(Flags.FLAG_STOP_COPY_ON_EXCEPTION, Flags.stopCopyOnException())
+        }
+
+        @JvmStatic
+        fun isSpeedometerEnabled(): Boolean {
+            return getInstance()
+                .overrides
+                .getOrDefault(
+                    Flags.FLAG_USE_FILE_OPERATION_SPEEDOMETER,
+                    Flags.useFileOperationSpeedometer(),
+                )
+        }
+
+        @JvmStatic
+        fun isUseUpdatedLastModifiedFilters(): Boolean {
+            val flag =
+                getInstance()
+                    .overrides
+                    .getOrDefault(
+                        Flags.FLAG_USE_UPDATED_LAST_MODIFIED_FILTERS,
+                        Flags.useUpdatedLastModifiedFilters(),
+                    )
+            return flag && isSearchV2Enabled()
+        }
+
+        @JvmStatic
+        fun isSubtreeSearchEnabled(): Boolean {
+            // This API will be released in the minor Android C API release. However that hasn't
+            // been finalized just yet. Oddly on Android U the
+            // enableDocumentsproviderSearchByDocumentApi method throws a NoSuchMethodError when
+            // attempting to call it which it doesn't exhibit on other versions. So let's guard by
+            // the nearest known version so we get at least some test coverage (i.e. HEAD) and
+            // follow up later to make this SDK version the correct one once it finalizes.
+            if (!SdkLevel.isAtLeastC()) {
+                return false
+            }
+
+            val flag =
+                getInstance()
+                    .overrides
+                    .getOrDefault(
+                        Flags.FLAG_USE_DOCUMENTSPROVIDER_SEARCH_BY_DOCUMENT_API,
+                        Flags.useDocumentsproviderSearchByDocumentApi(),
+                    )
+            // TODO(b/488948336): Guard this by the minor API version of Android C once it's
+            // available.
+            return flag && isSearchV2Enabled() && enableDocumentsproviderSearchByDocumentApi()
+        }
+
+        @JvmStatic
+        fun isDocumentsProviderAsyncSequenceNumberEnabled(): Boolean {
+            val flag =
+                getInstance()
+                    .overrides
+                    .getOrDefault(
+                        Flags.FLAG_DOCUMENTSPROVIDER_ASYNC_SEQUENCE_NUMBER,
+                        Flags.documentsproviderAsyncSequenceNumber(),
+                    )
+            return flag && isSearchV2Enabled()
+        }
+
+        @JvmStatic
+        fun isUpdateLoadingStateOnNullExtrasEnabled(): Boolean {
+            return getInstance()
+                .overrides
+                .getOrDefault(
+                    Flags.FLAG_UPDATE_LOADING_STATE_ON_NULL_EXTRAS,
+                    Flags.updateLoadingStateOnNullExtras(),
+                )
+        }
+
+        @JvmStatic
+        fun isInMemorySortingEnabled(): Boolean {
+            val flag =
+                getInstance()
+                    .overrides
+                    .getOrDefault(Flags.FLAG_IN_MEMORY_SORTING, Flags.inMemorySorting())
+            return flag && isSearchV2Enabled()
+        }
+
+        @JvmStatic
+        fun isUseCustomMenuEnabled(): Boolean {
+            val flag =
+                getInstance()
+                    .overrides
+                    .getOrDefault(Flags.FLAG_USE_CUSTOM_MENU, Flags.useCustomMenu())
+            return flag && isUseMaterial3FlagEnabled()
+        }
+
+        @JvmStatic
+        fun isLaunchSearchFromIntentEnabled(): Boolean {
+            val flag =
+                getInstance()
+                    .overrides
+                    .getOrDefault(
+                        Flags.FLAG_LAUNCH_SEARCH_FROM_INTENT_RO,
+                        Flags.launchSearchFromIntentRo(),
+                    )
+            return flag && isSearchV2Enabled()
+        }
+
+        @JvmStatic
+        fun isHideNonSearchChipsEnabled(): Boolean {
+            val flag =
+                getInstance()
+                    .overrides
+                    .getOrDefault(Flags.FLAG_HIDE_NON_SEARCH_CHIPS, Flags.hideNonSearchChips())
+            return flag && isSearchV2Enabled()
+        }
+
+        @JvmStatic
+        fun isPickerFilterShowsGrayedOutEnabled(): Boolean {
+            val flag =
+                getInstance()
+                    .overrides
+                    .getOrDefault(
+                        Flags.FLAG_PICKER_FILTER_SHOWS_GRAYED_OUT,
+                        Flags.pickerFilterShowsGrayedOut(),
+                    )
+            return flag && isUseMaterial3FlagEnabled()
+        }
+
+        @JvmStatic
+        fun isHomescreenFileOperationsContentproviderEnabled(): Boolean {
+            return getInstance()
+                .overrides
+                .getOrDefault(
+                    Flags.FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER,
+                    Flags.homescreenFileOperationsContentprovider(),
+                )
+        }
+
+        @JvmStatic
+        fun isEnableDragAndDropMoveFromRecentsAndSearch(): Boolean {
+            val flag =
+                getInstance()
+                    .overrides
+                    .getOrDefault(
+                        Flags.FLAG_ENABLE_DRAG_AND_DROP_MOVE_FROM_RECENTS_AND_SEARCH,
+                        Flags.enableDragAndDropMoveFromRecentsAndSearch(),
+                    )
+            return flag && isUseMaterial3FlagEnabled()
+        }
+
+        @JvmStatic
+        fun isNotifyOnSafelyEjected(): Boolean {
+            val flag =
+                getInstance()
+                    .overrides
+                    .getOrDefault(
+                        Flags.FLAG_NOTIFY_ON_SAFELY_EJECTED,
+                        Flags.notifyOnSafelyEjected(),
+                    )
+            return flag && isUseMaterial3FlagEnabled()
+        }
+
+        @JvmStatic
+        fun isEnableEjectConfirmation(): Boolean {
+            val flag =
+                getInstance()
+                    .overrides
+                    .getOrDefault(
+                        Flags.FLAG_ENABLE_EJECT_CONFIRMATION,
+                        Flags.enableEjectConfirmation(),
+                    )
+            return flag && isUseMaterial3FlagEnabled()
+        }
+
+        @JvmStatic
+        fun isEnableFlagUnmountable(): Boolean {
+            // This API will be released in the minor Android C API release. However that hasn't
+            // been finalized just yet. Guard by the nearest known version so we get at least
+            // some test coverage (i.e. HEAD) and follow up later to make this SDK version the
+            // correct one once it finalizes.
+            if (!SdkLevel.isAtLeastC()) {
+                return false
+            }
+
+            val flag =
+                getInstance()
+                    .overrides
+                    .getOrDefault(Flags.FLAG_ENABLE_FLAG_UNMOUNTABLE, Flags.enableFlagUnmountable())
+            return flag && isUseMaterial3FlagEnabled()
         }
     }
 

@@ -37,12 +37,12 @@ public class RootsLoader extends AsyncTaskLoader<Collection<RootInfo>> {
         }
     };
 
-    private final ProvidersCache mProviders;
+    private final ProvidersAccess mProviders;
     private final State mState;
 
     private Collection<RootInfo> mResult;
 
-    public RootsLoader(Context context, ProvidersCache providers, State state) {
+    public RootsLoader(Context context, ProvidersAccess providers, State state) {
         super(context);
         mProviders = providers;
         mState = state;

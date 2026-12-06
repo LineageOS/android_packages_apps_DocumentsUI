@@ -89,7 +89,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:paddingTop="@dimen/main_container_padding_top"
+                    android:paddingVertical="@dimen/toolbar_padding_vertical"
                     android:background="@drawable/main_container_top_section_background">
 
                     <FrameLayout
@@ -109,7 +109,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_width="wrap_content"
                                 android:layout_marginStart="@dimen/space_extra_small_4"
-                                android:paddingHorizontal="@dimen/space_extra_small_6"
+                                android:paddingHorizontal="@dimen/space_extra_small_2"
                                 android:text="@string/read_only_label"
                                 android:textAppearance="@style/TextAppearance.DocumentsUI.LabelSmall"
                                 android:textColor="?attr/colorOnSurfaceVariant"

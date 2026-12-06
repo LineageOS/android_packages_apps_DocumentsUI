@@ -21,10 +21,13 @@ import static androidx.core.util.Preconditions.checkNotNull;
 import static com.android.documentsui.base.DocumentInfo.getCursorString;
 import static com.android.documentsui.base.SharedMinimal.DEBUG;
 import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
+import static com.android.documentsui.util.FlagUtils.isUsePeekPreviewFlagEnabled;
 import static com.android.documentsui.util.Material3Config.getRes;
 
+import android.annotation.SuppressLint;
 import android.content.res.ColorStateList;
 import android.database.Cursor;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -42,6 +45,7 @@ import android.widget.Button;
 import android.widget.TextView;
 
 import androidx.annotation.ColorRes;
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.selection.FocusDelegate;
 import androidx.recyclerview.selection.ItemDetailsLookup.ItemDetails;
@@ -58,6 +62,7 @@ import com.android.documentsui.dirlist.DocumentHolder;
 import com.android.documentsui.dirlist.DocumentsAdapter;
 import com.android.documentsui.dirlist.FocusHandler;
 import com.android.documentsui.util.ColorUtils;
+import com.android.documentsui.util.ViewUtils;
 
 import com.google.android.material.button.MaterialButton;
 
@@ -71,6 +76,9 @@ import java.util.TimerTask;
  */
 public final class FocusManager extends FocusDelegate<String> implements FocusHandler {
     private static final String TAG = "FocusManager";
+    private static final String EXTRA_FOCUS_MANGER_PREFIX = "com.android.documentsui.FocusManager";
+    private static final String EXTRA_LAST_FOCUS_KEY =
+            EXTRA_FOCUS_MANGER_PREFIX + ":lastFocusPosition";
 
     private final ContentScope mScope = new ContentScope();
 
@@ -126,6 +134,10 @@ public final class FocusManager extends FocusDelegate<String> implements FocusHa
             return true;
         }
 
+        if (isUseMaterial3FlagEnabled()) {
+            setFocusRingActive(shouldFocusRingBeActive(keyCode, event));
+        }
+
         if (Events.isNavigationKeyCode(keyCode)) {
             // Find the target item and focus it.
             int endPos = findTargetPosition(doc.itemView, keyCode, event);
@@ -142,13 +154,31 @@ public final class FocusManager extends FocusDelegate<String> implements FocusHa
 
     @Override
     public void onFocusChange(View v, boolean hasFocus) {
-        // Remember focus events on items.
+        // Remember focus events on items: both focus and unfocus events (i.e. unfocus event for the
+        // previously focused item, focus event for the newly focused event) triggers this call, but
+        // the unfocus event comes before the focus event.
         mScope.mHasFocus = hasFocus && mScope.isValid() && v.getParent() == mScope.view;
         if (mScope.mHasFocus) {
             mScope.lastFocusPosition = mScope.view.getChildAdapterPosition(v);
+            // When the item become focused, we need to check if we should show focus ring on it
+            // or not. We don't care other items because the focus ring drawable state in XML only
+            // shows when an item is both focused and isFocusRingActive()=true.
+            if (isUseMaterial3FlagEnabled()) {
+                RecyclerView.ViewHolder vh =
+                        mScope.view.findViewHolderForAdapterPosition(mScope.lastFocusPosition);
+                if (vh instanceof DocumentHolder) {
+                    ((DocumentHolder) vh).setFocusRingActive(isFocusRingActive());
+                }
+            }
         }
     }
 
+    /**
+     * When the navigation key is pressed, and the current focus is not inside the directory list,
+     * this method is called to handle the INITIAL focus of directory list. When the focus is
+     * already inside the directory list, the navigation key press is handled by {@link
+     * com.android.documentsui.dirlist.KeyInputHandler#onKey} method.
+     */
     @Override
     public boolean focusDirectoryList() {
         if (!mScope.isValid() || mScope.adapter.getItemCount() == 0) {
@@ -158,26 +188,88 @@ public final class FocusManager extends FocusDelegate<String> implements FocusHa
             return false;
         }
 
-        // If there's a selection going on, we don't want to grant user the ability to focus
-        // on any individfocusSomethingual item to prevent ambiguity in operations (Cut selection
-        // vs. Cut focused
-        // item)
         if (mSelectionMgr.hasSelection()) {
-            if (DEBUG) {
-                Log.v(TAG, "Existing selection found. No focus will be done.");
+            if (!isUseMaterial3FlagEnabled()) {
+                // If there's a selection going on, we don't want to grant user the ability to focus
+                // on any other unselected items to prevent ambiguity in operations (Cut selection
+                // vs. Cut focused item).
+                if (DEBUG) {
+                    Log.v(TAG, "Existing selection found. No focus will be done.");
+                }
+                return false;
             }
-            return false;
+            // When use_material3 is ON, arrow up/down also moves selection, so if there's already
+            // files selected in the list and current focus is not in the list (that's when this
+            // method is invoked), we still want this initial focus/selection to happen, but we
+            // want to clear the selection first to avoid confusion.
+            mSelectionMgr.clearSelection();
         }
 
-        final int focusPos = (mScope.lastFocusPosition != RecyclerView.NO_POSITION)
-                ? mScope.lastFocusPosition
-                : mScope.layout.findFirstVisibleItemPosition();
+        final int focusPos =
+                (mScope.lastFocusPosition != RecyclerView.NO_POSITION)
+                        ? mScope.lastFocusPosition
+                        : getFirstVisibleNonMessageItemPosition();
         if (focusPos == RecyclerView.NO_POSITION) {
             return false;
         }
 
         focusItem(focusPos);
+        if (isUseMaterial3FlagEnabled()) {
+            // When use_material3 is ON, in addition to focusing the item, we also want this
+            // initial focus in the directory list to change selection too.
+            RecyclerView.ViewHolder holder = mScope.view.findViewHolderForAdapterPosition(focusPos);
+            // This is to bypass the test code, which uses a TestViewHolder.
+            if (holder instanceof DocumentHolder) {
+                final String modelId = ((DocumentHolder) holder).getModelId();
+                if (modelId != null) {
+                    mSelectionMgr.select(modelId);
+                }
+            }
+        }
         return true;
+    }
+
+    private int getFirstVisibleNonMessageItemPosition() {
+        final int firstVisible = mScope.layout.findFirstVisibleItemPosition();
+        if (!isUseMaterial3FlagEnabled() || firstVisible == RecyclerView.NO_POSITION) {
+            return firstVisible;
+        }
+        // The message banner is also part of the directory list (mScope.view) which can have a
+        // focusable button. When it's focused, the hasFocusedItem() still returns false because it
+        // doesn't take the banner into consideration. When we try to find something to focus in the
+        // directory list, we explicitly want the actual document item, not the message banner. Here
+        // we try to loop all the visible items to find the first document item position and return
+        // it.
+        final int lastVisible = mScope.layout.findLastVisibleItemPosition();
+        for (int i = firstVisible; i <= lastVisible; i++) {
+            String modelId = mScope.adapter.getStableId(i);
+            // Use Model ID to check if this is a valid document or not, message banner has no model
+            // ID.
+            if (modelId != null) {
+                RecyclerView.ViewHolder holder = mScope.view.findViewHolderForAdapterPosition(i);
+                // Skip disabled document item (e.g. in Offline mode).
+                if (holder.itemView.isEnabled()) {
+                    return i;
+                }
+            }
+        }
+        return RecyclerView.NO_POSITION;
+    }
+
+    @Override
+    public boolean focusOutOfDirectoryList(int direction) {
+        if (mScope.view == null) {
+            return false;
+        }
+
+        // Temporarily block the child focusability before doing focus search, because we want to
+        // find the focusable view before/after the directory list, not inside the directory list.
+        int descendantFocusability = mScope.view.getDescendantFocusability();
+        mScope.view.setDescendantFocusability(android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        View nextFocus = ViewUtils.customFocusSearch(mScope.view, direction);
+        mScope.view.setDescendantFocusability(descendantFocusability);
+
+        return (nextFocus != null) && nextFocus.requestFocus();
     }
 
     /*
@@ -204,6 +296,34 @@ public final class FocusManager extends FocusDelegate<String> implements FocusHa
         }
     }
 
+    private boolean shouldFocusRingBeActive(int keyCode, KeyEvent event) {
+        // Only show the focus ring for Ctrl+Arrow and Shift+Arrow scenarios.
+        final boolean isCtrlShiftArrowNavigation =
+                Events.isNavigationKeyCode(keyCode)
+                        && (event.isShiftPressed() || event.isCtrlPressed());
+        // Given the Ctrl+Space is the most common shortcut during Ctrl+Arrow, we also show the
+        // focus ring for this key press to avoid temporary focus ring disappearing during the
+        // selection.
+        final boolean isCtrlSpaceSelection =
+                event.isCtrlPressed() && keyCode == KeyEvent.KEYCODE_SPACE;
+        return isCtrlShiftArrowNavigation || isCtrlSpaceSelection;
+    }
+
+    /** Set the focus ring active state explicitly. */
+    public void setFocusRingActive(boolean active) {
+        if (mScope.isValid()) {
+            mScope.mFocusRingActive = active;
+        }
+    }
+
+    /**
+     * Returns true if the focus ring is active. Note: this doesn't take the focus state into
+     * consideration, only the `mFocusRingActive`.
+     */
+    public boolean isFocusRingActive() {
+        return mScope.isValid() && mScope.mFocusRingActive;
+    }
+
     /*
      * Attempts to put focus on the document associated with the given modelId. If item does not
      * exist yet in the layout, this sets a pending modelId to be used when {@code
@@ -226,6 +346,21 @@ public final class FocusManager extends FocusDelegate<String> implements FocusHa
     }
 
     @Override
+    public void updateFocusPosition(String modelId) {
+        if (!mScope.isValid()) {
+            if (DEBUG) {
+                Log.v(TAG, "Invalid mScope. No focus position update will be done.");
+            }
+            return;
+        }
+        int pos = mScope.adapter.getAdapterPosition(modelId);
+        if (pos != -1) {
+            mScope.lastFocusPosition = pos;
+            mScope.view.scrollToPosition(pos);
+        }
+    }
+
+    @Override
     public void focusItem(ItemDetails<String> item) {
         focusDocument(item.getSelectionKey());
     }
@@ -236,6 +371,29 @@ public final class FocusManager extends FocusDelegate<String> implements FocusHa
             return RecyclerView.NO_POSITION;
         }
         return mScope.lastFocusPosition;
+    }
+
+    /**
+     * Preserves the internal state (e.g. `mScope.lastFocusPosition`) before configuration change.
+     * `mScope.lastFocusPosition` is crucial for keyboard navigation, we save the selection state
+     * for configuration change, we should also save the last focused position accordingly.
+     */
+    public void onSaveInstanceState(@NonNull Bundle state) {
+        // Do not use Int here because even if the key doesn't exist in the bundle, getInt() returns
+        // 0 by default and 0 is meaningful for "last focused position".
+        state.putString(EXTRA_LAST_FOCUS_KEY, String.valueOf(mScope.lastFocusPosition));
+    }
+
+    /** Restores the internal state after configuration change. */
+    public void onRestoreInstanceState(@Nullable Bundle state) {
+        if (state == null) {
+            return;
+        }
+        String lastFocusPositionStr = state.getString(EXTRA_LAST_FOCUS_KEY);
+        if (lastFocusPositionStr == null) {
+            return;
+        }
+        mScope.lastFocusPosition = Integer.parseInt(lastFocusPositionStr);
     }
 
     @Override
@@ -289,9 +447,10 @@ public final class FocusManager extends FocusDelegate<String> implements FocusHa
                 break;
         }
 
-        if (inGridMode()) {
+        if (isUsePeekPreviewFlagEnabled() || inGridMode()) {
             int currentPosition = mScope.view.getChildAdapterPosition(view);
-            // Left and right arrow keys only work in grid mode.
+            // Left and right arrow keys only work in grid mode (unless peek preview flag is
+            // enabled).
             switch (keyCode) {
                 case KeyEvent.KEYCODE_DPAD_LEFT:
                     if (currentPosition > 0) {
@@ -317,6 +476,8 @@ public final class FocusManager extends FocusDelegate<String> implements FocusHa
             // off while performing the focus search.
             // TODO: Revisit this when RV focus issues are resolved.
             mScope.view.setFocusable(false);
+            // Note: SuppressLint because focusSearch accepts FOCUS_FORWARD/FOCUS_BACKWARD.
+            @SuppressLint("WrongConstant")
             View targetView = view.focusSearch(searchDir);
             mScope.view.setFocusable(true);
             // TargetView can be null, for example, if the user pressed <down> at the bottom
@@ -679,7 +840,7 @@ public final class FocusManager extends FocusDelegate<String> implements FocusHa
                     mCurrentHighlight.removeSpan(mSpan);
                 }
             }
-        };
+        }
     }
 
     public FocusManager reset(RecyclerView view, Model model) {
@@ -693,6 +854,7 @@ public final class FocusManager extends FocusDelegate<String> implements FocusHa
         mScope.pendingFocusId = null;
         mScope.lastFocusPosition = RecyclerView.NO_POSITION;
         mScope.mHasFocus = false;
+        mScope.mFocusRingActive = false;
 
         return this;
     }
@@ -706,6 +868,8 @@ public final class FocusManager extends FocusDelegate<String> implements FocusHa
         private @Nullable String pendingFocusId;
         private int lastFocusPosition = RecyclerView.NO_POSITION;
         private boolean mHasFocus = false;
+        // Indicates if focus ring should be active inside the file list (the `view`).
+        private boolean mFocusRingActive = false;
 
         boolean isValid() {
             return (view != null && model != null);

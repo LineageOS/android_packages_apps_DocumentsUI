@@ -21,6 +21,7 @@ import static android.content.ContentResolver.wrap;
 import static com.android.documentsui.base.SharedMinimal.DEBUG;
 import static com.android.documentsui.base.SharedMinimal.redact;
 import static com.android.documentsui.services.FileOperationService.OPERATION_MOVE;
+import static com.android.documentsui.util.FlagUtils.isEnableDragAndDropMoveFromRecentsAndSearch;
 import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
 import static com.android.documentsui.util.Material3Config.getRes;
 
@@ -33,6 +34,7 @@ import android.os.Messenger;
 import android.os.RemoteException;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
+import android.provider.DocumentsContract.Path;
 import android.util.Log;
 
 import com.android.documentsui.MetricConsts;
@@ -43,6 +45,7 @@ import com.android.documentsui.base.DocumentStack;
 import com.android.documentsui.base.Features;
 import com.android.documentsui.base.UserId;
 import com.android.documentsui.clipping.UrisSupplier;
+import com.android.documentsui.util.FlagUtils;
 
 import java.io.FileNotFoundException;
 
@@ -59,15 +62,31 @@ final class MoveJob extends CopyJob {
     private @Nullable DocumentInfo mSrcParent;
 
     /**
-     * Moves files to a destination identified by {@code destination}.
-     * Performs most work by delegating to CopyJob, then deleting
-     * a file after it has been copied.
+     * Moves files to a destination identified by {@code destination}. Performs most work by
+     * delegating to CopyJob, then deleting a file after it has been copied.
      *
      * @see @link {@link Job} constructor for most param descriptions.
      */
-    MoveJob(Context service, Listener listener, String id, DocumentStack destination,
-            UrisSupplier srcs, @Nullable Uri srcParent, Messenger messenger, Features features) {
-        super(service, listener, id, OPERATION_MOVE, destination, srcs, messenger, features);
+    MoveJob(
+            Context service,
+            Listener listener,
+            String id,
+            DocumentStack destination,
+            @Nullable DocumentStack homescreenDestination,
+            UrisSupplier srcs,
+            @Nullable Uri srcParent,
+            Messenger messenger,
+            Features features) {
+        super(
+                service,
+                listener,
+                id,
+                OPERATION_MOVE,
+                destination,
+                homescreenDestination,
+                srcs,
+                messenger,
+                features);
         mSrcParentUri = srcParent;
     }
 
@@ -145,16 +164,64 @@ final class MoveJob extends CopyJob {
         return verifySpaceAvailable(size);
     }
 
-    void processDocument(DocumentInfo src, DocumentInfo srcParent, DocumentInfo dest)
+    void processDocument(
+            DocumentInfo src, DocumentInfo srcParent, DocumentInfo dest, boolean isTopLevel)
             throws ResourceException {
+
+        // Find the parentUri, giving priority to srcParent which is used during recursive
+        // operations, then mSrcParent which is passed from FileOperation. If neither was given
+        // (e.g. dragging from recents), then resolve the parent. This allows us to use an optimized
+        // moved via moveDocument.
+        Uri parentUri = null;
+        if (srcParent != null) {
+            parentUri = srcParent.derivedUri;
+        } else if (mSrcParent != null) {
+            parentUri = mSrcParent.derivedUri;
+        } else {
+            try {
+                Path path =
+                        DocumentsContract.findDocumentPath(wrap(getClient(src)), src.derivedUri);
+                if (path != null && path.getPath().size() > 1) {
+                    String parentDocId = path.getPath().get(path.getPath().size() - 2);
+                    parentUri = DocumentsContract.buildDocumentUri(src.authority, parentDocId);
+                }
+            } catch (FileNotFoundException | RemoteException | RuntimeException e) {
+                if (e instanceof DeadObjectException) {
+                    releaseClient(src);
+                }
+            }
+        }
+
+      if (DEBUG) {
+        Log.d(TAG, "Resolved parentUri to " + parentUri);
+      }
+
+        // Check if the file is already at the destination to prevent redundant moves/renames.
+        if (isEnableDragAndDropMoveFromRecentsAndSearch()
+                && parentUri != null
+                && parentUri.equals(dest.derivedUri)) {
+            if (DEBUG) {
+                Log.d(TAG, "ParentUri equals destination uri. Skipping redundant move.");
+            }
+            return;
+        }
+
         // When moving within the same provider, try to use optimized moving.
         // If not supported, then fallback to byte-by-byte copy/move.
-        if (src.authority.equals(dest.authority) && (srcParent != null || mSrcParent != null)) {
+        if (src.authority.equals(dest.authority) && parentUri != null) {
             if ((src.flags & Document.FLAG_SUPPORTS_MOVE) != 0) {
                 try {
-                    if (DocumentsContract.moveDocument(wrap(getClient(src)), src.derivedUri,
-                            srcParent != null ? srcParent.derivedUri : mSrcParent.derivedUri,
-                            dest.derivedUri) != null) {
+                    Uri newUri =
+                            DocumentsContract.moveDocument(
+                                    wrap(getClient(src)),
+                                    src.derivedUri,
+                                    parentUri,
+                                    dest.derivedUri);
+                    if (newUri != null) {
+                        if (FlagUtils.isHomeScreenFileOperationsContentProviderEnabled()
+                                && isTopLevel) {
+                            onFileSucceeded(src.derivedUri, newUri);
+                        }
                         Metrics.logFileOperated(operationType, MetricConsts.OPMODE_PROVIDER);
                         makeOptimizedCopyProgress(src);
                         return;
@@ -179,12 +246,18 @@ final class MoveJob extends CopyJob {
         // conversion, and the source file should not be deleted in such case (as it's a different
         // file).
         if (src.isVirtual()) {
-            throw new ResourceException("Cannot move virtual file %s byte by byte.",
-                    src.derivedUri);
+            if (FlagUtils.isHomeScreenFileOperationsContentProviderEnabled()) {
+                onFileSkipped(src);
+                Metrics.logFileOperated(operationType, MetricConsts.OPMODE_SKIPPED);
+                return;
+            } else {
+                throw new ResourceException(
+                        "Cannot move virtual file %s byte by byte.", src.derivedUri);
+            }
         }
 
         // If we couldn't do an optimized copy...we fall back to vanilla byte copy.
-        byteCopyDocument(src, dest);
+        byteCopyDocument(src, dest, isTopLevel);
 
         // Remove the source document.
         if (!isCanceled()) {

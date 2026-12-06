@@ -17,6 +17,7 @@
 <resources xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="missing_rename_error" msgid="9098952207447981103">"ይህንን እንደገና መሰየም ያስፈልግዎታል"</string>
+    <string name="empty_string_rename_error" msgid="2758796092556148316">"ስም ያስገቡ"</string>
     <string name="hidden_file_rename_warning" msgid="5427365657393208836">"ከስማቸው ፊትለፊት . ያለባቸው ፋይሎች ተደብቀዋል።"</string>
     <string name="rename_invalid_character" msgid="5795828095376129943">"ልክ ያልሆነ ቁምፊ፦ "</string>
     <string name="add_folder_name_error" msgid="6014615052491406810">"የአቃፊ ስም ማከል ያስፈልግዎታል"</string>
@@ -27,8 +28,8 @@
     <string name="summary_consent_title" msgid="649526095415341516"></string>
     <string name="summary_consent_message" msgid="5608129539202973666"></string>
     <string name="summary_consent_ok_button" msgid="7813177426978382632">"አብራ"</string>
-    <string name="summary_consent_cancel_button" msgid="2971058893677958570">"ዳግም አትጠይቀኝ"</string>
-    <string name="summary_consent_remind_later_button" msgid="1499532238918418225">"አሁን አይደለም"</string>
+    <string name="summary_consent_cancel_button" msgid="2040886337024654711">"አይ፣ አመሰግናለሁ"</string>
+    <string name="summary_consent_remind_later_button" msgid="696862535537336103">"በኋላ ላይ እንደገና ጠይቅ"</string>
     <!-- no translation found for launcher_label (799410258349837668) -->
     <skip />
     <string name="title_open" msgid="3165686459158020921">"ክፈት ከ"</string>
@@ -45,7 +46,7 @@
     <string name="menu_save" msgid="5195367497138965168">"አስቀምጥ"</string>
     <string name="menu_share" msgid="4307140947108068356">"አጋራ"</string>
     <string name="menu_delete" msgid="1022254131543256626">"ሰርዝ"</string>
-    <string name="menu_permanently_delete" msgid="7144967435018939304">"ለዘላለም ሰርዝ"</string>
+    <string name="menu_permanently_delete" msgid="981952018203371863">"ይሰርዙ"</string>
     <string name="menu_move_to_trash" msgid="1809017212900920775">"ወደ መጣያ ያንቀሳቅሱ"</string>
     <string name="menu_restore_from_trash" msgid="6335501796145576127">"ወደነበረበት መልስ"</string>
     <string name="menu_select_all" msgid="7600576812185570403">"ሁሉንም ምረጥ"</string>
@@ -62,6 +63,7 @@
     <string name="menu_browse" msgid="6007716414766674967">"ያስሱ"</string>
     <string name="menu_rename" msgid="1883113442688817554">"ዳግም ሰይም"</string>
     <string name="menu_inspect" msgid="7279855349299446224">"መረጃ አግኝ"</string>
+    <string name="menu_preview" msgid="3341023513495462000">"ቅድመ-ዕይታ"</string>
     <string name="menu_show_hidden_files" msgid="5140676344684492769">"የተደበቁ ፋይሎችን አሳይ"</string>
     <string name="menu_hide_hidden_files" msgid="5654495713350153702">"የተደበቁ ፋይሎችን አታሳይ"</string>
     <string name="menu_refresh" msgid="1724946627254685997">"ዓድስ"</string>
@@ -149,6 +151,7 @@
     <string name="no_application_dialog_message" msgid="5444094365658346573">"ምንም የሚደገፉ የተጫኑ መተግበሪያዎች የሉም። ከPlay መደብር አንድ መጫን ይሞክሩ።"</string>
     <string name="no_application_dialog_button" msgid="5317480122655874659">"Play መደብር ላይ ፈልግ"</string>
     <string name="share_via" msgid="8725082736005677161">"በዚህ በኩል ያጋሩ፦"</string>
+    <string name="homescreen_operations_notification_label" msgid="216955963017815961">"በመነሻ ማያ ገጽ ላይ ያሉ ፋይሎች"</string>
     <string name="copy_notification_title" msgid="52256435625098456">"ፋይሎችን በመቅዳት ላይ"</string>
     <string name="compress_notification_title" msgid="6830195148113751021">"ፋይሎችን በመጭመቅ ላይ"</string>
     <string name="zip_notification_title" msgid="2858653527172763548">"ፋይልን ዚፕ በማድረግ ላይ"</string>
@@ -263,11 +266,14 @@
     <string name="job_progress_panel_title" msgid="1640388840961608168">"የፋይል ሂደት"</string>
     <string name="job_progress_panel_dismiss_all" msgid="5858398094668912463">"ሁሉንም አሰናብት"</string>
     <string name="job_progress_item_completed" msgid="3933347715328014840">"ተጠናቅቋል"</string>
+    <string name="job_progress_item_failed" msgid="9045663083185427837">"አልተሳካም"</string>
     <string name="job_progress_item_canceled" msgid="8915289522101993231">"ተሰርዟል"</string>
     <string name="job_progress_item_see_details" msgid="2069387639574541325">"ዝርዝሮችን ይመልከቱ"</string>
     <string name="job_progress_item_byte_progress" msgid="5457665342067136443">"<xliff:g id="CURRENTBYTES">%1$s</xliff:g> ከ<xliff:g id="TOTALBYTES">%2$s</xliff:g>"</string>
     <string name="copy_completed" msgid="3749037014674785400">"ተቀድቷል"</string>
+    <string name="copy_completed_with_skipped" msgid="2074747401321923428">"{count,plural, =1{1 ፋይል ተዘልሎ ቅጂ ተጠናቅቋል።}one{# ፋይል ተዘልሎ ቅጂ ተጠናቅቋል።}other{# ፋይሎች ተዘልለው ቅጂ ተጠናቅቋል።}}"</string>
     <string name="move_completed" msgid="3981250605092729273">"ተዘዋውሯል"</string>
+    <string name="move_completed_with_skipped" msgid="2193540070385616554">"{count,plural, =1{1 ፋይል ተዘልሎ ማንቀሳቀስ ተጠናቅቋል።}one{# ፋይል ተዘልሎ ማንቀሳቀስ ተጠናቅቋል።}other{# ፋይሎች ተዘልለው ማንቀሳቀስ ተጠናቅቋል።}}"</string>
     <string name="delete_completed" msgid="4149401155614626199">"ተሰርዟል"</string>
     <string name="compress_completed" msgid="6522047921428919799">"ዚፕ ተደርጓል"</string>
     <string name="extract_completed" msgid="8824595789915249972">"ወጥቷል"</string>
@@ -280,6 +286,16 @@
     <string name="extract_failed" msgid="8372397499452831323">"ማውጣት አልተቻለም"</string>
     <string name="trash_failed" msgid="4655759218201171408">"ወደ መጣያ መውሰድ አልተቻለም"</string>
     <string name="restore_failed" msgid="1967876571708544126">"ወደነበረበት መመለስ አልተቻለም"</string>
+    <string name="pasted_announcement" msgid="4207907416308911424">"ንጥሎች ተለጥፈዋል"</string>
+    <string name="moved_announcement" msgid="6288639145039009481">"ንጥሎች ተንቀሳቅሰዋል"</string>
+    <string name="deleted_announcement" msgid="9223114041456144122">"ንጥሎች ተሰርዘዋል"</string>
+    <string name="zipped_announcement" msgid="2927367965988919341">"ንጥሎች ዚፕ ተደርገዋል"</string>
+    <string name="extracted_announcement" msgid="2060181752878692274">"ንጥሎች ከማህደር ወጥተዋል።"</string>
+    <string name="paste_failed_announcement" msgid="2596582402385689243">"ንጥሎችን መለጠፍ አልተቻለም"</string>
+    <string name="move_failed_announcement" msgid="1492255379875813662">"ንጥሎችን ማንቀሳቀስ አልተቻለም"</string>
+    <string name="delete_failed_announcement" msgid="8070812303844415565">"ንጥሎችን መሰረዝ አልተቻለም"</string>
+    <string name="zip_failed_announcement" msgid="2489055640343814484">"ንጥሎችን ዚፕ ማድረግ አልተቻለም"</string>
+    <string name="extract_failed_announcement" msgid="7344310239548781802">"ንጥሎችን ማውጣት አልተቻለም"</string>
     <string name="expand_label" msgid="5683357671239615207">"ዘርጋ"</string>
     <string name="collapse_label" msgid="4530974883269531062">"ሰብስብ"</string>
     <string name="open_external_dialog_request" msgid="8173558471322861268">"<xliff:g id="APPNAME"><b>^1</b></xliff:g> በ<xliff:g id="STORAGE"><i>^3</i></xliff:g> ላይ የ<xliff:g id="DIRECTORY"><i>^2</i></xliff:g> ማውጫ መዳረሻ ይሰጠው?"</string>
@@ -297,6 +313,7 @@
     <string name="document_long_click_action" msgid="3789836661597702666">"ምረጥ"</string>
     <string name="selected_document_long_click_action" msgid="666372407184527109">"ጎትት"</string>
     <string name="document_long_click_action_picker" msgid="943888101827856784">"በርካታ ምረጥ"</string>
+    <string name="document_context_menu_action" msgid="24442745128358262">"የተገቢ ሁኔታ ምናሌን ክፈት"</string>
     <plurals name="elements_dragged" formatted="false" msgid="5932571296037626279">
       <item quantity="one"><xliff:g id="COUNT_1">%1$d</xliff:g> ንጥሎች</item>
       <item quantity="other"><xliff:g id="COUNT_1">%1$d</xliff:g> ንጥሎች</item>
@@ -304,6 +321,10 @@
     <string name="delete_forever_dialog_title" msgid="799779565921010957">"ለዘላለም ይሰረዝ?"</string>
     <string name="delete_forever_confirmation_message" msgid="514849549688443881">"{count,plural, =1{«<xliff:g id="NAME">{name}</xliff:g>» ለዘላለም ይሰረዛል። ይህ ሊቀለበስ አይችልም።}one{# ንጥል ለዘላለም ይሰረዛል። ይህ ሊቀለበስ አይችልም።}other{# ንጥሎች ለዘላለም ይሰረዛሉ። ይህ ሊቀለበስ አይችልም።}}"</string>
     <string name="delete_forever_from_trash_confirmation_message" msgid="2152471525710826703">"{count,plural, =1{«<xliff:g id="NAME">{name}</xliff:g>» ለዘላለም ይሰረዛል። ይህ ሊቀለበስ አይችልም።}one{መጣያ ውስጥ ያለ # ንጥል ለዘላለም ይሰረዛል። ይህ ሊቀለበስ አይችልም።}other{መጣያ ውስጥ ያሉ # ንጥሎች ለዘላለም ይሰረዛሉ። ይህ ሊቀለበስ አይችልም።}}"</string>
+    <string name="delete_confirmation_title_non_local_roots" msgid="4495498157364082591">"{count,plural, =1{ንጥል ይሰረዝ?}one{ንጥል ይሰረዝ?}other{ንጥሎች ይሰረዙ?}}"</string>
+    <string name="delete_confirmation_message_non_local_roots" msgid="2436874284470655082">"{count,plural, =1{«<xliff:g id="NAME">{name}</xliff:g>» በተከማችበት ቦታ ላይ በመመሥረት ወደ መጣያ ይወሰዳል ወይም በቋሚነት ይሰረዛል።}one{# ንጥል በተከማችበት ቦታ ላይ በመመሥረት ወደ መጣያ ይወሰዳል ወይም በቋሚነት ይሰረዛል።}other{# ንጥሎች በተከማቹበት ቦታ ላይ በመመሥረት ወደ መጣያ ይወሰዳሉ ወይም በቋሚነት ይሰረዛሉ።}}"</string>
+    <string name="committal_deletion_dialog_action_button" msgid="4629291448726548316">"ለዘላለም ሰርዝ"</string>
+    <string name="non_committal_deletion_dialog_action_button" msgid="7263211436244133340">"ሰርዝ"</string>
     <string name="images_shortcut_label" msgid="2545168016070493574">"ምስሎች"</string>
     <string name="archive_loading_failed" msgid="7243436722828766996">"ለአሰሳ ማህደርን ለመክፈት አልተቻለም። ፋይል አሊያም የተባለሸ ወይም የማይደገፍ ቅርጸት ያለው ነው።"</string>
     <string name="name_conflict" msgid="28407269328862986">"ይህን ስም ያለው ፋይል አስቀድሞ አለ።"</string>
@@ -359,11 +380,15 @@
     <string name="search_bar_clear" msgid="2072000748823434188">"ጽሑፍን አጽዳ"</string>
     <string name="search_location_root_folder" msgid="4280523560213522303">"የስር አቃፊ"</string>
     <string name="search_location_everywhere" msgid="747799487494833887">"ሁሉም ቦታ"</string>
+    <string name="search_location_this_folder" msgid="6458835123175563013">"ይህ አቃፊ"</string>
     <string name="search_last_modified_any_time" msgid="6027501367865939696">"በማንኛውም ጊዜ"</string>
     <string name="search_last_modified_1_day" msgid="7775353928859139915">"ዛሬ"</string>
     <string name="search_last_modified_2_days" msgid="7885735119033678756">"ትላንት"</string>
-    <string name="search_last_modified_7_days" msgid="7634290601544418836">"ባለፈው ሳምንት"</string>
-    <string name="search_last_modified_30_days" msgid="4936787546211708940">"ያለፈው ወር"</string>
+    <string name="search_last_modified_7_days" msgid="2196848438553364656">"ያለፉት 7 ቀናት"</string>
+    <string name="search_last_modified_last_week" msgid="4091781619567116170">"ባለፈው ሳምንት"</string>
+    <string name="search_last_modified_30_days" msgid="1908328924623630931">"ያለፉት 30 ቀናት"</string>
+    <string name="search_last_modified_last_month" msgid="2599783690911771529">"ያለፈው ወር"</string>
+    <string name="search_last_modified_this_year" msgid="7255990517864657031">"በዚህ ዓመት"</string>
     <string name="search_last_modified_365_days" msgid="7147134152974373466">"ያለፈው ዓመት"</string>
     <string name="search_file_type_all" msgid="6613664493134355781">"ሁሉም ዓይነቶች"</string>
     <string name="delete_search_history" msgid="2202015025607694515">"የፍለጋ ታሪክ ይሰርዙ <xliff:g id="TEXT">%1$s</xliff:g>"</string>
@@ -378,6 +403,7 @@
     <string name="peek_no_preview" msgid="8717084152736749464">"ምንም ቅድመ-ዕይታ አይገኝም"</string>
     <string name="peek_metadata_header_title" msgid="6196387248590120756">"ዝርዝሮች"</string>
     <string name="peek_metadata_general_info_title" msgid="5805064715498467299">"አጠቃላይ መረጃ"</string>
+    <string name="peek_metadata_description" msgid="7421899754020596517">"መግለጫ"</string>
     <string name="peek_metadata_size" msgid="2377426288276139988">"መጠን"</string>
     <string name="peek_metadata_type" msgid="1386923517471758392">"ዓይነት"</string>
     <string name="peek_metadata_date_modified" msgid="5403086549396155362">"ቀን ተሻሽሏል"</string>
@@ -385,8 +411,16 @@
     <string name="get_info_unknown_file_type" msgid="7976646447316381912">"ያልታወቀ"</string>
     <string name="a11y_peek_navigation_icon" msgid="6692873662104342476">"የፋይል ቅድመ ዕይታን ይደብቁ"</string>
     <string name="a11y_peek_image_preview" msgid="3917148390186060263">"የ<xliff:g id="FILENAME">%s</xliff:g> ምስል ቅድመ ዕይታ"</string>
+    <string name="a11y_peek_pdf_preview" msgid="8053711864075442979">"የ<xliff:g id="FILENAME">%s</xliff:g> PDF ቅድመ ዕይታ"</string>
+    <string name="a11y_peek_video_preview" msgid="4432201242281529647">"የ<xliff:g id="FILENAME">%s</xliff:g> ቪድዮ ቅድመ ዕይታ"</string>
+    <string name="a11y_peek_web_preview" msgid="4170322062848705260">"የ<xliff:g id="FILENAME">%s</xliff:g> የድር ዕይታ ቅድመ ዕይታ"</string>
+    <string name="a11y_peek_thumbnail_preview" msgid="1886156775171853301">"የ<xliff:g id="FILENAME">%s</xliff:g> ምስል በትንሹ ቅድመ ዕይታ"</string>
+    <string name="a11y_peek_no_preview" msgid="2877599335047126779">"ለ<xliff:g id="FILENAME">%s</xliff:g> ምንም ቅድመ ዕይታ አይገኝም"</string>
     <string name="a11y_peek_hide_info_button" msgid="918293386310947930">"የመረጃ ፓነልን ደብቅ"</string>
     <string name="a11y_peek_show_info_button" msgid="9028075652389911413">"የመረጃ ፓነልን አሳይ"</string>
+    <string name="spacebar_peek_action" msgid="8810914376944019481">"የተመረጠውን ፋይል በቅድመ ዕይታ ለማሳየት የቦታዎች አሞሌውን ይጫኑ"</string>
+    <string name="a11y_action_alternative_separator" msgid="1452394899855625908">"፣ ወይም "</string>
+    <string name="a11y_action_peek" msgid="1105336422573524158">"ፋይልን በቅድመ ዕይታ አሳይ"</string>
     <string name="trash_page_empty_title" msgid="7738038596025884023">"መጣያ ባዶ ነው"</string>
     <string name="empty_trash_banner_message" msgid="2993707579621525486">"ከ30 ቀናት በላይ በመጣያ ያሉ ንጥሎች በራስ-ሰር ይሰረዛሉ"</string>
     <string name="empty_trash_banner_button" msgid="1519946484798771236">"መጣያውን አጽዳ"</string>
@@ -397,4 +431,13 @@
     <string name="file_open_in_trash_dialog_message" msgid="907046525752260366">"{count,plural, =1{ይህን ንጥል ለመድረስ ወደነበረበት ይመልሱት ወይም ከመጣያው ጎትተው ያውጡት}one{ይህን ንጥል ለመድረስ ወደነበረበት ይመልሱት ወይም ከመጣያው ጎትተው ያውጡት}other{እነዚህን ንጥሎች ለመድረስ ወደነበሩበት ይመልሷቸው ወይም ከመጣያው ጎትተው ያውጧቸው}}"</string>
     <string name="file_open_in_trash_dialog_restore_action_button" msgid="3361861500466913305">"ወደነበረበት መልስ"</string>
     <string name="you_are_offline_banner_message" msgid="4188603129472293852">"በአሁኑ ጊዜ ከመስመር ውጭ ነዎት። አንዳንድ ፋይሎች እና ተግባራት አይገኙም። ለሙሉ መዳረሻ ከበይነመረብ ጋር ይገናኙ።"</string>
+    <string name="keyboard_key_enter" msgid="7023277394515935244">"አስገባ"</string>
+    <string name="keyboard_key_backspace" msgid="7465158587538266635">"የኋሊት መደምሰሻ"</string>
+    <string name="dialog_done" msgid="5473319490770279004">"ተከናውኗል"</string>
+    <string name="storage_unmount_success" msgid="3655361784644479550">"<xliff:g id="NAME">%1$s</xliff:g> ደኅንነቱ ተጠብቆ ወጥቷል"</string>
+    <string name="storage_unmount_failure" msgid="9058420973958042506">"ደኅንነቱ እንደተጠበቀ <xliff:g id="NAME">%1$s</xliff:g>ን ማስወጣት አልተቻልም"</string>
+    <string name="confirm_eject_title" msgid="8230219073325113862">"የማከማቻ መሣሪያ ይውጣ?"</string>
+    <string name="confirm_eject_body" msgid="7827598289578799833">"ይህ መሣሪያ ጥቅም ላይ እየዋለ ነው። እሱን ማስወጣት የውሂብ መጥፋት ሊያስከትል ይችላል።"</string>
+    <string name="storage_device_disconnected" msgid="537489103119188771">"የማከማቻ መሣሪያ ግንኙነት ተቋርጧል"</string>
+    <string name="unmountable_root_summary" msgid="3357638365463568646">"ይህ መሣሪያ አይደገፍም"</string>
 </resources>

@@ -24,6 +24,7 @@ import android.platform.test.annotations.DisableFlags
 import android.platform.test.annotations.EnableFlags
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document.MIME_TYPE_DIR
+import android.text.format.Formatter
 import android.util.Log
 import android.view.View.GONE
 import android.view.View.VISIBLE
@@ -116,7 +117,8 @@ class ListDocumentHolderTest {
         assertThat(view).isNotNull()
         assertThat(view.visibility).isEqualTo(VISIBLE)
         val time = Shared.formatTime(context, doc.lastModified)
-        assertThat(view.text.toString()).isEqualTo("$time, 2.00 kB, type_label")
+        val size = Formatter.formatFileSize(context, doc.size)
+        assertThat(view.text.toString()).isEqualTo("$time, $size, type_label")
         val details = holder.itemView.findViewById<LinearLayout>(getRes(R.id.line2))
         assertThat(details.visibility).isEqualTo(VISIBLE)
     }
@@ -138,7 +140,8 @@ class ListDocumentHolderTest {
         assertThat(view).isNotNull()
         assertThat(view.visibility).isEqualTo(VISIBLE)
         val time = Shared.formatTime(context, doc.lastModified)
-        assertThat(view.text.toString()).isEqualTo("2.00 kB • $time")
+        val size = Formatter.formatFileSize(context, doc.size)
+        assertThat(view.text.toString()).isEqualTo("$size • $time")
         val details = holder.itemView.findViewById<LinearLayout>(getRes(R.id.line2))
         assertThat(details.visibility).isEqualTo(VISIBLE)
     }
@@ -159,7 +162,8 @@ class ListDocumentHolderTest {
         val view = holder.itemView.findViewById<TextView>(getRes(R.id.metadata))
         assertThat(view).isNotNull()
         assertThat(view.visibility).isEqualTo(VISIBLE)
-        assertThat(view.text.toString()).isEqualTo("2.00 kB, type_label")
+        val size = Formatter.formatFileSize(context, doc.size)
+        assertThat(view.text.toString()).isEqualTo("$size, type_label")
         val details = holder.itemView.findViewById<LinearLayout>(getRes(R.id.line2))
         assertThat(details.visibility).isEqualTo(VISIBLE)
     }
@@ -180,7 +184,8 @@ class ListDocumentHolderTest {
         val view = holder.itemView.findViewById<TextView>(getRes(R.id.metadata))
         assertThat(view).isNotNull()
         assertThat(view.visibility).isEqualTo(VISIBLE)
-        assertThat(view.text.toString()).isEqualTo("2.00 kB")
+        val size = Formatter.formatFileSize(context, doc.size)
+        assertThat(view.text.toString()).isEqualTo("$size")
         val details = holder.itemView.findViewById<LinearLayout>(getRes(R.id.line2))
         assertThat(details.visibility).isEqualTo(VISIBLE)
     }
@@ -288,7 +293,8 @@ class ListDocumentHolderTest {
         assertThat(view).isNotNull()
         assertThat(view.visibility).isEqualTo(VISIBLE)
         val time = Shared.formatTime(context, doc.lastModified)
-        assertThat(view.text.toString()).isEqualTo("$summary • 2.00 kB • $time")
+        val size = Formatter.formatFileSize(context, doc.size)
+        assertThat(view.text.toString()).isEqualTo("$summary • $size • $time")
         val details = holder.itemView.findViewById<LinearLayout>(getRes(R.id.line2))
         assertThat(details.visibility).isEqualTo(VISIBLE)
     }

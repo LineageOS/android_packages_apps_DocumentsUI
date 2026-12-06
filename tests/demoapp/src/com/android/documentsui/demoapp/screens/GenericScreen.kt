@@ -16,99 +16,91 @@
 
 package com.android.documentsui.demoapp.screens
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import android.widget.Toast
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.android.documentsui.demoapp.DemoAppViewModel
 import com.android.documentsui.demoapp.R
+import com.android.documentsui.demoapp.components.BaseProviderScreen
 import com.android.documentsui.demoapp.components.NoteSection
-import com.android.documentsui.demoapp.components.ResultSection
-import com.android.documentsui.demoapp.components.TodoSection
 import com.android.documentsui.demoapp.models.PickerState
-import com.android.documentsui.demoapp.models.PickerStateSaver
+import com.android.documentsui.demoapp.utils.getFileMetadata
+import com.android.documentsui.demoapp.utils.launchSafely
 import com.android.documentsui.demoapp.utils.rememberCreateDocumentLauncher
-import com.android.documentsui.demoapp.utils.rememberDocumentLauncher
+import com.android.documentsui.demoapp.utils.rememberProviderDocumentLauncher
 
-/**
- * A screen that demonstrates generic document picker actions.
- *
- * This screen shows standard system picker interactions like `ACTION_OPEN_DOCUMENT` and
- * `ACTION_CREATE_DOCUMENT` without targeting specific providers.
- *
- * @param modifier Modifier to be applied to the layout.
- */
+/** A screen that demonstrates generic document picker actions. */
 @Composable
-fun GenericScreen(modifier: Modifier = Modifier) {
+fun GenericScreen(modifier: Modifier = Modifier, viewModel: DemoAppViewModel = viewModel()) {
     val context = LocalContext.current
-    var pickerState by
-        rememberSaveable(stateSaver = PickerStateSaver) { mutableStateOf(PickerState.Idle) }
 
-    val openDocumentLauncher = rememberDocumentLauncher { state -> pickerState = state }
-    val createDocumentLauncher = rememberCreateDocumentLauncher { state -> pickerState = state }
+    val openDocumentLauncher =
+        rememberProviderDocumentLauncher(
+            tabKey = DemoAppViewModel.KEY_GENERIC,
+            viewModel = viewModel,
+        )
 
-    Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        NoteSection(stringResource(R.string.note_generic))
-
-        TodoSection(stringResource(R.string.todo_config_options))
-
-        Button(
-            onClick = {
-                val intent =
-                    Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "*/*"
-                    }
-                try {
-                    openDocumentLauncher.launch(intent)
-                } catch (e: ActivityNotFoundException) {
-                    pickerState =
-                        PickerState.Error(
-                            "${context.getString(R.string.error_no_activity)}\n${e.message}"
-                        )
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.btn_open_doc_generic))
+    val createDocumentLauncher = rememberCreateDocumentLauncher { state ->
+        if (state is PickerState.Created && state.uri != null) {
+            val metadata = getFileMetadata(context, state.uri)
+            viewModel.updateTabState(DemoAppViewModel.KEY_GENERIC) {
+                it.copy(currentFile = metadata)
+            }
+            Toast.makeText(context, "File Created", Toast.LENGTH_SHORT).show()
         }
-
-        Button(
-            onClick = {
-                val intent =
-                    Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TITLE, "demo_file.txt")
-                    }
-                try {
-                    createDocumentLauncher.launch(intent)
-                } catch (e: ActivityNotFoundException) {
-                    pickerState =
-                        PickerState.Error(
-                            "${context.getString(R.string.error_no_activity)}\n${e.message}"
-                        )
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.btn_create_doc))
-        }
-
-        ResultSection(pickerState)
     }
+
+    BaseProviderScreen(
+        tabKey = DemoAppViewModel.KEY_GENERIC,
+        viewModel = viewModel,
+        note = { NoteSection(stringResource(R.string.note_generic)) },
+        actions = {
+            Button(
+                onClick = {
+                    val intent =
+                        Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type =
+                                if (viewModel.customMimeType.value.isNotEmpty())
+                                    viewModel.customMimeType.value
+                                else viewModel.mimeType.value
+                        }
+                    openDocumentLauncher.launchSafely(context, intent)
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.btn_open_doc_generic))
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Button(
+                onClick = {
+                    val intent =
+                        Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type =
+                                if (viewModel.customMimeType.value.isNotEmpty())
+                                    viewModel.customMimeType.value
+                                else viewModel.mimeType.value
+                            putExtra(Intent.EXTRA_TITLE, "demo_file")
+                        }
+                    createDocumentLauncher.launchSafely(context, intent)
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.btn_create_doc))
+            }
+        },
+    )
 }

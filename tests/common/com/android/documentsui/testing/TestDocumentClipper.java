@@ -20,8 +20,10 @@ import android.content.ClipData;
 import android.net.Uri;
 import android.util.Pair;
 
+import androidx.annotation.Nullable;
 import androidx.recyclerview.selection.Selection;
 
+import com.android.documentsui.DocumentsAccess;
 import com.android.documentsui.base.DocumentInfo;
 import com.android.documentsui.base.DocumentStack;
 import com.android.documentsui.clipping.DocumentClipper;
@@ -39,6 +41,7 @@ public class TestDocumentClipper implements DocumentClipper {
     public ClipData primaryClip;
 
     public final TestEventHandler<List<Uri>> clipForCut = new TestEventHandler<>();
+    public final TestEventHandler<DocumentInfo> clipForCutParent = new TestEventHandler<>();
     public final TestEventHandler<List<Uri>> clipForCopy = new TestEventHandler<>();
 
     public final TestEventListener<Pair<DocumentStack, ClipData>> copyFromClip =
@@ -75,7 +78,10 @@ public class TestDocumentClipper implements DocumentClipper {
     }
 
     @Override
-    public void clipDocumentsForCopy(Function<String, Uri> uriBuilder, Selection<String> selection) {
+    public void clipDocumentsForCopy(
+            Function<String, Uri> uriBuilder,
+            Selection<String> selection,
+            String supportedDestinationAuthority) {
         List<Uri> uris = new ArrayList<>(selection.size());
         for (String id : selection) {
             uris.add(uriBuilder.apply(id));
@@ -88,42 +94,60 @@ public class TestDocumentClipper implements DocumentClipper {
     public void clipDocumentsForCut(
             Function<String, Uri> uriBuilder,
             Selection<String> selection,
-            DocumentInfo parent,
-            boolean isFromRecents) {
+            @Nullable DocumentInfo parent,
+            boolean isFromRecents,
+            String supportedDestinationAuthority) {
         List<Uri> uris = new ArrayList<>(selection.size());
         for (String id : selection) {
             uris.add(uriBuilder.apply(id));
         }
 
         clipForCut.accept(uris);
+        clipForCutParent.accept(parent);
     }
 
     @Override
-    public void copyFromClipboard(DocumentInfo destination, DocumentStack docStack,
+    public void copyFromClipboard(
+            DocumentInfo destination,
+            DocumentStack docStack,
+            DocumentsAccess docsAccess,
             Callback callback) {
         copyFromClip.accept(Pair.create(new DocumentStack(docStack, destination), primaryClip));
     }
 
     @Override
-    public void copyFromClipboard(DocumentStack docStack, Callback callback) {
+    public void copyFromClipboard(
+            DocumentStack docStack, DocumentsAccess docsAccess, Callback callback) {
         copyFromClip.accept(Pair.create(docStack, primaryClip));
     }
 
     @Override
-    public void copyFromClipData(DocumentInfo destination, DocumentStack docStack,
-            ClipData clipData, Callback callback) {
+    public void copyFromClipData(
+            DocumentInfo destination,
+            DocumentStack docStack,
+            ClipData clipData,
+            DocumentsAccess docsAccess,
+            Callback callback) {
         copyFromClip.accept(Pair.create(new DocumentStack(docStack, destination), clipData));
     }
 
     @Override
-    public void copyFromClipData(DocumentStack dstStack, ClipData clipData,
-            @OpType int opType, Callback callback) {
+    public void copyFromClipData(
+            DocumentStack dstStack,
+            ClipData clipData,
+            @OpType int opType,
+            DocumentsAccess docsAccess,
+            Callback callback) {
         copyFromClip.accept(Pair.create(dstStack, clipData));
         this.opType.accept(opType);
     }
 
     @Override
-    public void copyFromClipData(DocumentStack docStack, ClipData clipData, Callback callback) {
+    public void copyFromClipData(
+            DocumentStack docStack,
+            ClipData clipData,
+            DocumentsAccess docsAccess,
+            Callback callback) {
         copyFromClip.accept(Pair.create(docStack, clipData));
     }
 

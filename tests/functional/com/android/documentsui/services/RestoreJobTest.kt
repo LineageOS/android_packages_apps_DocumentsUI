@@ -22,22 +22,19 @@ import android.app.Notification.EXTRA_TITLE
 import android.net.Uri
 import android.os.Build
 import android.platform.test.annotations.EnableFlags
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
-import android.provider.Flags.FLAG_ENABLE_DOCUMENTS_TRASH_API
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
 import com.android.documentsui.TrashDocumentHelper
 import com.android.documentsui.base.DocumentStack
 import com.android.documentsui.flags.Flags
+import com.android.documentsui.R
 import com.android.documentsui.rules.OverrideFlagsRule
 import com.android.documentsui.services.FileOperationService.OPERATION_RESTORE
 import com.android.documentsui.testing.DocsProviders
 import com.android.documentsui.testing.TestProvidersAccess
-import com.android.documentsui.util.VersionUtils
 import com.google.common.truth.Truth.assertThat
-import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -56,20 +53,12 @@ import org.junit.Test
  * directories (<parent_1>, <parent_2>) inside ".trash-storage" are then removed.
  */
 @MediumTest
-@RequiresFlagsEnabled(FLAG_ENABLE_DOCUMENTS_TRASH_API)
 @EnableFlags(Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO)
-@SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+@SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
 internal class RestoreJobTest : AbstractJobTest<TrashJob>() {
     @get:Rule val setFlags = OverrideFlagsRule()
 
     @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
-
-    override fun setUp() {
-        // TODO(b/457843307): Verify after the SDK is finalized. This test depends on StubProvider,
-        //  which currently encounters a NoSuchMethodError when the platform flag is used.
-        assumeTrue(VersionUtils.isGreaterThanB())
-        super.setUp()
-    }
 
     /**
      * Tests the restoration of a single file. Verifies that the file is moved to its original path
@@ -242,7 +231,8 @@ internal class RestoreJobTest : AbstractJobTest<TrashJob>() {
         with(job.failureNotification) {
             assertThat(category).isEqualTo(CATEGORY_ERROR)
             with(extras) {
-                assertThat(getCharSequence(EXTRA_TITLE)).isEqualTo("Couldn’t restore 1 file")
+                assertThat(getCharSequence(EXTRA_TITLE))
+                    .isEqualTo(getFailureNotificationTitle(R.string.restore_error_2, 1))
                 assertThat(getCharSequence(EXTRA_TEXT)).isEqualTo("Tap to view details")
             }
         }
@@ -284,7 +274,8 @@ internal class RestoreJobTest : AbstractJobTest<TrashJob>() {
         with(job.failureNotification) {
             assertThat(category).isEqualTo(CATEGORY_ERROR)
             with(extras) {
-                assertThat(getCharSequence(EXTRA_TITLE)).isEqualTo("Couldn’t restore 1 file")
+                assertThat(getCharSequence(EXTRA_TITLE))
+                    .isEqualTo(getFailureNotificationTitle(R.string.restore_error_2, 1))
                 assertThat(getCharSequence(EXTRA_TEXT)).isEqualTo("Tap to view details")
             }
         }
@@ -333,7 +324,8 @@ internal class RestoreJobTest : AbstractJobTest<TrashJob>() {
         with(job.failureNotification) {
             assertThat(category).isEqualTo(CATEGORY_ERROR)
             with(extras) {
-                assertThat(getCharSequence(EXTRA_TITLE)).isEqualTo("Couldn’t restore 1 file")
+                assertThat(getCharSequence(EXTRA_TITLE))
+                    .isEqualTo(getFailureNotificationTitle(R.string.restore_error_2, 1))
                 assertThat(getCharSequence(EXTRA_TEXT)).isEqualTo("Tap to view details")
             }
         }

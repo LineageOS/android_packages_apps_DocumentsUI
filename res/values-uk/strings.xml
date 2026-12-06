@@ -17,6 +17,7 @@
 <resources xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="missing_rename_error" msgid="9098952207447981103">"Змініть цю назву"</string>
+    <string name="empty_string_rename_error" msgid="2758796092556148316">"Введіть назву"</string>
     <string name="hidden_file_rename_warning" msgid="5427365657393208836">"Файли з крапкою (.) на початку назви приховано"</string>
     <string name="rename_invalid_character" msgid="5795828095376129943">"Недійсний символ: "</string>
     <string name="add_folder_name_error" msgid="6014615052491406810">"Додайте назву папки"</string>
@@ -27,8 +28,8 @@
     <string name="summary_consent_title" msgid="649526095415341516"></string>
     <string name="summary_consent_message" msgid="5608129539202973666"></string>
     <string name="summary_consent_ok_button" msgid="7813177426978382632">"Увімкнути"</string>
-    <string name="summary_consent_cancel_button" msgid="2971058893677958570">"Більше не запитувати"</string>
-    <string name="summary_consent_remind_later_button" msgid="1499532238918418225">"Не зараз"</string>
+    <string name="summary_consent_cancel_button" msgid="2040886337024654711">"Ні, дякую"</string>
+    <string name="summary_consent_remind_later_button" msgid="696862535537336103">"Запитати пізніше"</string>
     <!-- no translation found for launcher_label (799410258349837668) -->
     <skip />
     <string name="title_open" msgid="3165686459158020921">"Відкрити"</string>
@@ -45,7 +46,7 @@
     <string name="menu_save" msgid="5195367497138965168">"Зберегти"</string>
     <string name="menu_share" msgid="4307140947108068356">"Надіслати"</string>
     <string name="menu_delete" msgid="1022254131543256626">"Видалити"</string>
-    <string name="menu_permanently_delete" msgid="7144967435018939304">"Видалити назавжди"</string>
+    <string name="menu_permanently_delete" msgid="981952018203371863">"Видалити"</string>
     <string name="menu_move_to_trash" msgid="1809017212900920775">"Перемістити в кошик"</string>
     <string name="menu_restore_from_trash" msgid="6335501796145576127">"Відновити"</string>
     <string name="menu_select_all" msgid="7600576812185570403">"Вибрати все"</string>
@@ -62,6 +63,7 @@
     <string name="menu_browse" msgid="6007716414766674967">"Переглянути"</string>
     <string name="menu_rename" msgid="1883113442688817554">"Перейменувати"</string>
     <string name="menu_inspect" msgid="7279855349299446224">"Переглянути інформацію"</string>
+    <string name="menu_preview" msgid="3341023513495462000">"Переглянути"</string>
     <string name="menu_show_hidden_files" msgid="5140676344684492769">"Показувати приховані файли"</string>
     <string name="menu_hide_hidden_files" msgid="5654495713350153702">"Не показувати приховані файли"</string>
     <string name="menu_refresh" msgid="1724946627254685997">"Оновити"</string>
@@ -149,6 +151,7 @@
     <string name="no_application_dialog_message" msgid="5444094365658346573">"Немає підтримуваних додатків. Спробуйте завантажити додаток із Play Маркету."</string>
     <string name="no_application_dialog_button" msgid="5317480122655874659">"Пошук у Play Маркеті"</string>
     <string name="share_via" msgid="8725082736005677161">"Надіслати через"</string>
+    <string name="homescreen_operations_notification_label" msgid="216955963017815961">"Файли на головному екрані"</string>
     <string name="copy_notification_title" msgid="52256435625098456">"Копіювання файлів"</string>
     <string name="compress_notification_title" msgid="6830195148113751021">"Файли стискаються"</string>
     <string name="zip_notification_title" msgid="2858653527172763548">"Архівування файлів"</string>
@@ -285,11 +288,14 @@
     <string name="job_progress_panel_title" msgid="1640388840961608168">"Перебіг виконання операцій із файлом"</string>
     <string name="job_progress_panel_dismiss_all" msgid="5858398094668912463">"Закрити всі"</string>
     <string name="job_progress_item_completed" msgid="3933347715328014840">"Завершено"</string>
+    <string name="job_progress_item_failed" msgid="9045663083185427837">"Помилка"</string>
     <string name="job_progress_item_canceled" msgid="8915289522101993231">"Скасовано"</string>
     <string name="job_progress_item_see_details" msgid="2069387639574541325">"Докладніше"</string>
     <string name="job_progress_item_byte_progress" msgid="5457665342067136443">"<xliff:g id="CURRENTBYTES">%1$s</xliff:g> з <xliff:g id="TOTALBYTES">%2$s</xliff:g>"</string>
     <string name="copy_completed" msgid="3749037014674785400">"Скопійовано"</string>
+    <string name="copy_completed_with_skipped" msgid="2074747401321923428">"{count,plural, =1{Копіювання завершено. Пропущено 1 файл.}one{Копіювання завершено. Пропущено # файл.}few{Копіювання завершено. Пропущено # файли.}many{Копіювання завершено. Пропущено # файлів.}other{Копіювання завершено. Пропущено # файлу.}}"</string>
     <string name="move_completed" msgid="3981250605092729273">"Переміщено"</string>
+    <string name="move_completed_with_skipped" msgid="2193540070385616554">"{count,plural, =1{Переміщення завершено. Пропущено 1 файл.}one{Переміщення завершено. Пропущено # файл.}few{Переміщення завершено. Пропущено # файли.}many{Переміщення завершено. Пропущено # файлів.}other{Переміщення завершено. Пропущено # файлу.}}"</string>
     <string name="delete_completed" msgid="4149401155614626199">"Видалено"</string>
     <string name="compress_completed" msgid="6522047921428919799">"Заархівовано"</string>
     <string name="extract_completed" msgid="8824595789915249972">"Видобуто"</string>
@@ -302,6 +308,16 @@
     <string name="extract_failed" msgid="8372397499452831323">"Не вдалося розпакувати"</string>
     <string name="trash_failed" msgid="4655759218201171408">"Не переміщено в кошик"</string>
     <string name="restore_failed" msgid="1967876571708544126">"Не вдалося відновити"</string>
+    <string name="pasted_announcement" msgid="4207907416308911424">"Об’єкти вставлено"</string>
+    <string name="moved_announcement" msgid="6288639145039009481">"Об’єкти переміщено"</string>
+    <string name="deleted_announcement" msgid="9223114041456144122">"Об’єкти видалено"</string>
+    <string name="zipped_announcement" msgid="2927367965988919341">"Об’єкти заархівовано"</string>
+    <string name="extracted_announcement" msgid="2060181752878692274">"Об’єкти розпаковано"</string>
+    <string name="paste_failed_announcement" msgid="2596582402385689243">"Не вдалося вставити об’єкти"</string>
+    <string name="move_failed_announcement" msgid="1492255379875813662">"Не вдалося перемістити об’єкти"</string>
+    <string name="delete_failed_announcement" msgid="8070812303844415565">"Не вдалося видалити об’єкти"</string>
+    <string name="zip_failed_announcement" msgid="2489055640343814484">"Не вдалося заархівувати об’єкти"</string>
+    <string name="extract_failed_announcement" msgid="7344310239548781802">"Не вдалося розпакувати об’єкти"</string>
     <string name="expand_label" msgid="5683357671239615207">"Розгорнути"</string>
     <string name="collapse_label" msgid="4530974883269531062">"Згорнути"</string>
     <string name="open_external_dialog_request" msgid="8173558471322861268">"Надати додатку <xliff:g id="APPNAME"><b>^1</b></xliff:g> доступ до каталогу \"<xliff:g id="DIRECTORY"><i>^2</i></xliff:g>\" на пристрої пам’яті <xliff:g id="STORAGE"><i>^3</i></xliff:g>?"</string>
@@ -321,6 +337,7 @@
     <string name="document_long_click_action" msgid="3789836661597702666">"вибрати"</string>
     <string name="selected_document_long_click_action" msgid="666372407184527109">"перетягнути"</string>
     <string name="document_long_click_action_picker" msgid="943888101827856784">"вибрати кілька об’єктів"</string>
+    <string name="document_context_menu_action" msgid="24442745128358262">"Відкрити контекстне меню"</string>
     <plurals name="elements_dragged" formatted="false" msgid="5932571296037626279">
       <item quantity="one"><xliff:g id="COUNT_1">%1$d</xliff:g> елемент</item>
       <item quantity="few"><xliff:g id="COUNT_1">%1$d</xliff:g> елементи</item>
@@ -330,6 +347,10 @@
     <string name="delete_forever_dialog_title" msgid="799779565921010957">"Видалити назавжди?"</string>
     <string name="delete_forever_confirmation_message" msgid="514849549688443881">"{count,plural, =1{Файл \"<xliff:g id="NAME">{name}</xliff:g>\" буде видалено назавжди. Цю дію не можна скасувати.}one{# файл буде видалено назавжди. Цю дію не можна скасувати.}few{# файли буде видалено назавжди. Цю дію не можна скасувати.}many{# файлів буде видалено назавжди. Цю дію не можна скасувати.}other{# файлу буде видалено назавжди. Цю дію не можна скасувати.}}"</string>
     <string name="delete_forever_from_trash_confirmation_message" msgid="2152471525710826703">"{count,plural, =1{Файл \"<xliff:g id="NAME">{name}</xliff:g>\" буде видалено назавжди. Цю дію не можна скасувати.}one{# файл у кошику буде видалено назавжди. Цю дію не можна скасувати.}few{# файли в кошику буде видалено назавжди. Цю дію не можна скасувати.}many{# файлів у кошику буде видалено назавжди. Цю дію не можна скасувати.}other{# файлу в кошику буде видалено назавжди. Цю дію не можна скасувати.}}"</string>
+    <string name="delete_confirmation_title_non_local_roots" msgid="4495498157364082591">"{count,plural, =1{Видалити файл?}one{Видалити файли?}few{Видалити файли?}many{Видалити файли?}other{Видалити файли?}}"</string>
+    <string name="delete_confirmation_message_non_local_roots" msgid="2436874284470655082">"{count,plural, =1{Файл \"<xliff:g id="NAME">{name}</xliff:g>\" буде переміщено в кошик або видалено назавжди (залежно від місця зберігання).}one{# файл буде переміщено в кошик або видалено назавжди (залежно від місця зберігання).}few{# файли буде переміщено в кошик або видалено назавжди (залежно від місця зберігання).}many{# файлів буде переміщено в кошик або видалено назавжди (залежно від місця зберігання).}other{# файлу буде переміщено в кошик або видалено назавжди (залежно від місця зберігання).}}"</string>
+    <string name="committal_deletion_dialog_action_button" msgid="4629291448726548316">"Видалити назавжди"</string>
+    <string name="non_committal_deletion_dialog_action_button" msgid="7263211436244133340">"Видалити"</string>
     <string name="images_shortcut_label" msgid="2545168016070493574">"Зображення"</string>
     <string name="archive_loading_failed" msgid="7243436722828766996">"Не вдається відкрити архів для перегляду. Файл пошкоджено або має непідтримуваний формат."</string>
     <string name="name_conflict" msgid="28407269328862986">"Файл із такою назвою вже існує."</string>
@@ -387,11 +408,15 @@
     <string name="search_bar_clear" msgid="2072000748823434188">"Видалити текст"</string>
     <string name="search_location_root_folder" msgid="4280523560213522303">"Коренева папка"</string>
     <string name="search_location_everywhere" msgid="747799487494833887">"Усюди"</string>
+    <string name="search_location_this_folder" msgid="6458835123175563013">"Ця папка"</string>
     <string name="search_last_modified_any_time" msgid="6027501367865939696">"Будь-коли"</string>
     <string name="search_last_modified_1_day" msgid="7775353928859139915">"Сьогодні"</string>
     <string name="search_last_modified_2_days" msgid="7885735119033678756">"Учора"</string>
-    <string name="search_last_modified_7_days" msgid="7634290601544418836">"Минулий тиждень"</string>
-    <string name="search_last_modified_30_days" msgid="4936787546211708940">"Минулий місяць"</string>
+    <string name="search_last_modified_7_days" msgid="2196848438553364656">"Останні 7 днів"</string>
+    <string name="search_last_modified_last_week" msgid="4091781619567116170">"Минулий тиждень"</string>
+    <string name="search_last_modified_30_days" msgid="1908328924623630931">"Останні 30 днів"</string>
+    <string name="search_last_modified_last_month" msgid="2599783690911771529">"Минулий місяць"</string>
+    <string name="search_last_modified_this_year" msgid="7255990517864657031">"Цей рік"</string>
     <string name="search_last_modified_365_days" msgid="7147134152974373466">"Минулий рік"</string>
     <string name="search_file_type_all" msgid="6613664493134355781">"Усі типи"</string>
     <string name="delete_search_history" msgid="2202015025607694515">"Видалити історію пошуку (<xliff:g id="TEXT">%1$s</xliff:g>)"</string>
@@ -406,6 +431,7 @@
     <string name="peek_no_preview" msgid="8717084152736749464">"Попередній перегляд недоступний"</string>
     <string name="peek_metadata_header_title" msgid="6196387248590120756">"Деталі"</string>
     <string name="peek_metadata_general_info_title" msgid="5805064715498467299">"Загальна інформація"</string>
+    <string name="peek_metadata_description" msgid="7421899754020596517">"Опис"</string>
     <string name="peek_metadata_size" msgid="2377426288276139988">"Розмір"</string>
     <string name="peek_metadata_type" msgid="1386923517471758392">"Тип"</string>
     <string name="peek_metadata_date_modified" msgid="5403086549396155362">"Дата зміни"</string>
@@ -413,8 +439,16 @@
     <string name="get_info_unknown_file_type" msgid="7976646447316381912">"Невідомо"</string>
     <string name="a11y_peek_navigation_icon" msgid="6692873662104342476">"Сховати попередній перегляд файлу"</string>
     <string name="a11y_peek_image_preview" msgid="3917148390186060263">"Попередній перегляд зображення \"<xliff:g id="FILENAME">%s</xliff:g>\""</string>
+    <string name="a11y_peek_pdf_preview" msgid="8053711864075442979">"Попередній перегляд PDF-файлу <xliff:g id="FILENAME">%s</xliff:g>"</string>
+    <string name="a11y_peek_video_preview" msgid="4432201242281529647">"Попередній перегляд відео \"<xliff:g id="FILENAME">%s</xliff:g>\""</string>
+    <string name="a11y_peek_web_preview" msgid="4170322062848705260">"Попередній перегляд вебсторінки \"<xliff:g id="FILENAME">%s</xliff:g>\""</string>
+    <string name="a11y_peek_thumbnail_preview" msgid="1886156775171853301">"Попередній перегляд обкладинки \"<xliff:g id="FILENAME">%s</xliff:g>\""</string>
+    <string name="a11y_peek_no_preview" msgid="2877599335047126779">"Попередній перегляд недоступний для файлу \"<xliff:g id="FILENAME">%s</xliff:g>\""</string>
     <string name="a11y_peek_hide_info_button" msgid="918293386310947930">"Приховати панель з інформацією"</string>
     <string name="a11y_peek_show_info_button" msgid="9028075652389911413">"Показати панель з інформацією"</string>
+    <string name="spacebar_peek_action" msgid="8810914376944019481">"натисніть пробіл, щоб переглянути вибраний файл"</string>
+    <string name="a11y_action_alternative_separator" msgid="1452394899855625908">", або "</string>
+    <string name="a11y_action_peek" msgid="1105336422573524158">"Переглянути файл"</string>
     <string name="trash_page_empty_title" msgid="7738038596025884023">"Кошик пустий"</string>
     <string name="empty_trash_banner_message" msgid="2993707579621525486">"Файли, які зберігаються в кошику більше ніж 30 днів, видаляються автоматично"</string>
     <string name="empty_trash_banner_button" msgid="1519946484798771236">"Очистити кошик"</string>
@@ -425,4 +459,13 @@
     <string name="file_open_in_trash_dialog_message" msgid="907046525752260366">"{count,plural, =1{Щоб отримати доступ до цього об’єкта, відновіть його або перетягніть із кошика}one{Щоб отримати доступ до цих об’єктів, відновіть їх або перетягніть із кошика}few{Щоб отримати доступ до цих об’єктів, відновіть їх або перетягніть із кошика}many{Щоб отримати доступ до цих об’єктів, відновіть їх або перетягніть із кошика}other{Щоб отримати доступ до цих об’єктів, відновіть їх або перетягніть із кошика}}"</string>
     <string name="file_open_in_trash_dialog_restore_action_button" msgid="3361861500466913305">"Відновити"</string>
     <string name="you_are_offline_banner_message" msgid="4188603129472293852">"Ви зараз не в мережі. Деякі файли й функції недоступні. Щоб отримати повний доступ, підключіться до Інтернету."</string>
+    <string name="keyboard_key_enter" msgid="7023277394515935244">"Enter"</string>
+    <string name="keyboard_key_backspace" msgid="7465158587538266635">"Backspace"</string>
+    <string name="dialog_done" msgid="5473319490770279004">"Готово"</string>
+    <string name="storage_unmount_success" msgid="3655361784644479550">"Пристрій \"<xliff:g id="NAME">%1$s</xliff:g>\" безпечно вийнято"</string>
+    <string name="storage_unmount_failure" msgid="9058420973958042506">"Не вдалося безпечно вийняти пристрій \"<xliff:g id="NAME">%1$s</xliff:g>\""</string>
+    <string name="confirm_eject_title" msgid="8230219073325113862">"Вийняти носій?"</string>
+    <string name="confirm_eject_body" msgid="7827598289578799833">"Цей пристрій використовується. Якщо вилучити його, дані може бути втрачено."</string>
+    <string name="storage_device_disconnected" msgid="537489103119188771">"Носій від’єднано"</string>
+    <string name="unmountable_root_summary" msgid="3357638365463568646">"Цей пристрій не підтримується"</string>
 </resources>

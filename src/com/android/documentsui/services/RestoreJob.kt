@@ -75,13 +75,14 @@ class RestoreJob(
     }
 
     override fun getProgressNotification(): Notification {
-        mProgressBuilder.setProgress(mResourceUris.itemCount, mDocsProcessed, false)
+        val builder = progressBuilder
+        builder.setProgress(mResourceUris.itemCount, mDocsProcessed, false)
         val format = service.getString(R.string.restore_from_trash_progress)
-        mProgressBuilder.setSubText(String.format(format, mDocsProcessed, mResourceUris.itemCount))
+        builder.setSubText(String.format(format, mDocsProcessed, mResourceUris.itemCount))
 
-        mProgressBuilder.setContentText(null)
+        builder.setContentText(null)
 
-        return mProgressBuilder.build()
+        return builder.build()
     }
 
     override fun getFailureNotification(): Notification {
@@ -102,6 +103,8 @@ class RestoreJob(
             failedDocs,
             failedUris,
             failedPaths,
+            createdSourceUris,
+            createdUris,
         )
     }
 

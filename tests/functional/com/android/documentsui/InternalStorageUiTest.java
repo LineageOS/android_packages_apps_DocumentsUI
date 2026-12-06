@@ -80,8 +80,6 @@ public class InternalStorageUiTest extends ActivityTestJunit4<FilesActivity> {
     public void testRenameFile() throws Exception {
         createTestFiles();
 
-        var originalFile = bots.directory.findDocument(fileName);
-
         bots.directory.selectDocument(fileName, 1);
         device.waitForIdle();
 
@@ -90,10 +88,10 @@ public class InternalStorageUiTest extends ActivityTestJunit4<FilesActivity> {
         bots.main.setDialogText(newFileName);
         device.waitForIdle();
 
-        bots.keyboard.pressEnter();
+        bots.keyboard.pressImeActionButtonOnEditText();
 
-        originalFile.waitUntilGone(3000);
-        bots.directory.assertDocumentsVisible(newFileName);
+        bots.directory.waitUntilDocumentDoesNotExist(fileName);
+        bots.directory.waitForDocument(newFileName);
         // Snackbar will not show if no exception.
         assertNull(bots.directory.getSnackbar(context.getString(R.string.rename_error)));
     }
@@ -118,14 +116,20 @@ public class InternalStorageUiTest extends ActivityTestJunit4<FilesActivity> {
         bots.main.hideHiddenFilesIfNeeded();
 
         // By default non-desktop folders like Android/Music don't show.
-        bots.directory.assertDocumentsAbsent(desktopFolders);
+        for (String folder : desktopFolders) {
+            bots.directory.waitUntilDocumentDoesNotExist(folder);
+        }
 
         bots.main.showHiddenFiles();
         // Assert these folder are now showing.
-        bots.directory.assertDocumentsPresent(desktopFolders);
+        for (String folder : desktopFolders) {
+            bots.directory.waitForDocument(folder);
+        }
 
         bots.main.hideHiddenFiles();
         // Assert these folder are gone.
-        bots.directory.assertDocumentsAbsent(desktopFolders);
+        for (String folder : desktopFolders) {
+            bots.directory.waitUntilDocumentDoesNotExist(folder);
+        }
     }
 }

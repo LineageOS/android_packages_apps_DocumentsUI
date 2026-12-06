@@ -55,6 +55,7 @@ abstract class BaseSidebarEntryItem(
             val actionIcon = view.findViewById<MaterialButton?>(getRes(R.id.action_icon))
 
             actionIcon!!.visibility = visibility
+            actionIcon.isEnabled = !itemInfo.isEjecting()
             actionIcon.setOnClickListener(
                 if (visibility == View.VISIBLE) {
                     View.OnClickListener { view: View? -> this.onActionClick(view!!) }
@@ -149,6 +150,10 @@ abstract class BaseSidebarEntryItem(
     }
 
     abstract override fun isDropTarget(): Boolean
+
+    override fun supportsContextMenu(): Boolean {
+        return itemInfo.supportsCreate()
+    }
 
     public override fun createContextMenu(
         menu: Menu,

@@ -41,6 +41,7 @@ class DragHost extends AbstractDragHost {
     private final Activity mActivity;
     private final Lookup<View, Item> mDestinationLookup;
     private final ActionHandler mActions;
+    private View mCurrentDragEnteredView;
 
     DragHost(
             Activity activity,
@@ -80,11 +81,15 @@ class DragHost extends AbstractDragHost {
         RootItemView itemView = (RootItemView) v;
         itemView.drawRipple();
 
-        mDestinationLookup.lookup(v).open();
+        final Item item = mDestinationLookup.lookup(v);
+        if (item != null) {
+            item.open();
+        }
     }
 
     @Override
     public void onDragEntered(View v) {
+        mCurrentDragEnteredView = v;
         final Item item = mDestinationLookup.lookup(v);
 
         // If a read-only root, no need to see if top level is writable (it's not)
@@ -110,9 +115,29 @@ class DragHost extends AbstractDragHost {
                     itemInfo.getRoot().userId,
                     DRAG_LOAD_TIME_OUT,
                     (DocumentInfo doc) -> {
+                        if (mCurrentDragEnteredView == null) {
+                            // getDocument task takes too long to return, the view is not being
+                            // drag-entered anymore, no need to update drop shadow.
+                            return;
+                        }
                         updateDropShadow(v, sidebarItem, doc);
                     });
         }
+    }
+
+    @Override
+    public void onDragExited(View v) {
+        super.onDragExited(v);
+        // Reset this because the drag moves to another sidebar root.
+        mCurrentDragEnteredView = null;
+    }
+
+    @Override
+    public void onDragEnded() {
+        super.onDragEnded();
+        // Reset this because the drag has ended. This can be triggered without triggering
+        // `onDragExited`, e.g. drag to a root and release immediately.
+        mCurrentDragEnteredView = null;
     }
 
     private void updateDropShadow(View v, BaseSidebarEntryItem sidebarItem, DocumentInfo destDoc) {

@@ -18,6 +18,9 @@ package com.android.documentsui.services;
 
 import static com.android.documentsui.base.SharedMinimal.DEBUG;
 import static com.android.documentsui.util.FlagUtils.isContentProviderClientAnrOnCancelEnabled;
+import static com.android.documentsui.util.FlagUtils.isEnableEjectConfirmation;
+import static com.android.documentsui.util.FlagUtils.isHomeScreenFileOperationsContentProviderEnabled;
+import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isVisualSignalsFlagEnabled;
 import static com.android.documentsui.util.Material3Config.getRes;
 
@@ -30,6 +33,7 @@ import android.content.Intent;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.PowerManager;
+import android.os.ResultReceiver;
 import android.os.UserManager;
 import android.util.Log;
 
@@ -38,6 +42,7 @@ import androidx.annotation.VisibleForTesting;
 
 import com.android.documentsui.R;
 import com.android.documentsui.base.Features;
+import com.android.documentsui.base.RootInfo;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -45,6 +50,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -70,6 +76,14 @@ public class FileOperationService extends Service implements Job.Listener {
     public static final String EXTRA_JOB_ID = "com.android.documentsui.JOB_ID";
     public static final String EXTRA_OPERATION = "com.android.documentsui.OPERATION";
     public static final String EXTRA_CANCEL = "com.android.documentsui.CANCEL";
+
+    /**
+     * Extra for a ResultReceiver to be notified when an operation (like cancellation) is complete.
+     */
+    public static final String EXTRA_RESULT_RECEIVER = "com.android.documentsui.RESULT_RECEIVER";
+
+    /** Extra flag used to store root of type RootInfo in the bundle. */
+    public static final String EXTRA_ROOT = "com.android.documentsui.ROOT";
 
     public static final String ACTION_PROGRESS = "com.android.documentsui.action.PROGRESS";
     public static final String EXTRA_PROGRESS = "com.android.documentsui.PROGRESS";
@@ -114,13 +128,15 @@ public class FileOperationService extends Service implements Job.Listener {
 
     static final String NOTIFICATION_CHANNEL_ID = "channel_id";
 
+    static final String HOMESCREEN_NOTIFICATION_CHANNEL_ID = "homescreen_channel_id";
+
     // This is a temporary solution, we will gray out the UI when a transaction is in progress to
     // not enable users to make a transaction.
     private static final int POOL_SIZE = 1;  // Allow only 1 executor operation
 
     @VisibleForTesting static final int NOTIFICATION_ID_PROGRESS = 1;
-    private static final int NOTIFICATION_ID_FAILURE = 2;
-    private static final int NOTIFICATION_ID_WARNING = 3;
+    @VisibleForTesting static final int NOTIFICATION_ID_FAILURE = 2;
+    @VisibleForTesting static final int NOTIFICATION_ID_WARNING = 3;
 
     // The executor and job factory are visible for testing and non-final
     // so we'll have a way to inject test doubles from the test. It's
@@ -129,6 +145,9 @@ public class FileOperationService extends Service implements Job.Listener {
 
     // Use a separate thread pool to prioritize deletions.
     @VisibleForTesting ExecutorService deletionExecutor;
+
+    // Use a separate thread pool for synchronization tasks (e.g. waiting for physical exit).
+    @VisibleForTesting ExecutorService mSyncExecutor;
 
     // Use a handler to schedule monitor tasks.
     @VisibleForTesting Handler handler;
@@ -171,6 +190,10 @@ public class FileOperationService extends Service implements Job.Listener {
             deletionExecutor = Executors.newCachedThreadPool();
         }
 
+        if (mSyncExecutor == null) {
+            mSyncExecutor = Executors.newCachedThreadPool();
+        }
+
         if (handler == null) {
             // Monitor tasks are small enough to schedule them on main thread.
             handler = new Handler();
@@ -207,6 +230,14 @@ public class FileOperationService extends Service implements Job.Listener {
                             NotificationManager.IMPORTANCE_LOW);
             notificationManager.createNotificationChannel(channel);
         }
+        if (isHomeScreenFileOperationsContentProviderEnabled()) {
+            NotificationChannel channel =
+                    new NotificationChannel(
+                            HOMESCREEN_NOTIFICATION_CHANNEL_ID,
+                            getString(getRes(R.string.homescreen_operations_notification_label)),
+                            NotificationManager.IMPORTANCE_HIGH);
+            notificationManager.createNotificationChannel(channel);
+        }
     }
 
     @Override
@@ -221,16 +252,23 @@ public class FileOperationService extends Service implements Job.Listener {
 
         List<Runnable> unfinishedCopies = executor.shutdownNow();
         List<Runnable> unfinishedDeletions = deletionExecutor.shutdownNow();
+        List<Runnable> unfinishedSync = mSyncExecutor.shutdownNow();
         List<Runnable> unfinished =
-                new ArrayList<>(unfinishedCopies.size() + unfinishedDeletions.size());
+                new ArrayList<>(
+                        unfinishedCopies.size()
+                                + unfinishedDeletions.size()
+                                + unfinishedSync.size());
         unfinished.addAll(unfinishedCopies);
         unfinished.addAll(unfinishedDeletions);
+        unfinished.addAll(unfinishedSync);
+
         if (!unfinished.isEmpty()) {
             Log.w(TAG, "Shutting down, but executor reports running jobs: " + unfinished);
         }
 
         executor = null;
         deletionExecutor = null;
+        mSyncExecutor = null;
         handler = null;
 
         if (DEBUG) {
@@ -242,6 +280,17 @@ public class FileOperationService extends Service implements Job.Listener {
     public int onStartCommand(Intent intent, int flags, int serviceId) {
         // TODO: Ensure we're not being called with retry or redeliver.
         // checkArgument(flags == 0);  // retry and redeliver are not supported.
+
+        // Track the service supplied id so we can stop the service once we're out of work to do.
+        mLastServiceId = serviceId;
+
+        // Special case of cancelling all jobs for a give root does not require jobid
+        if (isEnableEjectConfirmation()
+                && intent.hasExtra(EXTRA_CANCEL)
+                && intent.hasExtra(EXTRA_ROOT)) {
+            handleCancelJobsForRoot(intent);
+            return START_NOT_STICKY;
+        }
 
         String jobId = intent.getStringExtra(EXTRA_JOB_ID);
         assert(jobId != null);
@@ -256,10 +305,6 @@ public class FileOperationService extends Service implements Job.Listener {
             FileOperation operation = intent.getParcelableExtra(EXTRA_OPERATION);
             handleOperation(jobId, operation);
         }
-
-        // Track the service supplied id so we can stop the service once we're out of work to do.
-        mLastServiceId = serviceId;
-
         return START_NOT_STICKY;
     }
 
@@ -330,6 +375,92 @@ public class FileOperationService extends Service implements Job.Listener {
         notificationManager.cancel(jobId, NOTIFICATION_ID_PROGRESS);
 
         // TODO: Guarantee the job is being finalized
+    }
+
+    /**
+     * Handles batch cancellation of all active file operations targeting a specific root. This is
+     * typically called when a user confirms the ejection of a removable device.
+     *
+     * @param intent The intent containing {@link EXTRA_ROOT} of the target device.
+     */
+    private void handleCancelJobsForRoot(Intent intent) {
+        RootInfo targetRoot = intent.getParcelableExtra(EXTRA_ROOT);
+        if (targetRoot == null) {
+            Log.w(TAG, "handleCancelJobsForRoot: targetRoot is null. Ignoring.");
+            return;
+        }
+
+        if (DEBUG) {
+            Log.d(TAG, "handleCancelJobsForRoot: " + targetRoot);
+        }
+
+        List<JobRecord> recordsToCancel = new ArrayList<>();
+        synchronized (mJobs) {
+            for (JobRecord record : mJobs.values()) {
+                if (targetRoot.equals(record.job.stack.getRoot())) {
+                    recordsToCancel.add(record);
+                    record.job.failDueToEjection();
+                    updateForegroundState(record.job);
+                    notificationManager.cancel(record.job.id, NOTIFICATION_ID_PROGRESS);
+                }
+            }
+        }
+
+        final ResultReceiver receiver = intent.getParcelableExtra(EXTRA_RESULT_RECEIVER);
+
+        // If a result receiver has been bundled, must guarantee all jobs finish before
+        // returning. Otherwise assume caller does not need to wait on cancellation
+        // completion.
+        if (receiver != null) {
+            waitForJobsAndNotify(recordsToCancel, receiver);
+        } else {
+            for (JobRecord record : recordsToCancel) {
+                onFinished(record.job);
+            }
+        }
+    }
+
+    /**
+     * Spawns a background thread to wait for the physical exit of background job threads and
+     * notifies the ResultReceiver once hardware is released.
+     */
+    private void waitForJobsAndNotify(List<JobRecord> records, ResultReceiver receiver) {
+        if (records.isEmpty()) {
+            receiver.send(0, null);
+            return;
+        }
+
+        mSyncExecutor.execute(
+                () -> {
+                    // We MUST wait for the background threads to physically exit before
+                    // cleaning up resources. This prevents closing database connections
+                    // or file handles while a background thread (e.g., stuck in a native
+                    // fdatasync call) is still using them, which would cause a crash.
+                    //
+                    // future.get() ensures the job has truly released its slot in
+                    // the executor, allowing subsequent jobs to start without delay.
+                    for (JobRecord record : records) {
+                        if (record.future != null) {
+                            try {
+                                // Blocks until the background thread's run() method
+                                // has returned.
+                                record.future.get();
+                            } catch (InterruptedException | ExecutionException e) {
+                                Log.w(TAG, "Error waiting for job completion", e);
+                            }
+                        }
+                    }
+
+                    // Once all background threads are confirmed dead, perform the final
+                    // cleanup on the main thread and signal the receiver.
+                    handler.post(
+                            () -> {
+                                for (JobRecord record : records) {
+                                    onFinished(record.job);
+                                }
+                                receiver.send(0, null);
+                            });
+                });
     }
 
     private ExecutorService getExecutorService(@OpType int operationType) {
@@ -442,7 +573,18 @@ public class FileOperationService extends Service implements Job.Listener {
     public void onFinished(Job job) {
         assert(job.isFinished());
         if (DEBUG) {
-            Log.d(TAG, "onFinished: " + job.id);
+            String createdSourceUris =
+                    job.mCreatedSourceUris.isEmpty() ? "none" : job.mCreatedSourceUris.toString();
+            String createdUris = job.mCreatedUris.isEmpty() ? "none" : job.mCreatedUris.toString();
+
+            Log.d(
+                    TAG,
+                    "onFinished: "
+                            + job.id
+                            + ". createdSourceUris: "
+                            + createdSourceUris
+                            + ", createdUris: "
+                            + createdUris);
         }
 
         synchronized (mJobs) {
@@ -515,7 +657,10 @@ public class FileOperationService extends Service implements Job.Listener {
         // Dismiss the ongoing copy notification when the copy is done.
         notificationManager.cancel(job.id, NOTIFICATION_ID_PROGRESS);
 
-        if (job.hasFailures()) {
+        // Only show the failure notification if it's NOT an ejection failure.
+        // The user already knows they ejected the device via the dialog,
+        // and the Job Panel will show the detailed error state.
+        if (job.hasFailures() && !job.isEjectionFailure()) {
             if (!job.failedUris.isEmpty()) {
                 Log.e(TAG, "Job failed to resolve uris: " + job.failedUris + ".");
             }
@@ -631,7 +776,18 @@ public class FileOperationService extends Service implements Job.Listener {
             synchronized (mJobs) {
                 for (JobRecord rec : mJobs.values()) {
                     var job = rec.job;
-                    progress.add(job.getJobProgress());
+                    JobProgress jobSnapshot;
+                    if (isUseMaterial3FlagEnabled()) {
+                        jobSnapshot = job.getJobProgressWithCounts();
+                    } else {
+                        jobSnapshot = job.getJobProgress();
+                    }
+                    if (isEnableEjectConfirmation()
+                            && jobSnapshot.destination == null
+                            && job.stack != null) {
+                        jobSnapshot.destination = job.stack;
+                    }
+                    progress.add(jobSnapshot);
 
                     // Only job in set up state has progress bar
                     if (job.getState() == Job.STATE_SET_UP) {

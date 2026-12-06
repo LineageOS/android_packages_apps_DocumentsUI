@@ -22,6 +22,11 @@ import androidx.core.view.isNotEmpty
 import androidx.recyclerview.selection.MutableSelection
 import androidx.recyclerview.selection.SelectionTracker
 import com.android.documentsui.base.EventHandler
+import com.android.documentsui.dirlist.DirectoryFragment
+import com.android.documentsui.dirlist.FocusHandler
+import com.android.documentsui.util.FlagUtils.Companion.isUseCustomMenuEnabled
+import com.android.documentsui.util.FlagUtils.Companion.isUseMaterial3FlagEnabled
+import com.android.documentsui.util.FlagUtils.Companion.isVisualSignalsFlagEnabled
 import com.android.documentsui.util.Material3Config.Companion.getRes
 import com.google.android.material.appbar.MaterialToolbar
 
@@ -33,7 +38,7 @@ import com.google.android.material.appbar.MaterialToolbar
 class SelectionBarController(
     private val appBar: MaterialToolbar,
     private val selectionBar: MaterialToolbar,
-    private val focusManager: FocusManager?,
+    private val focusHandler: FocusHandler?,
     private val menuManager: MenuManager,
     private val selectionManager: DocsSelectionHelper,
 ) : SelectionTracker.SelectionObserver<String>() {
@@ -46,6 +51,10 @@ class SelectionBarController(
     private var selectedItems = MutableSelection<String>()
 
     override fun onSelectionChanged() {
+        if (isUseMaterial3FlagEnabled() && (DirectoryFragment.sIgnoreOnSelectionChanged > 0)) {
+            return
+        }
+
         selectionManager.copySelection(selectedItems)
         updateSelectionBar()
     }
@@ -69,8 +78,10 @@ class SelectionBarController(
         return this
     }
 
+    /** Clears selection and focus. */
     fun closeSelectionBar() {
         selectionManager.clearSelection()
+        focusHandler?.clearFocus()
     }
 
     private fun updateSelectionBar() {
@@ -90,11 +101,12 @@ class SelectionBarController(
         selectionBar.title = title
         selectionBar.setNavigationIcon(getRes(R.drawable.ic_cancel))
         selectionBar.setNavigationContentDescription(R.string.clear_selection)
+        // We still need this setOnMenuItemClickListener() even after adding the custom menu below
+        // (injectOverflowMenuToToolbar() in updateSelectionMenu()) because the new
+        // popupMenuController only handle the menu item click inside the dropdown, we still need
+        // something to handle the menu items on the bar.
         selectionBar.setOnMenuItemClickListener { menuItemClicker?.accept(it) == true }
-        selectionBar.setNavigationOnClickListener {
-            closeSelectionBar()
-            focusManager?.clearFocus()
-        }
+        selectionBar.setNavigationOnClickListener { closeSelectionBar() }
         updateSelectionMenu()
     }
 
@@ -104,11 +116,21 @@ class SelectionBarController(
         if (!isMenuInflated) {
             selectionBar.inflateMenu(getRes(R.menu.action_mode_menu))
             MenuCompat.setGroupDividerEnabled(selectionBar.menu, true)
+            if (isVisualSignalsFlagEnabled()) {
+                menuManager.instantiateActionMenuJobProgress(
+                    selectionBar.menu.findItem(getRes(R.id.action_menu_job_progress))
+                )
+            }
         }
         menuManager.updateActionMenu(selectionBar.menu, selectionDetails)
-    }
-
-    fun invalidate() {
-        updateSelectionMenu()
+        // For selection bar the onPrepareOptionsMenu callback is not required, just pass an empty
+        // callback.
+        if (isUseCustomMenuEnabled()) {
+            menuManager.popupMenuController?.injectOverflowMenuToToolbar(
+                selectionBar,
+                { menuItemClicker?.accept(it) == true },
+                /* onPrepareOptionsMenu= */ { true },
+            )
+        }
     }
 }

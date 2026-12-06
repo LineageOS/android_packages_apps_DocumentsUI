@@ -25,11 +25,13 @@ import android.content.ContentProviderClient;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.RemoteException;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
+import android.provider.Settings;
 import android.test.ActivityInstrumentationTestCase2;
 import android.util.Log;
 import android.view.KeyEvent;
@@ -37,9 +39,10 @@ import android.view.MotionEvent;
 
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.Configurator;
+import androidx.test.uiautomator.StaleObjectException;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
-import androidx.test.uiautomator.UiObjectNotFoundException;
+import androidx.test.uiautomator.Until;
 
 import com.android.documentsui.base.Features;
 import com.android.documentsui.base.RootInfo;
@@ -48,6 +51,7 @@ import com.android.documentsui.bots.Bots;
 import com.android.documentsui.files.FilesActivity;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -65,7 +69,10 @@ public abstract class ActivityTest<T extends Activity> extends ActivityInstrumen
 
     static final long TIMEOUT = 5000L;
     static final int NIGHT_MODE_CHANGE_WAIT_TIME = 1000;
-    static final int MAX_ESCAPE_ATTEMPTS = 3;
+
+    private static final Set<String> CORE_SYSTEM_PACKAGES =
+            new HashSet<>(
+                    Arrays.asList("com.android.systemui", "com.android.launcher3", "android"));
 
     // Testing files. For custom ones, override initTestFiles().
     public static final String dirName1 = "Dir1";
@@ -127,46 +134,96 @@ public abstract class ActivityTest<T extends Activity> extends ActivityInstrumen
     }
 
     /**
-     * Close any open windows that don't belong to DocsUI.
-     *
-     * Under some circumstances, existing SysUI windows (eg. wallpaper picker) can be open and draw
-     * over DocsUI, obscuring its UI from UiAutomator. Try to close them before starting.
+     * Cleans up the device by going Home, stopping other apps, and closing overlays. This clears
+     * all windows, including DocsUI, so ensure you start it again after clearing.
      */
-    public static void closeNonDocsUiWindows(Context context, UiDevice device) {
-        final String appPackageName = context.getPackageName();
-        final Pattern otherPackagesPattern = Pattern.compile("^(?!" + appPackageName + "$).*");
+    public static void clearObscuringWindows(
+            Context context, String testPackageName, UiDevice device) {
 
+        Log.i(
+                TAG,
+                "App not in foreground (current: "
+                        + device.getCurrentPackageName()
+                        + "). Starting cleanup.");
+
+        // Press Home to clear temporary UI like menus or dialogs and start fresh.
+        device.pressHome();
+
+        // List packages that must stay running to avoid crashing the system or the test.
+        Set<String> exemptPackages = getExemptPackages(context, testPackageName);
+
+        // Find all visible apps and filter out the essential ones without using Streams.
         Set<String> packagesToClose = new HashSet<>();
-        // Look for any window that is not from the application under test.
-        List<UiObject2> otherAppViews = device.findObjects(By.pkg(otherPackagesPattern));
+        List<UiObject2> allViews = device.findObjects(By.pkg(Pattern.compile(".*")));
 
-        if (otherAppViews != null && !otherAppViews.isEmpty()) {
-            for (UiObject2 view : otherAppViews) {
+        for (UiObject2 view : allViews) {
+            try {
+                // Get the package name, catching errors if the screen changes while we look.
                 String pkg = view.getApplicationPackage();
-                if (pkg != null) {
+                if (pkg != null && !exemptPackages.contains(pkg)) {
                     packagesToClose.add(pkg);
                 }
+            } catch (StaleObjectException e) {
+                // Ignore stale objects.
             }
         }
 
+        // Only log when we actually force-stop an app.
         if (!packagesToClose.isEmpty()) {
-            Log.i(TAG, "Found views from other packages: " + packagesToClose);
+            Log.i(TAG, "Force-stopping obscuring packages: " + packagesToClose);
             for (String pkg : packagesToClose) {
-                Log.d(TAG, "Attempting to close windows from package: " + pkg);
-                for (int i = 0; i < MAX_ESCAPE_ATTEMPTS; i++) {
-                    // Check if the package still has any visible elements before sending key.
-                    if (device.findObject(By.pkg(pkg)) == null) {
-                        Log.d(TAG, "Package " + pkg + " seems closed.");
-                        break; // Stop trying for this package.
-                    }
-
-                    Log.d(TAG, "Sending KEYCODE_ESCAPE to package: " + pkg + " Attempt " + i);
-                    device.pressKeyCode(KeyEvent.KEYCODE_ESCAPE);
-                    device.waitForIdle();
-                }
+                forceStopPackage(device, pkg);
             }
-            Log.i(TAG, "Finished attempts to close windows from other packages.");
         }
+
+        // Press Back to close stuck system overlays like the Assistant or search bars.
+        device.pressBack();
+
+        // Wait for animations and rendering to finish.
+        device.waitForIdle();
+    }
+
+    /** Returns packages that must stay running to keep the device and test working. */
+    private static Set<String> getExemptPackages(Context context, String testPackageName) {
+        Set<String> exempt = new HashSet<>(CORE_SYSTEM_PACKAGES);
+
+        // Protect the test app and test runner.
+        exempt.add(context.getPackageName());
+        exempt.add(testPackageName);
+
+        // Protect the launcher so the device stays usable.
+        exempt.add(getLauncherPackage(context));
+
+        // Protect the keyboard to avoid typing issues later.
+        exempt.add(getActiveImePackage(context));
+
+        return exempt;
+    }
+
+    /** Force-stops an app via shell command. */
+    private static void forceStopPackage(UiDevice device, String pkg) {
+        try {
+            device.executeShellCommand("am force-stop " + pkg);
+        } catch (IOException e) {
+            Log.w(TAG, "Failed to force-stop package: " + pkg, e);
+        }
+    }
+
+    /** Gets the package name of the home screen launcher. */
+    private static String getLauncherPackage(Context context) {
+        Intent intent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        ResolveInfo res = context.getPackageManager().resolveActivity(intent, 0);
+        return (res != null && res.activityInfo != null) ? res.activityInfo.packageName : null;
+    }
+
+    /** Gets the package name of the active keyboard. */
+    private static String getActiveImePackage(Context context) {
+        // The setting returns a component name (e.g. "com.android.inputmethod.latin/.LatinIME").
+        // We split by "/" to extract only the package name for the exemption list.
+        String ime =
+                Settings.Secure.getString(
+                        context.getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
+        return (ime != null && ime.contains("/")) ? ime.split("/")[0] : null;
     }
 
     @Override
@@ -191,9 +248,17 @@ public abstract class ActivityTest<T extends Activity> extends ActivityInstrumen
         disableScreenOffAndSleepTimeouts();
 
         setupTestingRoots();
-        closeNonDocsUiWindows(context, device);
 
+        // Optimistically attempt to launch the activity. This avoids expensive UI cleanup
+        // and background task scanning in the common case where the launch is successful.
         launchActivity();
+        if (!device.wait(Until.hasObject(By.pkg(context.getPackageName())), TIMEOUT)) {
+            // If the app failed to reach the foreground, something is obscuring the UI.
+            // Perform a robust cleanup (Home, force-stop apps, Back) and retry the launch.
+            clearObscuringWindows(
+                    context, getInstrumentation().getContext().getPackageName(), device);
+            launchActivity();
+        }
 
         bots =
                 new Bots(
@@ -248,20 +313,6 @@ public abstract class ActivityTest<T extends Activity> extends ActivityInstrumen
 
         mDocsHelper.createDocument(rootDir1, "text/plain", fileName3);
         mDocsHelper.createDocument(rootDir1, "text/plain", fileName4);
-    }
-
-    void assertDefaultContentOfTestDir0() throws UiObjectNotFoundException {
-        bots.directory.waitForDocument(fileName1);
-        bots.directory.waitForDocument(fileName2);
-        bots.directory.waitForDocument(dirName1);
-        bots.directory.waitForDocument(fileNameNoRename);
-        bots.directory.assertDocumentsCount(4);
-    }
-
-    void assertDefaultContentOfTestDir1() throws UiObjectNotFoundException {
-        bots.directory.waitForDocument(fileName3);
-        bots.directory.waitForDocument(fileName4);
-        bots.directory.assertDocumentsCount(2);
     }
 
     /**

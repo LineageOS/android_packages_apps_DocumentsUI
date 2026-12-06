@@ -81,6 +81,8 @@ android_library {
         "androidx.test.uiautomator_uiautomator",
         "flag-junit",
         "kotlinx_coroutines_test",
+        "mockito-kotlin-nodeps",
+        "mockito-kotlin2",
         "mockito-target",
         "ub-janktesthelper",
     ],

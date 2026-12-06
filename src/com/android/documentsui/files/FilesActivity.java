@@ -21,7 +21,9 @@ import static android.view.KeyEvent.KEYCODE_REFRESH;
 import static com.android.documentsui.OperationDialogFragment.DIALOG_TYPE_UNKNOWN;
 import static com.android.documentsui.base.SharedMinimal.DEBUG;
 import static com.android.documentsui.util.FlagUtils.isUseApprovedDocumentHandlerEnabled;
+import static com.android.documentsui.util.FlagUtils.isUseCustomMenuEnabled;
 import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
+import static com.android.documentsui.util.FlagUtils.isUsePeekPreviewFlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isVisualSignalsFlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isZipNgFlagEnabled;
 import static com.android.documentsui.util.Material3Config.getRes;
@@ -44,6 +46,7 @@ import androidx.annotation.CallSuper;
 import androidx.annotation.RequiresApi;
 import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.LifecycleOwnerKt;
+import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.selection.Selection;
@@ -81,6 +84,8 @@ import com.android.documentsui.clipping.DocumentClipper;
 import com.android.documentsui.dirlist.AnimationView.AnimationType;
 import com.android.documentsui.dirlist.AppsRowManager;
 import com.android.documentsui.dirlist.DirectoryFragment;
+import com.android.documentsui.dirlist.SummaryProviderManager;
+import com.android.documentsui.dirlist.SummaryProviderState;
 import com.android.documentsui.services.FileOperationService;
 import com.android.documentsui.sidebar.RootsFragment;
 import com.android.documentsui.ui.DialogController;
@@ -144,9 +149,28 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
         initInjector();
         super.onCreate(icicle);
 
-        if (mInjector.getSummaryProviderManager() != null
-                && mInjector.getSummaryProviderManager().shouldShowStartupConsent()) {
-            mInjector.getSummaryProviderManager().showStartupConsent(getSupportFragmentManager());
+        final SummaryProviderManager summaryProviderManager = mInjector.getSummaryProviderManager();
+        if (summaryProviderManager != null) {
+            summaryProviderManager
+                    .getStateLiveData()
+                    .observe(
+                            this,
+                            new Observer<SummaryProviderState>() {
+                                @Override
+                                public void onChanged(SummaryProviderState state) {
+                                    if (state instanceof SummaryProviderState.Initializing) {
+                                        return;
+                                    }
+                                    if (isDestroyed() || isFinishing()) {
+                                        return;
+                                    }
+                                    summaryProviderManager.getStateLiveData().removeObserver(this);
+                                    FragmentManager fm = getSupportFragmentManager();
+                                    if (summaryProviderManager.shouldShowStartupConsent(fm)) {
+                                        summaryProviderManager.showStartupConsent(fm);
+                                    }
+                                }
+                            });
         }
 
         DocumentClipper clipper = DocumentsApplication.getDocumentClipper(this);
@@ -170,11 +194,13 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
                             })
                     .get(ApprovedDocHandlers.class);
 
-            approvedDocMenuController = new ApprovedDocMenuController(
-                    LifecycleOwnerKt.getLifecycleScope(this),
-                    approvedDocHandlers,
-                    mInjector,
-                    Dispatchers.getMain().getImmediate());
+            approvedDocMenuController =
+                    new ApprovedDocMenuController(
+                            LifecycleOwnerKt.getLifecycleScope(this),
+                            approvedDocHandlers,
+                            mInjector,
+                            this,
+                            Dispatchers.getMain().getImmediate());
         }
 
         mInjector.focusManager =
@@ -196,7 +222,9 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
                                 return clipper.hasItemsToPaste();
                             }
                         },
-                        getApplicationContext(),
+                        // When use_custom_menu is ON, we need the activity context to make sure
+                        // M3 theme attributes used in the custom menu can be correctly resolved.
+                        isUseCustomMenuEnabled() ? this : getApplicationContext(),
                         mInjector.selectionMgr,
                         mProviders,
                         mInjector.getModel()::getItemUri,
@@ -241,7 +269,7 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
                         clipper,
                         DocumentsApplication.getClipStore(this),
                         DocumentsApplication.getDragAndDropManager(this),
-                        mPeekViewManager,
+                        mPeekController,
                         mInjector);
 
         if (isVisualSignalsFlagEnabled()) {
@@ -264,10 +292,14 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
         mInjector.appsRowManager = mAppsRowManager;
 
         mActivityInputHandler =
-                new ActivityInputHandler(mInjector.actions::runDeleteOrTrashHandler);
+                new ActivityInputHandler(
+                        mInjector.actions::runDeleteOrTrashHandler,
+                        mInjector.actions::showDeleteDialog,
+                        this::finish);
         mSharedInputHandler =
                 new SharedInputHandler(
                         this,
+                        DocumentsApplication.getDragAndDropManager(this),
                         mInjector.focusManager,
                         mInjector.selectionMgr,
                         mInjector.searchManager::cancelSearch,
@@ -530,6 +562,19 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
             return true;
         }
 
+        if (isUsePeekPreviewFlagEnabled()) {
+            if (mPeekController != null && mPeekController.isPeekActive()) {
+                if (mPeekController.onKeyDown(
+                        keyCode,
+                        event,
+                        mInjector.getModel(),
+                        mInjector.selectionMgr,
+                        mInjector.focusManager)) {
+                    return true;
+                }
+            }
+        }
+
         return mActivityInputHandler.onKeyDown(keyCode, event)
                 || mSharedInputHandler.onKeyDown(keyCode, event)
                 || super.onKeyDown(keyCode, event);
@@ -541,6 +586,10 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
 
         // TODO: All key events should be statically bound using alphabeticShortcut.
         // But not working.
+        //
+        // For example, see b/112946565.
+        // Note: the shortcut key definition here need to be consistent with the menu resource XML
+        // files.
 
         if (event.hasModifiers(KeyEvent.META_CTRL_ON)) {
             switch (keyCode) {
@@ -577,13 +626,32 @@ public class FilesActivity extends BaseActivity implements AbstractActionHandler
                 case KeyEvent.KEYCODE_ENTER:
                     {
                         if (!isUseMaterial3FlagEnabled()) break;
-                        final Selection<String> selected = mInjector.actions.getFocusedOrSelected();
+                        final Selection<String> selected = mInjector.actions.getSelectedOrFocused();
                         if (selected.size() != 1) return true;
                         final DirectoryFragment dir = getDirectoryFragment();
                         if (dir == null) return true;
                         dir.renameDocuments(selected);
                     }
                     return true;
+            }
+
+        } else if (event.hasModifiers(KeyEvent.META_SHIFT_ON | KeyEvent.META_CTRL_ON)) {
+            switch (keyCode) {
+                case KeyEvent.KEYCODE_N:
+                    if (!isUseMaterial3FlagEnabled()) break;
+                    DirectoryDetails details = new DirectoryDetails(this);
+                    if (details.canCreateDirectory()) {
+                        mInjector.actions.showCreateDirectoryDialog();
+                    }
+                    return true;
+            }
+        } else if (event.hasModifiers(KeyEvent.META_SHIFT_ON)) {
+            switch (keyCode) {
+                case KeyEvent.KEYCODE_F10:
+                    if (!isUseMaterial3FlagEnabled()) break;
+                    final DirectoryFragment dir = getDirectoryFragment();
+                    if (dir == null) break;
+                    return dir.showContextMenuForView(null);
             }
         }
 

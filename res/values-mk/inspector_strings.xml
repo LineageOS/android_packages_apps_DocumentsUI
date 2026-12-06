@@ -44,4 +44,13 @@
     <string name="metadata_composer" msgid="4696926808308256056">"Композитор"</string>
     <string name="metadata_album" msgid="1661699531214720236">"Албум"</string>
     <string name="metadata_address" msgid="1849921023707744640">"Локација"</string>
+    <string name="metadata_file_location" msgid="6114626665638601657">"Локација на датотеката"</string>
+    <string name="metadata_original_location" msgid="8069185821118803216">"Првична локација"</string>
+    <string name="metadata_no_location_available" msgid="2330147245515696469">"Нема достапна локација"</string>
+    <string name="metadata_pages" msgid="5226513485269393742">"Страници"</string>
+    <string name="metadata_simple_dimensions_format" msgid="4016042275054687420">"<xliff:g id="WIDTH">%1$d</xliff:g> x <xliff:g id="HEIGHT">%2$d</xliff:g>"</string>
+    <string name="peek_metadata_image_info_title" msgid="5262934846674580618">"Информации за сликата"</string>
+    <string name="peek_metadata_video_info_title" msgid="7582341043231183285">"Информации за видеото"</string>
+    <string name="peek_metadata_audio_info_title" msgid="149543362637929345">"Информации за аудиото"</string>
+    <string name="peek_metadata_pdf_info_title" msgid="698654217439959294">"Информации за PDF-датотеката"</string>
 </resources>

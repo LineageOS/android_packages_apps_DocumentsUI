@@ -15,25 +15,55 @@
  */
 package com.android.documentsui.testing
 
-import android.widget.FrameLayout
-import androidx.fragment.app.FragmentManager
+import android.view.KeyEvent
+import android.view.View
+import androidx.recyclerview.selection.SelectionTracker
+import com.android.documentsui.Model
 import com.android.documentsui.base.DocumentInfo
-import com.android.documentsui.peek.PeekViewManager
-import com.android.documentsui.peek.PeekViewModel
-import org.mockito.Mockito.mock
+import com.android.documentsui.dirlist.FocusHandler
+import com.android.documentsui.peek.PeekController
+import com.android.documentsui.peek.PeekInputHandler
+import java.util.function.IntSupplier
+import org.mockito.kotlin.mock
 
-class TestPeekViewManager() :
-    PeekViewManager(
-        PeekViewModel(),
-        mock(FrameLayout::class.java),
-        mock(FragmentManager::class.java)
-    ) {
+class TestPeekViewManager : PeekController {
 
     val peekDocument = TestEventListener<DocumentInfo>()
 
-    override fun initialize() {}
+    override val isPeekActive: Boolean
+        get() = false
+
+    override var peekContainer: View? = null
 
     override fun peekDocument(doc: DocumentInfo) {
         peekDocument.accept(doc)
+    }
+
+    override fun hide() {}
+
+    override fun updateDocument(doc: DocumentInfo) {}
+
+    override fun dispatchKeyEvent(
+        event: KeyEvent,
+        model: Model,
+        selectionHelper: SelectionTracker<String>,
+        focusHandler: FocusHandler,
+    ): Boolean = false
+
+    override fun onKeyDown(
+        keyCode: Int,
+        event: KeyEvent,
+        model: Model,
+        selectionHelper: SelectionTracker<String>,
+        focusHandler: FocusHandler,
+    ): Boolean = false
+
+    override fun getOrCreateInputHandler(
+        model: Model,
+        selectionHelper: SelectionTracker<String>,
+        focusHandler: FocusHandler,
+        columnCountProvider: IntSupplier,
+    ): PeekInputHandler {
+        return mock<PeekInputHandler>()
     }
 }

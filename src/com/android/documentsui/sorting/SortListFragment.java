@@ -18,25 +18,29 @@ import android.widget.FrameLayout;
 import android.widget.ListView;
 
 import androidx.annotation.StringRes;
-import androidx.fragment.app.DialogFragment;
+import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.FragmentManager;
 
+import com.android.documentsui.DocumentsUIDialogFragment;
 import com.android.documentsui.R;
 import com.android.documentsui.sorting.SortDimension.SortDirection;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public class SortListFragment extends DialogFragment {
+public class SortListFragment extends DocumentsUIDialogFragment {
 
     private static final String TAG_MODEL = "sorting_model";
     private static final String TAG_SORTING_LIST = "sorting_list";
+    private static final String STATE_SELECTED_INDEX = "selected_index";
 
     private SortModel mModel;
     private List<SortItem> mSortingList;
+    private int mSelectedIndex;
 
     public static void show(FragmentManager fm, SortModel model) {
         if (fm.isStateSaved()) {
@@ -58,9 +62,13 @@ public class SortListFragment extends DialogFragment {
     }
 
     private void onItemClicked (AdapterView<?> parent, View view, int position, long id) {
+        applySort(position);
+    }
+
+    private void applySort(int position) {
         SortItem item = mSortingList.get(position);
         mModel.sortByUser(item.id, item.direction);
-        getDialog().dismiss();
+        dismissAllowingStateLoss();
     }
 
     private void setupSortingList() {
@@ -121,13 +129,80 @@ public class SortListFragment extends DialogFragment {
         if (savedInstanceState == null) {
             Bundle args = getArguments();
             mModel = args.getParcelable(TAG_MODEL);
+            mSelectedIndex = -1;
         } else {
             mModel = savedInstanceState.getParcelable(TAG_MODEL);
+            mSelectedIndex = savedInstanceState.getInt(STATE_SELECTED_INDEX);
         }
         setupSortingList();
 
-        BottomSheetDialog dialog =
-                new BottomSheetDialog(getContext());
+        if (mSelectedIndex == -1) {
+            for (int i = 0; i < mSortingList.size(); ++i) {
+                SortItem item = mSortingList.get(i);
+                if (item.id == mModel.getSortedDimensionId()
+                        && item.direction == mModel.getCurrentSortDirection()) {
+                    mSelectedIndex = i;
+                    break;
+                }
+            }
+        }
+
+        // adapter is common to both dialogs
+        SortingListAdapter adapter = new SortingListAdapter(getContext(), mSortingList);
+
+        if (isUseMaterial3FlagEnabled()) {
+            return alertDialogBuilder(adapter);
+        }
+
+        return bottomSheetDialogBuilder(adapter);
+    }
+
+    @Override
+    public void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putParcelable(TAG_MODEL, mModel);
+        outState.putInt(STATE_SELECTED_INDEX, mSelectedIndex);
+    }
+
+    private Dialog alertDialogBuilder(SortingListAdapter adapter) {
+        AlertDialog dialog =
+                new MaterialAlertDialogBuilder(getContext())
+                        .setAdapter(adapter, null)
+                        .setPositiveButton(
+                                getRes(R.string.dialog_done),
+                                (d, which) -> {
+                                    if (mSelectedIndex != -1) {
+                                        applySort(mSelectedIndex);
+                                    }
+                                })
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .create();
+
+        // When items are clickable (to support hover), the ListView's default key handler is
+        // broken. We need to manually handle Enter/Space keys.
+        ListView listView = dialog.getListView();
+        DocumentsUIDialogFragment.Companion.makeEscapeKeyDismissTheDialog(dialog, listView);
+        listView.setOnKeyListener(
+                (v, keyCode, event) -> {
+                    if ((keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_SPACE)
+                            && event.getAction() == KeyEvent.ACTION_UP) {
+                        int position = listView.getSelectedItemPosition();
+                        if (position != AdapterView.INVALID_POSITION) {
+                            mSelectedIndex = position;
+
+                            // must notify of update so that selected option is shown
+                            adapter.notifyDataSetChanged();
+                            return true;
+                        }
+                    }
+                    return false;
+                });
+
+        return dialog;
+    }
+
+    private Dialog bottomSheetDialogBuilder(SortingListAdapter adapter) {
+        BottomSheetDialog dialog = new BottomSheetDialog(getContext());
         dialog.setContentView(getRes(R.layout.dialog_sorting));
 
         // Workaround for solve issue about dialog not full expanded when landscape.
@@ -137,34 +212,10 @@ public class SortListFragment extends DialogFragment {
                 .setState(BottomSheetBehavior.STATE_EXPANDED);
 
         ListView listView = dialog.findViewById(getRes(R.id.sorting_dialog_list));
-
-        listView.setAdapter(new SortingListAdapter(getContext(), mSortingList));
-        // When use_material flag is ON, we want to show hover effect on the list item, which
-        // requires a "clickable:true" on the item level, this attribute will ignore the list level
-        // click listener, we need to bind this click listener to the item level.
-        if (!isUseMaterial3FlagEnabled()) {
-            listView.setOnItemClickListener(this::onItemClicked);
-        } else {
-            // "clickable:true" also break the default onKey handler for behaviors like pressing
-            // Enter/Space to select, so we need to explicitly handle it here.
-            listView.setOnKeyListener(
-                    (v, keyCode, event) -> {
-                        if ((keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_SPACE)
-                                && event.getAction() == KeyEvent.ACTION_UP) {
-                            onItemClicked(null, v, listView.getSelectedItemPosition(), 0);
-                            return true;
-                        }
-                        return false;
-                    });
-        }
+        listView.setAdapter(adapter);
+        listView.setOnItemClickListener(this::onItemClicked);
 
         return dialog;
-    }
-
-    @Override
-    public void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        outState.putParcelable(TAG_MODEL, mModel);
     }
 
     private class SortingListAdapter extends ArrayAdapter<SortItem> {
@@ -180,8 +231,7 @@ public class SortListFragment extends DialogFragment {
             final CheckedTextView text = view.findViewById(android.R.id.text1);
             text.setText(getString(item.labelId));
 
-            boolean selected = item.id == mModel.getSortedDimensionId()
-                    && item.direction == mModel.getCurrentSortDirection();
+            boolean selected = position == mSelectedIndex;
             text.setChecked(selected);
             // If use_material3 flag is ON, instead of using "android:checkMark" attribute in the
             // layout file, we programmatically set the checkmark icon here. This is because the
@@ -193,7 +243,13 @@ public class SortListFragment extends DialogFragment {
                         0, 0, selected ? getRes(R.drawable.ic_done) : 0, 0);
                 // "clickable=true" on the item level makes the list level click listener stop
                 // working, we need to bind click listener on the item level.
-                text.setOnClickListener(v -> onItemClicked(null, v, position, 0));
+                text.setOnClickListener(
+                        v -> {
+                            mSelectedIndex = position;
+
+                            // must notify of update so that selected option is shown
+                            notifyDataSetChanged();
+                        });
             }
             return view;
         }

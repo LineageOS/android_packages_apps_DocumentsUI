@@ -16,11 +16,13 @@
 package com.android.documentsui.base
 
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Parcel
 import android.os.Parcelable
 import android.provider.DocumentsContract
+import android.util.Log
 import com.android.documentsui.IconUtils
 import com.android.documentsui.R
 import com.android.documentsui.base.Shared.compareToIgnoreCaseNullable
@@ -75,10 +77,25 @@ class ShortcutInfo() : SidebarEntryItemInfo, Durable, Parcelable {
                     root.authority.equals(Providers.AUTHORITY_STORAGE)
             ) {
                 return SidebarEntryItemInfo.TYPE_DOWNLOADS
+            } else if (
+                folderTitle.equals(Providers.SCREENSHOTS_SHORTCUT_TITLE) &&
+                    parentDirDocumentId.equals("primary:Pictures/") &&
+                    root.authority.equals(Providers.AUTHORITY_STORAGE)
+            ) {
+                return SidebarEntryItemInfo.TYPE_SCREENSHOTS
             } else {
                 return SidebarEntryItemInfo.TYPE_SHORTCUT_OTHER
             }
         }
+
+    val fallbackIconResourceId: Int
+        get() =
+            when (derivedType) {
+                SidebarEntryItemInfo.TYPE_HOME_SCREEN -> R.drawable.ic_root_homescreen
+                SidebarEntryItemInfo.TYPE_DOWNLOADS -> R.drawable.ic_root_download
+                SidebarEntryItemInfo.TYPE_SCREENSHOTS -> R.drawable.ic_root_screenshots
+                else -> R.drawable.ic_folder_shortcut
+            }
 
     override fun loadDrawerIcon(context: Context, maybeShowBadge: Boolean): Drawable? {
         if (icon == RootInfo.LOAD_FROM_CONTENT_RESOLVER) {
@@ -88,7 +105,19 @@ class ShortcutInfo() : SidebarEntryItemInfo, Durable, Parcelable {
                 getRes(R.color.item_root_icon),
             )
         } else if (icon != 0) {
-            return IconUtils.applyTintColor(context, icon, getRes(R.color.item_root_icon))
+            try {
+                return IconUtils.applyTintColor(context, icon, getRes(R.color.item_root_icon))
+            } catch (_: Resources.NotFoundException) {
+                Log.e(
+                    TAG,
+                    "Resource $icon not found. Using derived types to determine icons instead.",
+                )
+                return IconUtils.applyTintColor(
+                    context,
+                    fallbackIconResourceId,
+                    getRes(R.color.item_root_icon),
+                )
+            }
         } else {
             return IconUtils.loadPackageIcon(
                 context,
@@ -219,6 +248,8 @@ class ShortcutInfo() : SidebarEntryItemInfo, Durable, Parcelable {
     }
 
     companion object CREATOR : Parcelable.Creator<ShortcutInfo> {
+        private const val TAG = "ShortcutInfo"
+
         override fun createFromParcel(input: Parcel): ShortcutInfo {
             val shortcut = ShortcutInfo()
             DurableUtils.readFromParcel(input, shortcut)

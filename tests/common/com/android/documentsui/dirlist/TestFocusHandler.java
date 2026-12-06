@@ -21,9 +21,7 @@ import static org.junit.Assert.assertEquals;
 import android.view.KeyEvent;
 import android.view.View;
 
-/**
- * A purely placeholder instance of FocusHandler.
- */
+/** A pure placeholder instance of FocusHandler. */
 public final class TestFocusHandler implements FocusHandler {
 
     public boolean handleKey;
@@ -74,6 +72,11 @@ public final class TestFocusHandler implements FocusHandler {
     }
 
     @Override
+    public void updateFocusPosition(String modelId) {
+        focusModelId = modelId;
+    }
+
+    @Override
     public void onLayoutCompleted() {
     }
 
@@ -89,5 +92,10 @@ public final class TestFocusHandler implements FocusHandler {
 
     public void assertFocused(String modelId) {
         assertEquals(modelId, getFocusModelId());
+    }
+
+    /** Always fake the focus out behavior to be true in the test. */
+    public boolean focusOutOfDirectoryList(int direction) {
+        return true;
     }
 }

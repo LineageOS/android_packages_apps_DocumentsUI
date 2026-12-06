@@ -19,16 +19,15 @@ import com.android.documentsui.R
 import com.android.documentsui.util.Material3Config.Companion.getRes
 
 /**
- * Enumerates possible options for the last modified filters. These values correspond directly
- * to the values of hte search_last_modified_menu.
+ * Enumerates possible options for the last modified filters. These values correspond directly to
+ * the values of the search_last_modified_menu.
  */
 enum class SearchLocationOption(val value: Int) {
+    THIS_FOLDER(getRes(R.id.this_folder_option)),
     ROOT_FOLDER(getRes(R.id.root_folder_option)),
     EVERYWHERE(getRes(R.id.everywhere_options)),
 }
 
-/**
- * For the given integer value, attempts to return the corresponding SearchLocationOption enum.
- */
+/** For the given integer value, attempts to return the corresponding SearchLocationOption enum. */
 fun searchLocationOptionFor(value: Int): SearchLocationOption? =
     enumValues<SearchLocationOption>().firstOrNull { it.value == value }

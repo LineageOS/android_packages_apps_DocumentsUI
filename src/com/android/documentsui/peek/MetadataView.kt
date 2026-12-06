@@ -16,38 +16,16 @@
 package com.android.documentsui.peek
 
 import android.content.Context
-import android.text.format.DateFormat
-import android.text.format.Formatter
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import com.android.documentsui.DocumentsApplication
+import android.widget.TextView
 import com.android.documentsui.R
-import com.android.documentsui.base.DocumentInfo
 import com.android.documentsui.peek.MetadataItemView.LayoutType
-import java.util.Locale
 
 /** Custom view component used to display the metadata in Peek. */
 class MetadataView(context: Context, private val viewModel: PeekViewModel) : FrameLayout(context) {
-    private val sizeView =
-        MetadataItemView(
-            context,
-            context.getString(R.string.peek_metadata_size),
-            LayoutType.TOP_CARD
-        )
-    private val typeView =
-        MetadataItemView(
-            context,
-            context.getString(R.string.peek_metadata_type),
-            LayoutType.MIDDLE_CARD
-        )
-    private val dateModifiedView =
-        MetadataItemView(
-            context,
-            context.getString(R.string.peek_metadata_date_modified),
-            LayoutType.BOTTOM_CARD
-        )
 
     init {
         @Suppress("ktlint:standard:comment-wrapping")
@@ -56,39 +34,70 @@ class MetadataView(context: Context, private val viewModel: PeekViewModel) : Fra
         view.findViewById<View>(R.id.peek_side_sheet_close_button).setOnClickListener {
             viewModel.toggleMetadataSheet(false)
         }
-        val metadataContentView = view.findViewById<LinearLayout>(R.id.peek_metadata_content)
-        metadataContentView.addView(sizeView)
-        metadataContentView.addView(typeView)
-        metadataContentView.addView(dateModifiedView)
     }
 
-    private fun formatDate(date: Long): String {
-        val formatRes = if (DateFormat.is24HourFormat(context)) {
-            R.string.peek_datetime_format_24
-        } else {
-            R.string.peek_datetime_format_12
+    fun accept(
+        generalInfo: Map<String, String>,
+        extraTitle: String?,
+        extraInfo: Map<String, String>,
+        debugInfo: Map<String, String>,
+    ) {
+        val metadataContentView = findViewById<LinearLayout>(R.id.peek_metadata_content)
+        metadataContentView.removeAllViews()
+
+        if (generalInfo.isNotEmpty()) {
+            addSectionHeader(
+                metadataContentView,
+                context.getString(R.string.peek_metadata_general_info_title),
+            )
+            addMetadataItems(metadataContentView, generalInfo)
         }
-        val format: String? = DateFormat.getBestDateTimePattern(
-            Locale.getDefault(),
-            resources.getString(formatRes)
-        )
-        return DateFormat.format(format, date).toString()
+
+        if (extraInfo.isNotEmpty() && !extraTitle.isNullOrEmpty()) {
+            addSectionHeader(metadataContentView, extraTitle)
+            addMetadataItems(metadataContentView, extraInfo)
+        }
+
+        if (debugInfo.isNotEmpty()) {
+            addSectionHeader(
+                metadataContentView,
+                context.getString(R.string.inspector_debug_section),
+            )
+            addMetadataItems(metadataContentView, debugInfo)
+        }
     }
 
-    private fun formatMimeType(mimeType: String): String {
-        val fileTypeLookup = DocumentsApplication.getFileTypeLookup(context)
-        return fileTypeLookup.lookup(mimeType) ?: mimeType
+    private fun addSectionHeader(container: LinearLayout, title: String) {
+        val header =
+            LayoutInflater.from(context)
+                .inflate(R.layout.peek_metadata_section_subheader, container, false) as TextView
+        header.text = title
+        container.addView(header)
     }
 
-    fun accept(docInfo: DocumentInfo) {
-        sizeView.setValue(Formatter.formatFileSize(context, docInfo.size))
-        typeView.setValue(formatMimeType(docInfo.mimeType))
-        dateModifiedView.setValue(formatDate(docInfo.lastModified))
+    private fun addMetadataItems(container: LinearLayout, items: Map<String, String>) {
+        if (items.isEmpty()) return
+        val count = items.size
+        var index = 0
+        for ((label, value) in items) {
+            val layoutType =
+                if (count == 1) {
+                    LayoutType.SINGLE_CARD
+                } else {
+                    when (index) {
+                        0 -> LayoutType.TOP_CARD
+                        count - 1 -> LayoutType.BOTTOM_CARD
+                        else -> LayoutType.MIDDLE_CARD
+                    }
+                }
+            val itemView = MetadataItemView(context, label, layoutType).apply { setValue(value) }
+            container.addView(itemView)
+            index++
+        }
     }
 
     fun clear() {
-        sizeView.setValue("")
-        typeView.setValue("")
-        dateModifiedView.setValue("")
+        val metadataContentView = findViewById<LinearLayout>(R.id.peek_metadata_content)
+        metadataContentView.removeAllViews()
     }
 }

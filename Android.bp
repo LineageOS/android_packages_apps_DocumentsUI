@@ -46,7 +46,7 @@ java_library {
     name: "docsui-change-ids",
     srcs: ["src/com/android/documentsui/ChangeIds.java"],
     libs: ["app-compat-annotations"],
-    min_sdk_version: "30",
+    defaults: ["mainline-module-lowest-min-sdk-version"],
     sdk_version: "system_current",
 }
 
@@ -58,6 +58,8 @@ java_defaults {
         "android.provider.flags-aconfig-java-export",
         "androidx.appcompat_appcompat",
         "androidx.fragment_fragment-ktx",
+        "androidx.pdf_pdf-viewer-fragment",
+        "androidx.pdf_pdf-viewer",
         "androidx.legacy_legacy-support-core-ui",
         "androidx.legacy_legacy-support-v13",
         "androidx.legacy_legacy-support-v4",
@@ -105,7 +107,7 @@ java_defaults {
     },
 
     sdk_version: "system_current",
-    min_sdk_version: "30",
+    defaults: ["mainline-module-lowest-min-sdk-version"],
 }
 
 platform_compat_config {
@@ -113,31 +115,22 @@ platform_compat_config {
     src: ":docsui-change-ids",
 }
 
-java_library {
+java_stats_log_library {
     name: "docsui-statsd",
-    srcs: [
-        ":statslog-docsui-java-gen",
-    ],
-    libs: [
-        "androidx.annotation_annotation",
-    ],
-    lint: {
-        strict_updatability_linting: true,
-    },
-}
-
-genrule {
-    name: "statslog-docsui-java-gen",
-    tools: ["stats-log-api-gen"],
-    cmd: "$(location stats-log-api-gen) --java $(out) --module docsui" +
-        " --javaPackage com.android.documentsui --javaClass DocumentsStatsLog --minApiLevel 30",
-    out: ["com/android/documentsui/DocumentsStatsLog.java"],
+    module_name: "docsui",
+    package_name: "com.android.documentsui",
+    class_name: "DocumentsStatsLog",
+    sdk_version: "system_current",
+    min_sdk_version: "30",
 }
 
 android_library {
     name: "DocumentsUI-lib",
     defaults: ["documentsui_defaults"],
-    static_libs: ["docsui-flags-aconfig-java-lib"],
+    static_libs: [
+        "docsui-flags-aconfig-java-lib",
+        "docsui-statsd",
+    ],
     flags_packages: ["docsui-flags-aconfig"],
 
     manifest: "AndroidManifestLib.xml",
@@ -156,7 +149,6 @@ android_library {
     srcs: [
         "src/**/*.java",
         "src/**/*.kt",
-        ":statslog-docsui-java-gen",
     ],
 
     sdk_version: "system_current",
@@ -185,7 +177,10 @@ android_library {
 android_app {
     name: "DocumentsUI",
 
-    defaults: ["documentsui_defaults"],
+    defaults: [
+        "documentsui_defaults",
+        "mainline-module-lowest-min-sdk-version",
+    ],
 
     manifest: "AndroidManifest.xml",
 
@@ -202,9 +197,5 @@ android_app {
 
     required: ["privapp_whitelist_com.android.documentsui"],
 
-    min_sdk_version: select(release_flag("RELEASE_DEPRECATE_MAINLINE_R_SUPPORT"), {
-        true: "31",
-        default: "30",
-    }),
     updatable: true,
 }

@@ -21,6 +21,7 @@ import static com.android.documentsui.base.State.ACTION_GET_CONTENT;
 import static com.android.documentsui.base.State.ACTION_OPEN;
 import static com.android.documentsui.base.State.ACTION_OPEN_TREE;
 import static com.android.documentsui.base.State.ACTION_PICK_COPY_DESTINATION;
+import static com.android.documentsui.util.FlagUtils.isPickerFilterShowsGrayedOutEnabled;
 
 import com.android.documentsui.ActivityConfig;
 import com.android.documentsui.base.DocumentInfo;
@@ -34,6 +35,10 @@ final class Config extends ActivityConfig {
 
     @Override
     public boolean canSelectType(DocumentInfo doc, State state, boolean isOnline) {
+        if (isPickerFilterShowsGrayedOutEnabled()) {
+            return isDocumentEnabled(doc, state, isOnline);
+        }
+
         if (!isDocumentEnabled(doc, state, isOnline)) {
             return false;
         }
@@ -64,6 +69,14 @@ final class Config extends ActivityConfig {
         }
 
         switch (state.action) {
+            case ACTION_OPEN_TREE:
+                if (isPickerFilterShowsGrayedOutEnabled()) {
+                    // In this case nothing *ever* is selectable...the expected user behavior is
+                    // they navigate *into* a folder, then click a confirmation button indicating
+                    // that the current directory is the directory they are picking.
+                    return false;
+                }
+                break;
             case ACTION_PICK_COPY_DESTINATION:
                 return false;
             case ACTION_CREATE:
@@ -71,11 +84,13 @@ final class Config extends ActivityConfig {
                 if (!doc.isWriteSupported()) {
                     return false;
                 }
+                break;
             case ACTION_OPEN:
             case ACTION_GET_CONTENT:
                 if (doc.isVirtual() && state.openableOnly) {
                     return false;
                 }
+                break;
         }
 
         return MimeTypes.mimeMatches(state.acceptMimes, doc.mimeType);

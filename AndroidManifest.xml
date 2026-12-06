@@ -54,6 +54,12 @@
         android:featureFlag="com.android.documentsui.flags.home_screen_files_ro"
         android:protectionLevel="signature|recents" />
 
+    <!-- Declaring the permission for apps wanting to trigger file operations to the home screen. -->
+    <permission
+        android:name="com.android.documentsui.HOME_SCREEN_FILE_OPERATIONS"
+        android:featureFlag="com.android.documentsui.flags.homescreen_file_operations_contentprovider"
+        android:protectionLevel="signature|recents" />
+
     <application
         android:name=".DocumentsApplication"
         android:label="@string/app_label"
@@ -158,6 +164,7 @@
             android:label="@string/launcher_label"
             android:icon="@drawable/launcher_icon"
             android:taskAffinity=""
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:theme="@android:style/Theme.NoDisplay">
         </activity>
 
@@ -182,6 +189,7 @@
                 android:value="true"/>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.APP_FILES" />
             </intent-filter>
@@ -224,6 +232,10 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="application/zip"/>
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.os.storage.action.MANAGE_STORAGE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity-alias>
 
         <activity-alias android:name=".ViewDownloadsActivity"
@@ -235,6 +247,17 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity-alias>
+
+        <activity-alias android:name=".ViewTrashActivity"
+                android:targetActivity=".files.FilesActivity"
+                  android:exported="true"
+                  android:enabled="false">
+            <intent-filter>
+                <action android:name="android.settings.VIEW_TRASH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
 
         <activity
             android:name=".ScopedAccessActivity"
@@ -267,6 +290,15 @@
             </intent-filter>
         </provider>
 
+        <!-- ContentProvider allowing Launcher to enqueue file operations to move/copy to homescreen. -->
+        <provider
+            android:name=".provider.HomeScreenFileOperationProvider"
+            android:featureFlag="com.android.documentsui.flags.homescreen_file_operations_contentprovider"
+            android:authorities="com.android.documentsui.home_screen_file_operations"
+            android:exported="true"
+            android:process=":com.android.documentsui.providers"
+            android:permission="com.android.documentsui.HOME_SCREEN_FILE_OPERATIONS" />
+
         <!-- Disable automatic initialization of androidx.startup to avoid crash -->
         <provider
             android:name="androidx.startup.InitializationProvider"
@@ -293,6 +325,13 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.PRE_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver android:name=".PackageReplacedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 

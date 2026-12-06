@@ -18,9 +18,11 @@ package com.android.documentsui.bots;
 
 import static androidx.test.espresso.Espresso.closeSoftKeyboard;
 import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.GeneralLocation.CENTER;
+import static androidx.test.espresso.action.Press.FINGER;
+import static androidx.test.espresso.action.Swipe.FAST;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
-import static androidx.test.espresso.action.ViewActions.typeText;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.doesNotHaveFocus;
@@ -49,6 +51,8 @@ import android.view.View;
 import androidx.annotation.IdRes;
 import androidx.annotation.StringRes;
 import androidx.test.espresso.ViewInteraction;
+import androidx.test.espresso.action.GeneralSwipeAction;
+import androidx.test.espresso.action.ViewActions;
 import androidx.test.espresso.contrib.RecyclerViewActions;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.BySelector;
@@ -123,16 +127,21 @@ public class SearchBot extends Bots.BaseBot {
         mDevice.findObject(history.getSelector().childSelector(historyItemSelector)).click();
     }
 
+    /**
+     * Use `replaceText` to input the query string as a whole, instead of one character by one
+     * character, to avoid the search to be triggered multiple times unnecessarily.
+     */
     public void setInputText(String query) throws UiObjectNotFoundException {
         if (!showsDockedSearch()) {
             BySelector selector = By.res(mTargetPackage + ":id/search_src_text");
             mDevice.wait(Until.findObject(selector), 5000);
             onView(allOf(withId(androidx.appcompat.R.id.search_src_text), isDisplayed()))
-                    .perform(typeText(query));
+                    .perform(ViewActions.replaceText(query));
         } else {
             BySelector selector = By.res(mTargetPackage + ":id/docked_search_text");
             mDevice.wait(Until.findObject(selector), 5000);
-            onView(allOf(withId(R.id.docked_search_text), isDisplayed())).perform(typeText(query));
+            onView(allOf(withId(R.id.docked_search_text), isDisplayed()))
+                    .perform(ViewActions.replaceText(query));
         }
     }
 
@@ -253,9 +262,24 @@ public class SearchBot extends Bots.BaseBot {
      * @return The view interaction corresponding to the chip with the given ID.
      */
     public ViewInteraction findChip(@StringRes int chipTextId) {
-        // In the drawer layout chips are not part of the fixed toolbar and can scroll away. Thus
-        // we need to scroll to the top of the view before we start looking for them.
-        onView(withId(R.id.dir_list)).perform(RecyclerViewActions.scrollToPosition(0));
+        // In the drawer layout chips are not part of the fixed toolbar and can scroll away. Thus,
+        // we need to scroll to the top of the view before we start looking for them. However, this
+        // may not be sufficient. To make sure we get the chips visible we drag the view down by the
+        // height of the chips row and the toolbar showing the number of selected files.
+        onView(withId(R.id.dir_list))
+                .perform(
+                        RecyclerViewActions.scrollToPosition(0),
+                        new GeneralSwipeAction(
+                                FAST,
+                                CENTER,
+                                view -> {
+                                    float[] center = CENTER.calculateCoordinates(view);
+                                    float density =
+                                            mContext.getResources().getDisplayMetrics().density;
+                                    float scrollDistancePx = (48 + 48) * density;
+                                    return new float[] {center[0], center[1] + scrollDistancePx};
+                                },
+                                FINGER));
         return onView(allOf(withText(chipTextId),
                 isDescendantOfA(withId(R.id.search_chip_group)))).perform(
                         new WaitUntilVisible(mTimeout)).perform(scrollTo());
@@ -291,14 +315,14 @@ public class SearchBot extends Bots.BaseBot {
     }
 
     /**
-     * Clicks the menu item with text with the given ID. This method uses #findListMenuItem to make
-     * sure that the menu item is visible and displayed.
+     * Clicks the menu item with text with the given ID. This method uses #findSystemListMenuItem to
+     * make sure that the menu item is visible and displayed.
      *
      * @param menuId The ID of the text shown in the menu item.
      */
     public void clickMenuItem(@StringRes int menuId) {
         String menuLabel = mContext.getString(menuId);
-        mBots.menu.findListMenuItem(menuLabel).perform(new RelaxedClickAction());
+        mBots.menu.findSystemListMenuItem(menuLabel).perform(new RelaxedClickAction());
     }
 
     /**
@@ -317,17 +341,20 @@ public class SearchBot extends Bots.BaseBot {
 
     /**
      * Performs a search with the given query. Note: do not use this function if the test case wants
-     * to assert the search input focus, because pressEnter() will make the search input lose focus.
+     * to assert the search input focus, because pressImeActionButtonOnEditText() will make the
+     * search input lose focus.
      */
     public void doSearch(String query) throws UiObjectNotFoundException {
         expand();
         setInputText(query);
-        // Pressing enter is essential to save the search query to the search history.
-        mBots.keyboard.pressEnter();
+        // Pressing the IME action button is essential to save the search query to the search
+        // history.
+        mBots.keyboard.pressImeActionButtonOnEditText();
         // TODO(b/454187483): Revisit this after fixing the Enter key press issue for the docked
         //  search bar.
-        // pressEnter() only hides the soft keyboard for drawer layout and nav rail layout (when
-        // docked search bar is not used), so we still need to explicitly close the keyboard here.
+        // pressImeActionButtonOnEditText() only hides the soft keyboard for drawer layout and nav
+        // rail layout (when docked search bar is not used), so we still need to explicitly close
+        // the keyboard here.
         closeSoftKeyboard();
     }
 }

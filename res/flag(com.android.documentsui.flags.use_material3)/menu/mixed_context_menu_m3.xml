@@ -16,15 +16,19 @@
   -->
 
 <!-- Context menu used when user right clicks with a selection mixed with both folders and docs. -->
-<menu xmlns:android="http://schemas.android.com/apk/res/android">
+<menu
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <group
         android:id="@+id/menu_clipboard_group">
         <item
             android:id="@+id/dir_menu_cut_to_clipboard"
+            android:alphabeticShortcut="x"
             android:title="@string/menu_cut_to_clipboard" />
         <item
             android:id="@+id/dir_menu_copy_to_clipboard"
+            android:alphabeticShortcut="c"
             android:title="@string/menu_copy_to_clipboard" />
     </group>
 
@@ -33,8 +37,12 @@
         <item
             android:id="@+id/dir_menu_inspect"
             android:title="@string/menu_inspect" />
+        <!-- \u008 is the backspace key, \b doesn't work here. -->
         <item
             android:id="@+id/dir_menu_move_to_trash"
+            android:alphabeticShortcut="\u008"
+            android:alphabeticModifiers="ALT"
+            app:alphabeticModifiers="ALT"
             android:title="@string/menu_move_to_trash"
             android:visible="false" />
         <item
@@ -43,6 +51,9 @@
             android:visible="false" />
         <item
             android:id="@+id/dir_menu_delete"
+            android:alphabeticShortcut="\u008"
+            android:alphabeticModifiers="ALT|SHIFT"
+            app:alphabeticModifiers="ALT|SHIFT"
             android:title="@string/menu_permanently_delete" />
         <item
             android:id="@+id/dir_menu_compress"

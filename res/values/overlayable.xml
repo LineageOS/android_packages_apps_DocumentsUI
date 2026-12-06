@@ -65,6 +65,7 @@
             <item type="drawable" name="ic_root_download"/>
             <item type="drawable" name="ic_root_smartphone"/>
             <item type="drawable" name="ic_root_homescreen"/>
+            <item type="drawable" name="ic_root_screenshots"/>
             <item type="drawable" name="ic_sd_storage"/>
             <item type="drawable" name="ic_summary" />
             <!-- When force_material3 is true, overriding "root_list_selector" won't work. -->
@@ -86,6 +87,7 @@
             <item type="bool" name="show_search_bar"/>
             <item type="bool" name="show_selection_checkmark"/>
             <item type="bool" name="show_summary_consent_dialog"/>
+            <item type="bool" name="show_files_list_scrollbar"/>
             <!-- END BOOLEAN CONFIG -->
 
             <!-- START STRING CONFIG -->
@@ -102,6 +104,7 @@
             <item type="string" name="summary_consent_message" />
             <item type="string" name="option_show_summary_column" />
             <item type="string" name="option_hide_summary_column" />
+            <item type="string" name="config_tracked_provider_authority" />
             <!-- END STRING CONFIG -->
 
             <!-- START SHORTCUT ARRAY -->

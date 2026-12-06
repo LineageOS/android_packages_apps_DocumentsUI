@@ -17,6 +17,7 @@
 package com.android.documentsui.services
 
 import android.icu.text.MessageFormat
+import android.platform.test.annotations.DisableFlags
 import android.platform.test.annotations.EnableFlags
 import androidx.core.net.toUri
 import androidx.test.filters.SmallTest
@@ -38,7 +39,7 @@ import org.junit.runners.Parameterized.Parameters
 
 data class JobProgressTestParams(
     val typeName: String,
-    @FileOperationService.OpType val operationType: Int,
+    @param:FileOperationService.OpType val operationType: Int,
     val messageId: Int,
     val pluralMessageId: Int,
 ) {
@@ -62,6 +63,14 @@ class JobProgressTest(private val testParams: JobProgressTestParams) {
     private val testDoc = DocumentInfo().apply { derivedUri = testRoot.documentUri }
 
     private val rootStack = DocumentStack(testRoot, testDoc)
+
+    private val homeDirDoc =
+        DocumentInfo().apply {
+            derivedUri = "homescreen-uri".toUri()
+            displayName = "Home screen"
+        }
+
+    private val homeDirStack = DocumentStack(testRoot, testDoc, homeDirDoc)
 
     private fun getIcuString(stringId: Int, formatArgs: Map<String, Any>): String {
         return MessageFormat(context.getString(stringId), Locale.getDefault()).format(formatArgs)
@@ -135,6 +144,60 @@ class JobProgressTest(private val testParams: JobProgressTestParams) {
                     mapOf("filename" to "file.txt", "directory" to "shortcut"),
                 )
             )
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER)
+    fun testHomescreenDestination_flagDisabled() {
+        val progress =
+            MutableJobProgress(
+                    id = "id",
+                    operationType = testParams.operationType,
+                    state = Job.STATE_SET_UP,
+                    filename = "file.txt",
+                    numFiles = 1,
+                    hasFailures = false,
+                    destination = rootStack,
+                    homescreenDestination = homeDirStack,
+                )
+                .toJobProgress()
+
+        assertThat(progress.getProgressMessage(context))
+            .isEqualTo(
+                getIcuString(
+                    testParams.messageId,
+                    mapOf("filename" to "file.txt", "directory" to "root"),
+                )
+            )
+
+        assertThat(progress.destinationForJump).isEqualTo(rootStack)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER)
+    fun testHomescreenDestination_flagEnabled() {
+        val progress =
+            MutableJobProgress(
+                    id = "id",
+                    operationType = testParams.operationType,
+                    state = Job.STATE_SET_UP,
+                    filename = "file.txt",
+                    numFiles = 1,
+                    hasFailures = false,
+                    destination = rootStack,
+                    homescreenDestination = homeDirStack,
+                )
+                .toJobProgress()
+
+        assertThat(progress.getProgressMessage(context))
+            .isEqualTo(
+                getIcuString(
+                    testParams.messageId,
+                    mapOf("filename" to "file.txt", "directory" to "Home screen"),
+                )
+            )
+
+        assertThat(progress.destinationForJump).isEqualTo(homeDirStack)
     }
 
     companion object {

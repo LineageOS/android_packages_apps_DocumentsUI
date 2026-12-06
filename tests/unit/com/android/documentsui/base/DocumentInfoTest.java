@@ -24,7 +24,6 @@ import static android.provider.DocumentsContract.Document.SYNC_STATE_FLAG_DOWNLO
 import static android.provider.DocumentsContract.Document.SYNC_STATE_FLAG_LOCAL_CHANGES;
 import static android.provider.DocumentsContract.Document.SYNC_STATE_FLAG_UPLOAD_ERROR;
 import static android.provider.DocumentsContract.Document.SYNC_STATE_FLAG_UPLOAD_PROGRESS;
-import static android.provider.Flags.FLAG_ENABLE_SYNC_STATE;
 
 import static androidx.core.util.Preconditions.checkArgument;
 
@@ -46,7 +45,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DocumentsContract;
@@ -289,8 +287,7 @@ public class DocumentInfoTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testUpdateFromCursor_syncStateFlags_flagEnabled() {
         Cursor cursor = mock(Cursor.class);
@@ -305,8 +302,7 @@ public class DocumentInfoTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @DisableFlags(Flags.FLAG_CLOUD_FEATURES)
     public void testUpdateFromCursor_syncStateFlags_flagDisabled() {
         Cursor cursor = mock(Cursor.class);
@@ -317,8 +313,7 @@ public class DocumentInfoTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testUpdateFromCursor_rootHasLimitedFunctionalityWhenOffline() {
         Cursor cursor = mock(Cursor.class);
@@ -335,8 +330,7 @@ public class DocumentInfoTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags(Flags.FLAG_USE_MATERIAL3)
     @DisableFlags(Flags.FLAG_CLOUD_FEATURES)
     public void testUpdateFromCursor_rootHasLimitedFunctionalityWhenOffline_featureFlagDisabled() {
@@ -383,8 +377,7 @@ public class DocumentInfoTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testWriteRead_rootHasLimitedFunctionalityWhenOffline() throws IOException {
         // Write info to output.
@@ -405,8 +398,7 @@ public class DocumentInfoTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags(Flags.FLAG_USE_MATERIAL3)
     @DisableFlags(Flags.FLAG_CLOUD_FEATURES)
     public void testWriteRead_rootHasLimitedFunctionalityWhenOffline_featureFlagDisabled()
@@ -488,8 +480,7 @@ public class DocumentInfoTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testHasSyncState() {
         // No sync state when the column doesn't exist.
@@ -513,8 +504,7 @@ public class DocumentInfoTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @DisableFlags(Flags.FLAG_CLOUD_FEATURES)
     public void testHasSyncState_featureDisabled() {
         Cursor cursor = mock(Cursor.class);
@@ -527,8 +517,7 @@ public class DocumentInfoTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testHasUploadInProgress() {
         // No upload in progress when column value doesn't contain the right flag.
@@ -548,8 +537,7 @@ public class DocumentInfoTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testHasDownloadInProgress() {
         // No download in progress when column value doesn't contain the right flag.
@@ -569,8 +557,7 @@ public class DocumentInfoTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testHasSyncError() {
         // No sync error when column value doesn't contain the right flags.
@@ -596,8 +583,7 @@ public class DocumentInfoTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testHasLocalChanges() {
         // No local changes when column value is null.
@@ -623,8 +609,7 @@ public class DocumentInfoTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testIsContentAvailableLocally() {
         // Available locally when column value is null.

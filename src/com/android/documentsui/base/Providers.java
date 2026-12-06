@@ -17,6 +17,7 @@ package com.android.documentsui.base;
 
 import android.content.ContentResolver;
 import android.net.Uri;
+import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 
 import androidx.annotation.Nullable;
@@ -44,15 +45,22 @@ public final class Providers {
     public static final String ROOT_ID_AUDIO = "audio_root";
     public static final String ROOT_ID_DOCUMENTS = "documents_root";
     public static final String ROOT_ID_FILES = "files_root";
+    public static final String ROOT_ID_OTHERS = "others_root";
 
     public static final String AUTHORITY_MTP = "com.android.mtp.documents";
     public static final String AUTHORITY_BUGREPORT = "com.android.shell.documents";
+    public static final String AUTHORITY_VM = "com.android.virtualization.terminal.guestdocuments";
 
     public static final String TRASH_ROOT_ID = "trash_root";
     public static final String HOME_SCREEN_SHORTCUT_TITLE = "Home screen";
     public static final String DOWNLOAD_SHORTCUT_TITLE = "Download";
     public static final String DOWNLOAD_DOCUMENT_ID = "primary:Download";
+    public static final String HOME_SCREEN_DOCUMENT_ID = "primary:Home screen";
+    public static final String SCREENSHOTS_SHORTCUT_TITLE = "Screenshots";
     public static final String RECENTS_ROOT_URI = "content://com.android.documentsui/recents";
+    public static final String SCREENSHOTS_URI =
+            "content://com.android.externalstorage.documents"
+                    + "/document/primary%3APictures%2FScreenshots";
 
     private static final String DOCSUI_PACKAGE = "com.android.documentsui";
     private static final Set<String> SYSTEM_AUTHORITIES = Set.of(
@@ -79,12 +87,34 @@ public final class Providers {
     }
 
     public static boolean isSystemProvider(String authority) {
-        return SYSTEM_AUTHORITIES.contains(authority)
-                || authority == null  // Recents
-                || authority.startsWith(DOCSUI_PACKAGE);  // covers internal and test providers
+        return authority == null // Recents
+                || SYSTEM_AUTHORITIES.contains(authority)
+                || authority.startsWith(DOCSUI_PACKAGE); // covers internal and test providers
     }
 
     public static boolean isRecentsRootUri(@Nullable Uri uri) {
         return uri != null && RECENTS_ROOT_URI.equals(uri.toString());
+    }
+
+    public static boolean isMediaDocumentsProviderUri(@Nullable Uri uri) {
+        return uri != null && AUTHORITY_MEDIA.equals(uri.getAuthority());
+    }
+
+    public static boolean isPrimaryStorageUri(@Nullable Uri uri) {
+        if (uri == null) {
+            return false;
+        }
+
+        if (!AUTHORITY_STORAGE.equals(uri.getAuthority())) {
+            return false;
+        }
+
+        try {
+            String docId = DocumentsContract.getDocumentId(uri);
+            return docId != null && docId.startsWith(ROOT_ID_DEVICE + ":");
+        } catch (IllegalArgumentException e) {
+            // Not a document URI
+            return false;
+        }
     }
 }

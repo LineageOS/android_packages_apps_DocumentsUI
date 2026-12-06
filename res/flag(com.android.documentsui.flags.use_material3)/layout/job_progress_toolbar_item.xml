@@ -43,4 +43,11 @@
         android:visible="false"
         app:layout_constraintEnd_toEndOf="@id/job_progress_toolbar_indicator"
         app:layout_constraintTop_toTopOf="@id/job_progress_toolbar_indicator" />
+    <View
+        android:id="@+id/job_progress_accessibility_announcer"
+        android:layout_width="1dp"
+        android:layout_height="1dp"
+        android:accessibilityLiveRegion="polite"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
 </androidx.constraintlayout.widget.ConstraintLayout>

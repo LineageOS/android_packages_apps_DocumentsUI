@@ -26,6 +26,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withParent;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import static com.android.documentsui.sorting.SortDimension.SORT_DIRECTION_ASCENDING;
+import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
 
 import static junit.framework.Assert.assertFalse;
 import static junit.framework.Assert.assertTrue;
@@ -40,6 +41,9 @@ import androidx.annotation.StringRes;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.UiObjectNotFoundException;
+import androidx.test.uiautomator.UiScrollable;
+import androidx.test.uiautomator.UiSelector;
 
 import com.android.documentsui.R;
 import com.android.documentsui.sorting.SortDimension;
@@ -66,7 +70,13 @@ public class SortBot extends Bots.BaseBot {
         mColumnBot = new ColumnSortBot();
     }
 
-    public void sortBy(int id, @SortDirection int direction) {
+    public void scrollIntoView(String label) throws UiObjectNotFoundException {
+        UiSelector selector =
+                new UiSelector().resourceId(mTargetPackage + ":id/select_dialog_listview");
+        new UiScrollable(selector).scrollIntoView(new UiSelector().text(label));
+    }
+
+    public void sortBy(int id, @SortDirection int direction) throws Exception {
         assert (direction != SortDimension.SORT_DIRECTION_NONE);
 
         final @StringRes int labelId = mSortModel.getDimensionById(id).getLabelId();
@@ -113,29 +123,54 @@ public class SortBot extends Bots.BaseBot {
         return (parent != null) && parent.isFocused();
     }
 
-    private boolean sortByMenu(int id, @SortDirection int direction) {
+    /**
+     * Selects a sort item by its dimension id and direction.
+     *
+     * @return The resource id of the label for the selected item.
+     */
+    public @StringRes int selectItem(int id, @SortDirection int direction) throws Exception {
+        SortDimension dimension = mSortModel.getDimensionById(id);
+        @StringRes int labelRes = SortListFragment.getSheetLabelId(dimension, direction);
+        String label = mContext.getString(labelRes);
+
+        if (isUseMaterial3FlagEnabled()) {
+            scrollIntoView(label);
+            find(By.text(label)).click();
+        } else {
+            onView(withText(label)).perform(click());
+        }
+        mDevice.waitForIdle();
+        return labelRes;
+    }
+
+    private boolean sortByMenu(int id, @SortDirection int direction) throws Exception {
         assert (direction != SortDimension.SORT_DIRECTION_NONE);
 
         clickMenuSort();
-        mDevice.waitForIdle();
+        @StringRes int labelRes = selectItem(id, direction);
 
-        SortDimension dimension = mSortModel.getDimensionById(id);
-        @StringRes int labelRes = SortListFragment.getSheetLabelId(dimension, direction);
-        onView(withText(mContext.getString(labelRes))).perform(click());
-        mDevice.waitForIdle();
-
-        clickMenuSort();
-        mDevice.waitForIdle();
+        // In legacy mode (BottomSheet), clicking the item dismisses the menu,
+        // so we must re-open it to verify the checked state.
+        if (!isUseMaterial3FlagEnabled()) {
+            clickMenuSort();
+        }
 
         UiObject2 verifyLabel = mDevice.findObject(By.text(mContext.getString(labelRes)));
         boolean isSelected = verifyLabel.isChecked();
-        onView(withText(mContext.getString(labelRes))).perform(click());
+
+        // Dismiss the menu/dialog.
+        if (isUseMaterial3FlagEnabled()) {
+            mBots.main.clickDialogOkButton(false);
+        } else {
+            onView(withText(mContext.getString(labelRes))).perform(click());
+        }
 
         return isSelected;
     }
 
-    private void clickMenuSort() {
+    public void clickMenuSort() {
         mBots.main.clickToolbarOverflowItem(mContext.getString(R.string.menu_sort));
+        mDevice.waitForIdle();
     }
 
     private static class ColumnSortBot {

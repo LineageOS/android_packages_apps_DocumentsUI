@@ -68,7 +68,7 @@ public final class KeyInputHandlerTest {
                         mCallbacks);
     }
 
-    private void testArrowKey(int expectedSelectionSize, boolean shift) {
+    private void testArrowKey(int expectedSelectionSize, boolean shift, boolean ctrl) {
         // Start with item #11 selected but not focused...
         mSelectionHelper.select("11");
 
@@ -81,14 +81,15 @@ public final class KeyInputHandlerTest {
         mFocusHandler.handleKey = true;
 
         // Hit the up-arrow key.
+        int metaState = 0;
+        if (shift) {
+            metaState |= KeyEvent.META_SHIFT_ON;
+        }
+        if (ctrl) {
+            metaState |= KeyEvent.META_CTRL_ON;
+        }
         KeyEvent event =
-                new KeyEvent(
-                        0,
-                        0,
-                        KeyEvent.ACTION_DOWN,
-                        KeyEvent.KEYCODE_DPAD_UP,
-                        0,
-                        shift ? KeyEvent.META_SHIFT_ON : 0);
+                new KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP, 0, metaState);
         mInputHandler.onKey(details, event.getKeyCode(), event);
 
         // Check the assertion.
@@ -98,23 +99,30 @@ public final class KeyInputHandlerTest {
 
     @Test
     @DisableFlags(FLAG_USE_MATERIAL3)
-    public void testArrowKey_nonShiftClearsSelection() {
+    public void testArrowKey_nonShiftCtrlClearsSelection() {
         // 0 because we should end up with {} selected (the empty set).
-        testArrowKey(0, false);
+        testArrowKey(0, false, false);
     }
 
     @Test
     @EnableFlags(FLAG_USE_MATERIAL3)
-    public void testArrowKey_nonShiftPreservesSelection() {
+    public void testArrowKey_nonShiftWithCtrlPreservesSelection() {
         // 1 because we should end up with {#11} selected.
-        testArrowKey(1, false);
+        testArrowKey(1, false, true);
+    }
+
+    @Test
+    @EnableFlags(FLAG_USE_MATERIAL3)
+    public void testArrowKey_nonCtrlClearsSelection() {
+        // 0 because we should end up with {} selected when Ctrl is not pressed.
+        testArrowKey(0, false, false);
     }
 
     @Test
     @EnableFlags(FLAG_USE_MATERIAL3)
     public void testArrowKey_ShiftExtendsSelection() {
         // 3 because we should end up with {#6, #7, #11} selected.
-        testArrowKey(3, true);
+        testArrowKey(3, true, false);
     }
 
     private static final class TestCallbacks
@@ -125,6 +133,11 @@ public final class KeyInputHandlerTest {
         @Override
         public boolean onItemActivated(ItemDetails<String> item, KeyEvent e) {
             mActivated = item;
+            return false;
+        }
+
+        @Override
+        public boolean onMultipleItemsActivated(Iterable<String> items, KeyEvent e) {
             return false;
         }
 

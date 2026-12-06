@@ -16,17 +16,23 @@
 
 package com.android.documentsui;
 
+import static com.android.documentsui.flags.Flags.FLAG_PICKER_FILTER_SHOWS_GRAYED_OUT;
+import static com.android.documentsui.flags.Flags.FLAG_USE_MATERIAL3;
+
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 import android.content.Intent;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
 import android.provider.DocumentsContract;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.filters.LargeTest;
 
 import com.android.documentsui.picker.PickActivity;
+import com.android.documentsui.rules.OverrideFlagsRule;
 import com.android.documentsui.rules.TestFilesRule;
 
 import org.junit.Rule;
@@ -34,6 +40,8 @@ import org.junit.Test;
 
 @LargeTest
 public class PickerPreviewTextUiTest extends ActivityTestJunit4<PickActivity> {
+
+    @Rule public final OverrideFlagsRule mOverrideFlagsRule = new OverrideFlagsRule();
 
     @Rule public final TestFilesRule mTestFilesRule = new TestFilesRule();
 
@@ -52,7 +60,7 @@ public class PickerPreviewTextUiTest extends ActivityTestJunit4<PickActivity> {
     @Test
     public void testPreviewInvisible_directory_listMode() throws Exception {
         bots.main.switchToListMode();
-        assertTrue(bots.directory.findDocument(TestFilesRule.DIR_NAME_1).isEnabled());
+        bots.directory.assertDocumentEnabled(TestFilesRule.DIR_NAME_1);
         assertFalse(bots.directory.hasDocumentPreview(TestFilesRule.DIR_NAME_1));
     }
 
@@ -62,7 +70,7 @@ public class PickerPreviewTextUiTest extends ActivityTestJunit4<PickActivity> {
                 "Skipping test: show_preview_icon is disabled by configuration.",
                 context.getResources().getBoolean(R.bool.show_preview_icon));
         bots.main.switchToGridMode();
-        assertTrue(bots.directory.findDocument(TestFilesRule.FILE_NAME_1).isEnabled());
+        bots.directory.assertDocumentEnabled(TestFilesRule.FILE_NAME_1);
         assertTrue(bots.directory.hasDocumentPreview(TestFilesRule.FILE_NAME_1));
     }
 
@@ -72,7 +80,52 @@ public class PickerPreviewTextUiTest extends ActivityTestJunit4<PickActivity> {
                 "Skipping test: show_preview_icon is disabled by configuration.",
                 context.getResources().getBoolean(R.bool.show_preview_icon));
         bots.main.switchToListMode();
-        assertTrue(bots.directory.findDocument(TestFilesRule.FILE_NAME_1).isEnabled());
+        bots.directory.assertDocumentEnabled(TestFilesRule.FILE_NAME_1);
         assertTrue(bots.directory.hasDocumentPreview(TestFilesRule.FILE_NAME_1));
+    }
+
+    @Test
+    @EnableFlags({FLAG_USE_MATERIAL3})
+    @DisableFlags({FLAG_PICKER_FILTER_SHOWS_GRAYED_OUT})
+    public void testMimeTypeFilter_Hide() throws Exception {
+        doTestMimeTypeFilter(false);
+    }
+
+    @Test
+    @EnableFlags({FLAG_USE_MATERIAL3, FLAG_PICKER_FILTER_SHOWS_GRAYED_OUT})
+    public void testMimeTypeFilter_ShowsGrayedOut() throws Exception {
+        doTestMimeTypeFilter(true);
+    }
+
+    private void doTestMimeTypeFilter(boolean showsGrayedOut) throws Exception {
+        bots.main.switchToListMode();
+
+        // The TestFilesRule default constructor sets up:
+        //  - FILE_NAME_1 is "file1.log"  with MIME type "text/plain".
+        //  - FILE_NAME_2 is "file12.png" with MIME type "image/png".
+        //
+        // The launchActivity method in this class also sets:
+        //  - intent.setType("text/*");
+        //
+        // Therefore, the document named FILE_NAME_1 is inside and the document
+        // named FILE_NAME_2 is outside the MIME type filter.
+
+        bots.directory.assertDocumentEnabled(TestFilesRule.FILE_NAME_1);
+
+        if (!showsGrayedOut) {
+            assertFalse(bots.directory.hasDocument(TestFilesRule.FILE_NAME_2));
+            return;
+        }
+
+        assertTrue(bots.directory.hasDocument(TestFilesRule.FILE_NAME_2));
+        bots.directory.assertDocumentDisabled(TestFilesRule.FILE_NAME_2);
+
+        bots.directory.findSelectionHotspot(TestFilesRule.FILE_NAME_1).click();
+        device.waitForIdle();
+        bots.directory.assertSelection(1);
+
+        bots.directory.findSelectionHotspot(TestFilesRule.FILE_NAME_2).click();
+        device.waitForIdle();
+        bots.directory.assertNoSelection();
     }
 }

@@ -17,6 +17,7 @@
 package com.android.documentsui.testing;
 
 import android.content.Context;
+
 import androidx.recyclerview.widget.GridLayoutManager;
 
 import org.mockito.Mockito;
@@ -24,6 +25,7 @@ import org.mockito.Mockito;
 public class TestGridLayoutManager extends GridLayoutManager {
 
     private int mFirstVisibleItemPosition;
+    private int mLastVisibleItemPosition;
 
     public static TestGridLayoutManager create() {
         final TestGridLayoutManager manager = Mockito.mock(TestGridLayoutManager.class,
@@ -35,6 +37,15 @@ public class TestGridLayoutManager extends GridLayoutManager {
     public int findFirstVisibleItemPosition() { return mFirstVisibleItemPosition; }
 
     public void setFirstVisibleItemPosition(int position) { mFirstVisibleItemPosition = position; }
+
+    @Override
+    public int findLastVisibleItemPosition() {
+        return mLastVisibleItemPosition;
+    }
+
+    public void setLastVisibleItemPosition(int position) {
+        mLastVisibleItemPosition = position;
+    }
 
     private TestGridLayoutManager(Context context, int spanCount) {
         super(context, spanCount);

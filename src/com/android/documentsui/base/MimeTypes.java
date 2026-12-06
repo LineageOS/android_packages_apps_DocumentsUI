@@ -43,6 +43,11 @@ public final class MimeTypes {
         sDocumentsMimeTypes.add("application/msword");
         sDocumentsMimeTypes.add("application/pdf");
         sDocumentsMimeTypes.add("application/rtf");
+        sDocumentsMimeTypes.add("application/vnd.google-apps.document");
+        sDocumentsMimeTypes.add("application/vnd.google-apps.drawing");
+        sDocumentsMimeTypes.add("application/vnd.google-apps.form");
+        sDocumentsMimeTypes.add("application/vnd.google-apps.presentation");
+        sDocumentsMimeTypes.add("application/vnd.google-apps.spreadsheet");
         sDocumentsMimeTypes.add("application/vnd.ms-excel");
         sDocumentsMimeTypes.add("application/vnd.ms-excel.addin.macroenabled.12");
         sDocumentsMimeTypes.add("application/vnd.ms-excel.sheet.binary.macroenabled.12");

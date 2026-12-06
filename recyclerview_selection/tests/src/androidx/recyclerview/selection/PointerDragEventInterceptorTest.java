@@ -35,7 +35,7 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 @SmallTest
 public final class PointerDragEventInterceptorTest implements OnDragInitiatedListener {
-    private boolean mDragInitiated;
+    private MotionEvent mDragInitiatedMotionEvent;
 
     private TestItemDetailsLookup mDetailsLookup;
     private RecyclerView mRecyclerView;
@@ -50,12 +50,12 @@ public final class PointerDragEventInterceptorTest implements OnDragInitiatedLis
 
     @Override
     public boolean onDragInitiated(@NonNull MotionEvent e) {
-        mDragInitiated = true;
+        mDragInitiatedMotionEvent = MotionEvent.obtain(e);
         return true;
     }
 
     private void doTest(boolean inItemDragRegion, int deltaY, boolean expectDragInitiated) {
-        mDragInitiated = false;
+        mDragInitiatedMotionEvent = null;
         mDetailsLookup.reset();
         mDetailsLookup.initAt(123456).setInItemDragRegion(inItemDragRegion);
 
@@ -67,7 +67,10 @@ public final class PointerDragEventInterceptorTest implements OnDragInitiatedLis
                 mRecyclerView,
                 TestEvents.builder().move().mouse().primary().location(1, 2 + deltaY).build());
 
-        assertEquals(mDragInitiated, expectDragInitiated);
+        assertEquals(expectDragInitiated, mDragInitiatedMotionEvent != null);
+        if (mDragInitiatedMotionEvent != null) {
+            assertEquals(MotionEvent.ACTION_DOWN, mDragInitiatedMotionEvent.getActionMasked());
+        }
     }
 
     @Test

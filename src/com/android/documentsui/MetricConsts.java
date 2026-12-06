@@ -41,25 +41,30 @@ public class MetricConsts {
     public static final int ROOT_MTP = 10;
     public static final int ROOT_THIRD_PARTY_APP = 11;
     public static final int ROOT_DOCUMENTS = 12;
+    public static final int ROOT_TRACKED_PROVIDER = 13;
+    public static final int ROOT_HOME_SCREEN = 14;
 
-    @IntDef(flag = true, value = {
-            ROOT_UNKNOWN,
-            ROOT_NONE,
-            ROOT_OTHER_DOCS_PROVIDER,
-            ROOT_AUDIO,
-            ROOT_DEVICE_STORAGE,
-            ROOT_DOWNLOADS,
-            ROOT_HOME,
-            ROOT_IMAGES,
-            ROOT_RECENTS,
-            ROOT_VIDEOS,
-            ROOT_MTP,
-            ROOT_THIRD_PARTY_APP,
-            ROOT_DOCUMENTS
-    })
+    @IntDef(
+            flag = true,
+            value = {
+                ROOT_UNKNOWN,
+                ROOT_NONE,
+                ROOT_OTHER_DOCS_PROVIDER,
+                ROOT_AUDIO,
+                ROOT_DEVICE_STORAGE,
+                ROOT_DOWNLOADS,
+                ROOT_HOME,
+                ROOT_IMAGES,
+                ROOT_RECENTS,
+                ROOT_VIDEOS,
+                ROOT_MTP,
+                ROOT_THIRD_PARTY_APP,
+                ROOT_DOCUMENTS,
+                ROOT_TRACKED_PROVIDER,
+                ROOT_HOME_SCREEN,
+            })
     @Retention(RetentionPolicy.SOURCE)
-    public @interface Root {
-    }
+    public @interface Root {}
 
     // Codes representing different mime types.
     static final int MIME_UNKNOWN = 0;
@@ -302,11 +307,17 @@ public class MetricConsts {
     public static final int OPMODE_PROVIDER = 1;
     public static final int OPMODE_CONVERTED = 2;
     public static final int OPMODE_CONVENTIONAL = 3;
+    public static final int OPMODE_SKIPPED = 4;
 
-    @IntDef({OPMODE_UNKNOWN, OPMODE_PROVIDER, OPMODE_CONVERTED, OPMODE_CONVENTIONAL})
+    @IntDef({
+        OPMODE_UNKNOWN,
+        OPMODE_PROVIDER,
+        OPMODE_CONVERTED,
+        OPMODE_CONVENTIONAL,
+        OPMODE_SKIPPED
+    })
     @Retention(RetentionPolicy.SOURCE)
-    public @interface FileOpMode {
-    }
+    public @interface FileOpMode {}
 
     // Codes representing different menu actions.
     static final int ACTION_UNKNOWN = 0;
@@ -408,4 +419,59 @@ public class MetricConsts {
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface SearchMode {}
+
+    public static final int AI_CONSENT_UNKNOWN = 0;
+    public static final int AI_CONSENT_NOT_SEEN = 1;
+    public static final int AI_CONSENT_ACCEPTED = 2;
+    public static final int AI_CONSENT_DEFERRED = 3;
+    public static final int AI_CONSENT_REJECTED = 4;
+
+    @IntDef(
+            flag = true,
+            value = {
+                AI_CONSENT_UNKNOWN,
+                AI_CONSENT_NOT_SEEN,
+                AI_CONSENT_ACCEPTED,
+                AI_CONSENT_DEFERRED,
+                AI_CONSENT_REJECTED,
+            })
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface AiConsentStatus {}
+
+    public static final int SUMMARY_STATE_UNKNOWN = 0;
+    public static final int SUMMARY_STATE_INITIALIZING = 1;
+    public static final int SUMMARY_STATE_FLAG_DISABLED = 2;
+    public static final int SUMMARY_STATE_PROVIDER_UNAVAILABLE = 3;
+    public static final int SUMMARY_STATE_AVAILABLE_AND_DISABLED = 4;
+    public static final int SUMMARY_STATE_AVAILABLE_AND_ENABLED = 5;
+
+    @IntDef(
+            flag = true,
+            value = {
+                SUMMARY_STATE_UNKNOWN,
+                SUMMARY_STATE_INITIALIZING,
+                SUMMARY_STATE_FLAG_DISABLED,
+                SUMMARY_STATE_PROVIDER_UNAVAILABLE,
+                SUMMARY_STATE_AVAILABLE_AND_DISABLED,
+            })
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface SummaryProviderState {}
+
+    public static final int RESULT_TYPE_UNKNOWN = 0;
+    public static final int RESULT_TYPE_NOT_SEARCHING = 1;
+    public static final int RESULT_TYPE_KEYWORD = 2;
+    public static final int RESULT_TYPE_CHIP = 3;
+    public static final int RESULT_TYPE_SEMANTIC = 4;
+
+    @IntDef(
+            flag = true,
+            value = {
+                RESULT_TYPE_UNKNOWN,
+                RESULT_TYPE_NOT_SEARCHING,
+                RESULT_TYPE_KEYWORD,
+                RESULT_TYPE_CHIP,
+                RESULT_TYPE_SEMANTIC,
+            })
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface SearchResultType {}
 }

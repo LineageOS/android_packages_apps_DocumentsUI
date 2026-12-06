@@ -37,6 +37,7 @@ import com.android.documentsui.base.ShortcutInfo;
 import com.android.documentsui.base.SidebarEntryItemInfo;
 import com.android.documentsui.base.UserId;
 import com.android.documentsui.dirlist.SummariesViewModel;
+import com.android.documentsui.services.FileOperationService.OpType;
 import com.android.documentsui.services.JobProgress;
 
 import java.lang.annotation.Retention;
@@ -163,6 +164,10 @@ public interface ActionHandler {
      */
     boolean openItem(ItemDetails<String> doc, @ViewType int type, @ViewType int fallback);
 
+    /** Like openItem but for multiple items. */
+    boolean openMultipleItems(
+            Iterable<String> selectionKeys, @ViewType int type, @ViewType int fallback);
+
     /**
      * Similar to openItem but takes DocumentInfo instead of DocumentItemDetails and uses
      * VIEW_TYPE_VIEW with no fallback.
@@ -237,6 +242,12 @@ public interface ActionHandler {
      */
     void showFileOperationDetailsDialog(@DialogType int dialogType, JobProgress jobProgress);
 
+    /**
+     * Shows a snackbar notifying the user that some virtual files were skipped during a file
+     * operation.
+     */
+    void showFilesSkipped(@OpType int opType, int count);
+
     void showSortDialog();
 
     /**
@@ -269,6 +280,12 @@ public interface ActionHandler {
      * @param callback - Callback sequence after the document stack task has finished executing
      */
     void loadDocument(Uri uri, UserId userId, LoadDocStackTask.LoadDocStackCallback callback);
+
+    /**
+     * Runs `LoadShortcutTask` to fetch the matching shortcut given the provided URI and the user
+     * id.
+     */
+    void loadShortcut(Uri uri, UserId userId);
 
     /**
      * Shows a confirmation dialog to the user before emptying the trash. This dialog should clarify

@@ -17,9 +17,11 @@ package com.android.documentsui
 
 import android.app.Dialog
 import android.content.Context
+import android.content.DialogInterface
 import android.os.Bundle
 import android.text.Html
 import android.text.method.LinkMovementMethod
+import android.util.TypedValue
 import android.widget.TextView
 import androidx.fragment.app.FragmentManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -31,21 +33,21 @@ data class ConsentCallbacks(
     /** User chose to enable the feature. */
     val onEnable: () -> Unit,
 
-    /**
-     * User chose to not enable the feature. This is the button "Don't ask me again". This button is
-     * only presented if the dialog is shown proactively.
-     */
-    val onCancel: (() -> Unit)? = null,
+    /** User chose to not enable the feature. This is the button "No thanks". */
+    val onCancel: () -> Unit,
 
-    /** User chose to "Not now" option, so we can remind later. This is the button "Not now". */
-    val onRemindLater: () -> Unit,
+    /**
+     * User chose to "Ask me later" option, so we can remind later. This button is only presented if
+     * the dialog is shown proactively.
+     */
+    val onRemindLater: (() -> Unit)? = null,
 )
 
 /** A dialog fragment that asks the user for consent to enable the summary column. */
 class SummaryConsentFragment(
     private val onEnableButtonClick: () -> Unit = {},
-    private val onCancelButtonClick: (() -> Unit)? = null,
-    private val onRemindLaterButtonClick: () -> Unit = {},
+    private val onCancelButtonClick: () -> Unit = {},
+    private val onRemindLaterButtonClick: (() -> Unit)? = null,
 ) : DocumentsUIDialogFragment() {
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
@@ -54,26 +56,42 @@ class SummaryConsentFragment(
         val message = Html.fromHtml(args.getString(EXTRA_MESSAGE), Html.FROM_HTML_MODE_LEGACY)
 
         val positiveButton = context?.getString(R.string.summary_consent_ok_button)
-        val remindLaterButton = context?.getString(R.string.summary_consent_remind_later_button)
         val negativeButton = context?.getString(R.string.summary_consent_cancel_button)
+        val remindLaterButton = context?.getString(R.string.summary_consent_remind_later_button)
 
         val builder =
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle(title)
                 .setMessage(message)
                 .setPositiveButton(positiveButton) { _, _ -> onEnableButtonClick() }
-                .setNegativeButton(remindLaterButton) { _, _ -> onRemindLaterButtonClick() }
+                .setNegativeButton(negativeButton) { _, _ -> onCancelButtonClick() }
 
-        // The "Don't ask me again" button is only displayed if the dialog is shown proactively, as
+        // The "Ask me later" button is only displayed if the dialog is shown proactively, as
         // in, not initiated by the user.
-        if (onCancelButtonClick != null) {
-            builder.setNeutralButton(negativeButton) { _, _ -> onCancelButtonClick() }
+        if (onRemindLaterButtonClick != null) {
+            builder.setNeutralButton(remindLaterButton) { _, _ ->
+                onRemindLaterButtonClick.invoke()
+            }
         }
         val dialog = builder.create()
 
         dialog.setOnShowListener {
             val messageView = dialog.findViewById<TextView>(android.R.id.message)
             messageView?.movementMethod = LinkMovementMethod.getInstance()
+
+            val positiveBtn = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
+            val negativeBtn = dialog.getButton(DialogInterface.BUTTON_NEGATIVE)
+            if (positiveBtn != null && negativeBtn != null) {
+                // Copy the visual style from the positive button to the negative button.
+                // For this consent we want equal visual to users, no option is preferred.
+                negativeBtn.setTextColor(positiveBtn.textColors)
+                positiveBtn.background?.constantState?.newDrawable()?.mutate()?.let {
+                    negativeBtn.background = it
+                }
+                negativeBtn.backgroundTintList = positiveBtn.backgroundTintList
+                negativeBtn.typeface = positiveBtn.typeface
+                negativeBtn.setTextSize(TypedValue.COMPLEX_UNIT_PX, positiveBtn.textSize)
+            }
         }
 
         return dialog

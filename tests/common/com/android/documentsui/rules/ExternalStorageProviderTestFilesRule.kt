@@ -15,12 +15,11 @@
  */
 package com.android.documentsui.rules
 
+import android.net.Uri
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.documentsui.DocumentsProviderHelper
 import com.android.documentsui.base.Providers
-import com.android.documentsui.base.RootInfo
 import com.android.documentsui.base.UserId
-import org.junit.Assert
 
 /**
  * Rule that uses the DocumentsProvider interface to interact with ExternalStorageProvider to create
@@ -40,18 +39,38 @@ class ExternalStorageProviderTestFilesRule(private val skipCreation: Boolean = f
         )
     }
 
-    override fun createDefault() {
-        val root0: RootInfo = docsHelper.getRoot(Providers.ROOT_ID_DEVICE)
+    fun interface CreateTestFilesWithRuleFunction {
+        @Throws(Exception::class) fun apply(rule: ExternalStorageProviderTestFilesRule)
+    }
 
+    fun createTestFilesWithRule(
+        createFilesCallback: CreateTestFilesWithRuleFunction
+    ): ExternalStorageProviderTestFilesRule {
+        super.createTestFiles { createFilesCallback.apply(this) }
+        return this
+    }
+
+    fun createTemporaryDirectory(): Uri {
+        val deviceRoot = docsHelper.getRoot(Providers.ROOT_ID_DEVICE)
+        val existing = docsHelper.findFile(deviceRoot.documentId, TEMPORARY_FILES_DIR_NAME)
+        if (existing != null) {
+            return existing.derivedUri
+        }
+        return docsHelper.createFolder(deviceRoot, TEMPORARY_FILES_DIR_NAME)
+    }
+
+    override fun createDefault() {
+        // Cleanup the folder before creation.
+        cleanupTemporaryFiles()
         // All files are stored under a single directory to make it easier to have a known starting
         // state (by deleting that directory).
-        val temporaryDirectory = docsHelper.createFolder(root0, TEMPORARY_FILES_DIR_NAME)
-        docsHelper.createDocument(temporaryDirectory, "image/png", FILE_NAME_2)
-        docsHelper.createDocument(temporaryDirectory, "text/plain", FILE_NAME_4)
-        docsHelper.createDocument(temporaryDirectory, "audio/mpeg", FILE_NAME_5)
-        docsHelper.createDocument(temporaryDirectory, "video/mp4", FILE_NAME_6)
-        docsHelper.createDocument(temporaryDirectory, "application/octet-stream", FILE_NAME_7)
-        docsHelper.createDocument(temporaryDirectory, "application/zip", FILE_NAME_8)
+        val temporaryDirectoryUri = createTemporaryDirectory()
+        docsHelper.createDocument(temporaryDirectoryUri, "image/png", FILE_NAME_2)
+        docsHelper.createDocument(temporaryDirectoryUri, "text/plain", FILE_NAME_4)
+        docsHelper.createDocument(temporaryDirectoryUri, "audio/mpeg", FILE_NAME_5)
+        docsHelper.createDocument(temporaryDirectoryUri, "video/mp4", FILE_NAME_6)
+        docsHelper.createDocument(temporaryDirectoryUri, "application/octet-stream", FILE_NAME_7)
+        docsHelper.createDocument(temporaryDirectoryUri, "application/zip", FILE_NAME_8)
     }
 
     override fun cleanupTemporaryFiles() {
@@ -64,20 +83,30 @@ class ExternalStorageProviderTestFilesRule(private val skipCreation: Boolean = f
     }
 
     @JvmOverloads
-    public fun createRandomFile(mimeType: String, parentDirectory: String? = null): String {
-        val randomFileName = System.currentTimeMillis().toString()
-        val root = docsHelper.getRoot(Providers.ROOT_ID_DEVICE)
+    fun createRandomFile(
+        mimeType: String,
+        parentDirectory: String? = TEMPORARY_FILES_DIR_NAME,
+        extension: String? = null,
+        namePrefix: String? = null,
+    ): String {
+        val prefix = namePrefix ?: "file"
+        val ext =
+            if (!extension.isNullOrEmpty()) {
+                if (extension.startsWith(".")) extension else ".$extension"
+            } else ""
 
-        val testFolder =
-            if (parentDirectory == null) {
-                docsHelper.findFile(root.documentId, TEMPORARY_FILES_DIR_NAME)
+        val randomFileName = "${prefix}_${System.currentTimeMillis()}_${(1000..9999).random()}$ext"
+
+        val targetFolderUri: Uri =
+            if (parentDirectory == TEMPORARY_FILES_DIR_NAME || parentDirectory == null) {
+                createTemporaryDirectory()
             } else {
-                docsHelper.findFile(root.documentId, parentDirectory)
+                val root = docsHelper.getRoot(Providers.ROOT_ID_DEVICE)
+                val folder = docsHelper.findFile(root.documentId, parentDirectory)
+                folder?.derivedUri ?: docsHelper.createFolder(root, parentDirectory)
             }
 
-        Assert.assertNotNull("Could not find temporary folder to create random file", testFolder)
-        docsHelper.createDocument(testFolder!!.derivedUri, mimeType, randomFileName)
-
+        docsHelper.createDocument(targetFolderUri, mimeType, randomFileName)
         return randomFileName
     }
 

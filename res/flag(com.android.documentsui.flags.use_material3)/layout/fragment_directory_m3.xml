@@ -47,7 +47,7 @@
             android:paddingTop="0dp"
             android:paddingBottom="0dp"
             android:clipToPadding="false"
-            android:scrollbars="none"
+            android:scrollbars="vertical"
             android:drawSelectorOnTop="true"
             android:defaultFocusHighlightEnabled="false"
             app:fastScrollEnabled="false"/>

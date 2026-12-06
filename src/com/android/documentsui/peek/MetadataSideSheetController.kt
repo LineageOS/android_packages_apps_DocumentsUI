@@ -18,7 +18,6 @@ package com.android.documentsui.peek
 import android.content.Context
 import android.view.View
 import android.widget.FrameLayout
-import android.widget.FrameLayout.LayoutParams
 import androidx.appcompat.content.res.AppCompatResources.getDrawable
 import androidx.constraintlayout.widget.ConstraintLayout
 import com.android.documentsui.R
@@ -58,14 +57,6 @@ class MetadataSideSheetController(
         // version, the MetadataView just fits its parent container.
         metadataView.findViewById<ConstraintLayout>(R.id.peek_metadata_contents)?.apply {
             background = getDrawable(context, R.drawable.peek_metadata_sheet_background)
-            layoutParams =
-                LayoutParams(
-                    resources.getDimensionPixelSize(R.dimen.peek_metadata_sheet_width),
-                    LayoutParams.MATCH_PARENT
-                ).apply {
-                    val marginsPixels = resources.getDimensionPixelSize(R.dimen.space_small_1)
-                    setMargins(marginsPixels, marginsPixels, marginsPixels, marginsPixels)
-                }
         }
     }
 

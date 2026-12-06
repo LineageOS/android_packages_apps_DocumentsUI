@@ -30,20 +30,17 @@ class MetadataBottomSheetController(
     sheetContainer: FrameLayout,
     private val previewContainer: FrameLayout,
 ) : MetadataSheetController(context, viewModel) {
-    @VisibleForTesting
-    val sheetBehavior = BottomSheetBehavior.from(sheetContainer)
+    @VisibleForTesting val sheetBehavior = BottomSheetBehavior.from(sheetContainer)
 
     @VisibleForTesting
     val sheetStateListener =
         object : BottomSheetBehavior.BottomSheetCallback() {
             override fun onStateChanged(bottomSheet: View, newState: Int) {
                 when (newState) {
-                    BottomSheetBehavior.STATE_HIDDEN -> viewModel.toggleMetadataSheet(
-                        expanded = false
-                    )
-                    BottomSheetBehavior.STATE_HALF_EXPANDED -> viewModel.toggleMetadataSheet(
-                        expanded = true
-                    )
+                    BottomSheetBehavior.STATE_HIDDEN ->
+                        viewModel.toggleMetadataSheet(expanded = false)
+                    BottomSheetBehavior.STATE_HALF_EXPANDED ->
+                        viewModel.toggleMetadataSheet(expanded = true)
                     else -> {}
                 }
             }
@@ -57,20 +54,31 @@ class MetadataBottomSheetController(
                 val siblingLayoutParams = siblingView.layoutParams as (ViewGroup.MarginLayoutParams)
                 val collapsedHeight = sheetBehavior.peekHeight
                 val expandedHeight = bottomSheet.height - sheetBehavior.expandedOffset
-                if (slideOffset > 0) {
-                    // Slide offset between 0 and 1, from collapsedHeight to expandedHeight.
-                    siblingLayoutParams.bottomMargin =
+                val visibleHeight =
+                    if (slideOffset > 0) {
+                        // Slide offset between 0 and 1, from collapsedHeight to expandedHeight.
                         collapsedHeight + ((expandedHeight - collapsedHeight) * slideOffset).toInt()
-                } else {
-                    // Slide offset between -1 and 0, from 0 to collapsedHeight.
-                    siblingLayoutParams.bottomMargin = (collapsedHeight * (slideOffset + 1)).toInt()
-                }
+                    } else {
+                        // Slide offset between -1 and 0, from 0 to collapsedHeight.
+                        (collapsedHeight * (slideOffset + 1)).toInt()
+                    }
+                siblingLayoutParams.bottomMargin = visibleHeight
                 siblingView.requestLayout()
+
+                // Dynamically update bottom padding of metadataView to match the off-screen height.
+                val clippedHeight = bottomSheet.height - visibleHeight
+                metadataView.setPadding(0, 0, 0, clippedHeight)
             }
         }
 
     init {
         sheetContainer.addView(metadataView)
+        // Ensure the metadata contents view height fills the bottom sheet container
+        metadataView.findViewById<View>(R.id.peek_metadata_contents)?.layoutParams =
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            )
         metadataView.findViewById<MaterialButton>(R.id.peek_side_sheet_close_button)?.visibility =
             View.INVISIBLE
         sheetBehavior.addBottomSheetCallback(sheetStateListener)

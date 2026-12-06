@@ -18,10 +18,17 @@ package com.android.documentsui.bots;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+
+import static com.android.documentsui.actions.RootsListActionsKt.showRootsList;
 
 import static junit.framework.Assert.assertFalse;
 import static junit.framework.Assert.assertTrue;
+
+import static org.hamcrest.Matchers.allOf;
 
 import android.annotation.LayoutRes;
 import android.app.UiAutomation;
@@ -173,30 +180,14 @@ public class SidebarBot extends Bots.BaseBot {
      * Drawer can be open for both drawer layout and navigation rail layout, but this method only
      * opens drawer for the drawer layout.
      */
-    public void openDrawer() throws UiObjectNotFoundException {
-        // In drawer layout we explicitly open the drawer by clicking the burger menu in the
-        // toolbar, in other layouts we do nothing because the nav sidebar is shown by default.
-        if (!this.inDrawerLayout()) {
-            return;
+    public void openDrawer() {
+        showRootsList(mContext, mLayoutId);
+
+        // Fail immediately if the roots are not visible after opening the drawer.
+        if (this.inDrawerLayout()) {
+            onView(allOf(withId(R.id.roots_list), isDescendantOfA(withId(R.id.drawer_layout))))
+                    .check(matches(isDisplayed()));
         }
-
-        final UiSelector hamburgerSelector =
-                new UiSelector()
-                        .resourceId(mTargetPackage + ":id/toolbar")
-                        .childSelector(
-                                new UiSelector()
-                                        .className("android.widget.ImageButton")
-                                        .description(mContext.getString(R.string.drawer_open))
-                                        .clickable(true));
-        UiObject hamburgerButton = mDevice.findObject(hamburgerSelector);
-        assertTrue("Hamburger button is NOT present",
-                hamburgerButton.waitForExists(mTimeout));
-        hamburgerButton.click();
-
-        // Wait for the roots to appear and fail if it doesn't.
-        assertTrue(
-                mDevice.findObject(getRootsContainerSelector(RootListContainerType.FORCE_DRAWER))
-                        .waitForExists(mTimeout));
     }
 
     /** Attempt to close the drawer. */
@@ -236,7 +227,7 @@ public class SidebarBot extends Bots.BaseBot {
     }
 
     public void assertHasFocus() {
-        assertHasFocus(mRootListId);
+        assertFocus(mRootListId, /* hasFocus= */ true);
     }
 
     /** Returns whether a root is focused. */
@@ -267,5 +258,11 @@ public class SidebarBot extends Bots.BaseBot {
         }
         assertFalse(sidebarItem.isSelected());
         closeDrawer();
+    }
+
+    /** Triggers ejection for the root with the given label. */
+    public void triggerEject(String label) {
+        EspressoBotsKt.rightClickRootAndClickMenuOption(
+                mContext, label, mContext.getString(R.string.menu_eject_root), mLayoutId);
     }
 }

@@ -209,11 +209,13 @@ public final class MouseInputHandlerTest {
                 ItemDetails.SELECTION_HOTSPOT_INSIDE_TOGGLE_MULTI);
         assertTrue(singleTap(CLICK));
         mSelection.assertSelection(5);
+        mFocusCallbacks.assertFocused("5");
 
         mDetailsLookup.initAt(5).setClassifySelectionHotspot(
                 ItemDetails.SELECTION_HOTSPOT_INSIDE_TOGGLE_MULTI);
         assertTrue(singleTap(CLICK));
         mSelection.assertNoSelection();
+        mFocusCallbacks.assertFocused("5");
 
         mSelectionMgr.clearSelection();
         mSelectionMgr.select("8");
@@ -221,21 +223,26 @@ public final class MouseInputHandlerTest {
         mSelectionMgr.select("10");
         mSelectionMgr.select("11");
         mSelection.assertSelection(8, 9, 10, 11);
+        // select() call doesn't change focus.
 
-        mDetailsLookup.initAt(9).setClassifySelectionHotspot(
-                ItemDetails.SELECTION_HOTSPOT_INSIDE_TOGGLE_MULTI);
+        mDetailsLookup
+                .initAt(9)
+                .setClassifySelectionHotspot(ItemDetails.SELECTION_HOTSPOT_INSIDE_TOGGLE_MULTI);
         assertTrue(singleTap(CLICK));
         mSelection.assertSelection(8, 10, 11);
+        mFocusCallbacks.assertFocused("9");
 
         mDetailsLookup.initAt(9).setClassifySelectionHotspot(
                 ItemDetails.SELECTION_HOTSPOT_INSIDE_TOGGLE_MULTI);
         assertTrue(singleTap(CLICK));
         mSelection.assertSelection(8, 9, 10, 11);
+        mFocusCallbacks.assertFocused("9");
 
         mDetailsLookup.initAt(20).setClassifySelectionHotspot(
                 ItemDetails.SELECTION_HOTSPOT_INSIDE_TOGGLE_MULTI);
         assertTrue(singleTap(CLICK));
         mSelection.assertSelection(8, 9, 10, 11, 20);
+        mFocusCallbacks.assertFocused("20");
     }
 
     @Test

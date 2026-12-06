@@ -67,7 +67,7 @@ import com.android.documentsui.base.State;
 import com.android.documentsui.base.UserId;
 import com.android.documentsui.clipping.ClipStore;
 import com.android.documentsui.dirlist.AnimationView;
-import com.android.documentsui.peek.PeekViewManager;
+import com.android.documentsui.peek.PeekController;
 import com.android.documentsui.picker.ActionHandler.Addons;
 import com.android.documentsui.queries.SearchViewManager;
 import com.android.documentsui.roots.ProvidersAccess;
@@ -76,8 +76,10 @@ import com.android.documentsui.util.FileUtils;
 import com.android.documentsui.util.FlagUtils;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.Executor;
 import java.util.regex.Pattern;
 
@@ -114,7 +116,7 @@ public class ActionHandler<T extends FragmentActivity & Addons> extends Abstract
             Lookup<String, Executor> executors,
             Injector injector,
             LastAccessedStorage lastAccessed,
-            @Nullable PeekViewManager peekViewManager,
+            @Nullable PeekController peekController,
             @Nullable ActionModeAddons actionModeAddons,
             Runnable closeSelectionBar,
             ClipStore clipStore) {
@@ -126,7 +128,7 @@ public class ActionHandler<T extends FragmentActivity & Addons> extends Abstract
                 searchMgr,
                 executors,
                 injector,
-                peekViewManager,
+                peekController,
                 actionModeAddons,
                 closeSelectionBar,
                 clipStore);
@@ -425,6 +427,7 @@ public class ActionHandler<T extends FragmentActivity & Addons> extends Abstract
 
     @Override
     public void openShortcut(ShortcutInfo shortcut) {
+        Metrics.logRootVisited(MetricConsts.PICKER_SCOPE, shortcut);
         mInjector.pickResult.increaseActionCount();
         mActivity.onShortcutPicked(shortcut);
     }
@@ -453,6 +456,36 @@ public class ActionHandler<T extends FragmentActivity & Addons> extends Abstract
     }
 
     @Override
+    public boolean openMultipleItems(
+            Iterable<String> selectionKeys, @ViewType int type, @ViewType int fallback) {
+        mInjector.pickResult.increaseActionCount();
+
+        ArrayList<DocumentInfo> docs = new ArrayList<DocumentInfo>();
+        for (String selectionKey : selectionKeys) {
+            DocumentInfo doc = mModel.getDocument(selectionKey);
+            if (doc == null) {
+                Log.w(TAG, "Can't view item. No Document available for modeId: " + selectionKey);
+                return false;
+            }
+
+            if (!mConfig.isDocumentEnabled(doc, mState, mInjector.networkMonitor.isOnline())) {
+                return false;
+            } else if (doc.isDirectory()) {
+                continue;
+            }
+            docs.add(doc);
+        }
+
+        if (docs.isEmpty()) {
+            return false;
+        }
+
+        mActivity.onDocumentsPicked(docs);
+        mSelectionMgr.clearSelection();
+        return true;
+    }
+
+    @Override
     public boolean previewItem(ItemDetails<String> details) {
         mInjector.pickResult.increaseActionCount();
         final DocumentInfo doc = mModel.getDocument(details.getSelectionKey());
@@ -475,11 +508,11 @@ public class ActionHandler<T extends FragmentActivity & Addons> extends Abstract
         Uri result;
         switch (mState.action) {
             case ACTION_OPEN_TREE:
-                mInjector.dialogs.confirmAction(fm, pickTarget, ConfirmFragment.TYPE_OEPN_TREE);
+                mInjector.dialogs.confirmAction(fm, pickTarget, ConfirmFragment.TYPE_OPEN_TREE);
                 break;
             case ACTION_PICK_COPY_DESTINATION:
                 result = pickTarget.derivedUri;
-                finishPicking(result);
+                finishPicking(pickTarget, result);
                 break;
             default:
                 // Should not be reached
@@ -514,14 +547,14 @@ public class ActionHandler<T extends FragmentActivity & Addons> extends Abstract
         assert (mState.action == ACTION_CREATE);
         mInjector.pickResult.increaseActionCount();
         new CreatePickedDocumentTask(
-                mActivity,
-                mDocs,
-                mLastAccessed,
-                mState.stack,
-                mimeType,
-                displayName,
-                inProgressStateListener,
-                this::onPickFinished)
+                        mActivity,
+                        mDocs,
+                        mLastAccessed,
+                        mState.stack,
+                        mimeType,
+                        displayName,
+                        inProgressStateListener,
+                        (uri) -> onPickFinished(null, uri))
                 .executeOnExecutor(getExecutorForCurrentDirectory());
     }
 
@@ -537,7 +570,7 @@ public class ActionHandler<T extends FragmentActivity & Addons> extends Abstract
         if (mFeatures.isOverwriteConfirmationEnabled()) {
             mInjector.dialogs.confirmAction(fm, replaceTarget, ConfirmFragment.TYPE_OVERWRITE);
         } else {
-            finishPicking(replaceTarget.getDocumentUri());
+            finishPicking(replaceTarget, replaceTarget.getDocumentUri());
         }
     }
 
@@ -555,20 +588,47 @@ public class ActionHandler<T extends FragmentActivity & Addons> extends Abstract
         mActivity.finish();
     }
 
-    void finishPicking(Uri... docs) {
+    void finishPicking(@Nullable DocumentInfo info, Uri... docs) {
         new SetLastAccessedStackTask(
-                mActivity,
-                mLastAccessed,
-                mState.stack,
-                () -> {
-                    onPickFinished(docs);
-                }
-        ).executeOnExecutor(getExecutorForCurrentDirectory());
+                        mActivity,
+                        mLastAccessed,
+                        mState.stack,
+                        () -> {
+                            onPickFinished(info, docs);
+                        })
+                .executeOnExecutor(getExecutorForCurrentDirectory());
     }
 
-    private void onPickFinished(Uri... uris) {
+    private void onPickFinished(@Nullable DocumentInfo info, Uri... uris) {
         if (DEBUG) {
             Log.d(TAG, "onFinished() " + Arrays.toString(uris));
+        }
+
+        mInjector.pickResult.setSearchResultType(mSearchMgr.getSearchResultType(info));
+
+        // When browsing a specific provider (cwd != null), all picked URIs must match that
+        // provider's authority to prevent cross-authority leaks; DocumentsProvider methods
+        // returning full URI objects (e.g. createDocument) are only called in these views, whereas
+        // in Recents, URIs are constructed by us using fixed authorities.
+        final DocumentInfo cwd = mState.stack.peek();
+        if (cwd != null && cwd.authority != null) {
+            final String cwdAuth = cwd.authority;
+            for (Uri uri : uris) {
+                if (uri == null) {
+                    Log.w(TAG, "Skipping authority check for a null URI");
+                    continue;
+                }
+                // For cross-profile URIs, getAuthority() returns "userInfo@providerAuthority".
+                // We use getHost() to extract just the "providerAuthority" for comparison.
+                final String auth = uri.getAuthority();
+                final String host = uri.getHost();
+                final String authorityToCompare = host != null ? host : auth;
+                if (!Objects.equals(authorityToCompare, cwdAuth)) {
+                    Log.e(TAG, "Authority mismatch. Expected: " + cwdAuth + ", got: " + auth);
+                    cancelPicking();
+                    return;
+                }
+            }
         }
 
         final Intent intent = new Intent();

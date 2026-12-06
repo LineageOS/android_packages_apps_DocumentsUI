@@ -17,10 +17,9 @@
 package com.android.documentsui;
 
 import static android.provider.DocumentsContract.EXTERNAL_STORAGE_PROVIDER_AUTHORITY;
-import static android.provider.Flags.FLAG_ENABLE_DOCUMENTS_TRASH_API;
-import static android.provider.Flags.FLAG_ENABLE_SYNC_STATE;
 
 import static com.android.documentsui.flags.Flags.FLAG_CLOUD_FEATURES;
+import static com.android.documentsui.flags.Flags.FLAG_ENABLE_DRAG_AND_DROP_MOVE_FROM_RECENTS_AND_SEARCH;
 import static com.android.documentsui.flags.Flags.FLAG_HOME_SCREEN_FILES_RO;
 import static com.android.documentsui.flags.Flags.FLAG_USE_MATERIAL3;
 
@@ -48,7 +47,6 @@ import android.os.Build;
 import android.os.PersistableBundle;
 import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DocumentsContract;
@@ -68,6 +66,7 @@ import com.android.documentsui.base.DocumentInfo;
 import com.android.documentsui.base.DocumentStack;
 import com.android.documentsui.base.Providers;
 import com.android.documentsui.base.RootInfo;
+import com.android.documentsui.clipping.ClipperSupportedDestination;
 import com.android.documentsui.flags.Flags;
 import com.android.documentsui.rules.OverrideFlagsRule;
 import com.android.documentsui.services.FileOperationService;
@@ -302,8 +301,7 @@ public class DragAndDropManagerTests {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testStartDrag_CannotDragAndDrop_StillStartsDrag() {
         mManager.startDrag(
@@ -1092,6 +1090,50 @@ public class DragAndDropManagerTests {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER)
+    public void testDrop_Rejects_VirtualFileToDifferentAuthority() throws Exception {
+        mActions.nextRootDocument = TestEnv.FOLDER_1;
+
+        mManager.startDrag(
+                mStartDragView,
+                Arrays.asList(TestEnv.FILE_APK, TestEnv.FILE_JPG),
+                TestProvidersAccess.HOME,
+                Arrays.asList(
+                        TestEnv.FOLDER_0.derivedUri,
+                        TestEnv.FILE_APK.derivedUri,
+                        TestEnv.FILE_JPG.derivedUri),
+                mDetails,
+                mIconHelper,
+                TestEnv.FOLDER_0,
+                CAN_DRAG_AND_DROP,
+                mDocs);
+
+        // Modify the clip data to simulate dragging a virtual file from a different authority
+        mClipData
+                .getDescription()
+                .getExtras()
+                .putString(
+                        ClipperSupportedDestination.EXTRA_SUPPORTED_DESTINATION_AUTHORITY,
+                        "different_authority");
+
+        mManager.updateState(mUpdateShadowView, TestProvidersAccess.DOWNLOADS, TestEnv.FOLDER_1);
+
+        mManager.drop(
+                mMockPermissions,
+                mClipData,
+                mManager,
+                TestProvidersAccess.DOWNLOADS,
+                mActions,
+                mDocs,
+                mCallback,
+                mManager.getInvalidDestinations());
+
+        mEnv.beforeAsserts();
+        mCallbackListener.assertLastArgument(FileOperations.Callback.STATUS_REJECTED);
+        verify(mMockPermissions).release();
+    }
+
+    @Test
     public void testDrop_Rejects_RootNotSupportCreate_DropOnRoot() {
         mManager.startDrag(
                 mStartDragView,
@@ -1601,8 +1643,7 @@ public class DragAndDropManagerTests {
         // Verify that the block operation was called.
         verify(spyActionHandler).blockOperationForShortcuts(any(), any());
         // If the file operation is blocked, copyFromClipData should never have been called.
-        verify(spyClipper, never()).copyFromClipData(
-                any(), any(), anyInt(), any());
+        verify(spyClipper, never()).copyFromClipData(any(), any(), anyInt(), any(), any());
 
         verify(mMockPermissions).release();
     }
@@ -1634,9 +1675,8 @@ public class DragAndDropManagerTests {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testDrop_Trashes_DropOnTrashRoot() throws Exception {
         mActions.nextRootDocument = null;
         mManager.startDrag(
@@ -1671,9 +1711,8 @@ public class DragAndDropManagerTests {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testDrop_Rejects_DropOnDocumentInTrash() {
         mManager.startDrag(
                 mStartDragView,
@@ -1698,9 +1737,8 @@ public class DragAndDropManagerTests {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testUpdateState_UpdatesToTrash_WhenDropOnTrashRoot() {
         mManager.startDrag(
                 mStartDragView,
@@ -1721,9 +1759,55 @@ public class DragAndDropManagerTests {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
+    public void testUpdateState_UpdatesToNotAllowed_WhenDropOnTrashRoot_NoTrashSupport() {
+        mManager.startDrag(
+                mStartDragView,
+                Arrays.asList(TestEnv.FILE_APK),
+                TestProvidersAccess.DOWNLOADS,
+                Arrays.asList(TestEnv.FOLDER_0.derivedUri, TestEnv.FILE_APK.derivedUri),
+                mDetails,
+                mIconHelper,
+                TestEnv.FOLDER_0,
+                CAN_DRAG_AND_DROP,
+                mDocs);
+
+        final @State int state =
+                mManager.updateState(mUpdateShadowView, TestProvidersAccess.TRASH_ROOT, null);
+
+        assertEquals(DragAndDropManager.STATE_NOT_ALLOWED, state);
+        assertStateUpdated(DragAndDropManager.STATE_NOT_ALLOWED);
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
+    public void testUpdateState_UpdatesToNotAllowed_WhenDropOnTrashRoot_NoTrashSupport_MultiFile() {
+        mManager.startDrag(
+                mStartDragView,
+                Arrays.asList(TestEnv.FILE_SUPPORTS_TRASH, TestEnv.FILE_APK),
+                TestProvidersAccess.DOWNLOADS,
+                Arrays.asList(
+                        TestEnv.FOLDER_0.derivedUri,
+                        TestEnv.FILE_SUPPORTS_TRASH.derivedUri,
+                        TestEnv.FILE_APK.derivedUri),
+                mDetails,
+                mIconHelper,
+                TestEnv.FOLDER_0,
+                CAN_DRAG_AND_DROP,
+                mDocs);
+
+        final @State int state =
+                mManager.updateState(mUpdateShadowView, TestProvidersAccess.TRASH_ROOT, null);
+
+        assertEquals(DragAndDropManager.STATE_NOT_ALLOWED, state);
+        assertStateUpdated(DragAndDropManager.STATE_NOT_ALLOWED);
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testUpdateState_UpdatesToNotAllowed_WhenDropOnDocumentInTrash() {
         mManager.startDrag(
                 mStartDragView,
@@ -1745,9 +1829,8 @@ public class DragAndDropManagerTests {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testUpdateState_UpdatesToNotAllowed_WhenFileDoesNotSupportTrash() {
         mManager.startDrag(
                 mStartDragView,
@@ -1769,9 +1852,8 @@ public class DragAndDropManagerTests {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testCanSpringOpen_ReturnsFalse_ForTrashRoot() {
         mManager.startDrag(
                 mStartDragView,
@@ -1788,9 +1870,8 @@ public class DragAndDropManagerTests {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testDrop_Restores_DropOnValidRoot() throws Exception {
         mActions.nextRootDocument = TestEnv.FOLDER_1;
 
@@ -2117,9 +2198,8 @@ public class DragAndDropManagerTests {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testUpdateState_UpdatesToRestore_WhenDropOnValidRoot() {
         // Start dragging a trashed file.
         mManager.startDrag(
@@ -2143,9 +2223,8 @@ public class DragAndDropManagerTests {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testDrop_Rejects_RestoreToDifferentAuthority() {
         // Start dragging a trashed file from HOME provider.
         mManager.startDrag(
@@ -2169,8 +2248,7 @@ public class DragAndDropManagerTests {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testDrop_onRoot_Fails_WhenCannotDragAndDrop() {
         mActions.nextRootDocument = TestEnv.FOLDER_1;
@@ -2248,8 +2326,7 @@ public class DragAndDropManagerTests {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testDrop_onTarget_Fails_WhenCannotDragAndDrop() {
         mManager.startDrag(
@@ -2279,8 +2356,7 @@ public class DragAndDropManagerTests {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @DisableFlags(FLAG_CLOUD_FEATURES)
     public void testDrop_onTarget_Succeeds_WhenCannotDragAndDrop_FeatureFlagDisabled()
             throws Exception {
@@ -2316,9 +2392,8 @@ public class DragAndDropManagerTests {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testUpdateState_UpdatesToNotAllowed_WhenRestoringToDifferentAuthority() {
         // Start dragging a trashed file from HOME provider.
         mManager.startDrag(
@@ -2342,8 +2417,7 @@ public class DragAndDropManagerTests {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testUpdateState_UpdatesToNotAllowed_WhenCannotDragAndDrop() {
         mManager.startDrag(
@@ -2369,8 +2443,7 @@ public class DragAndDropManagerTests {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @DisableFlags(FLAG_CLOUD_FEATURES)
     public void testUpdateState_UpdatesToMove_WhenCannotDragAndDrop_FeatureFlagDisabled() {
         mManager.startDrag(
@@ -2393,6 +2466,160 @@ public class DragAndDropManagerTests {
 
         assertEquals(DragAndDropManager.STATE_MOVE, state);
         assertStateUpdated(DragAndDropManager.STATE_MOVE);
+    }
+
+    @Test
+    @EnableFlags({FLAG_USE_MATERIAL3, FLAG_ENABLE_DRAG_AND_DROP_MOVE_FROM_RECENTS_AND_SEARCH})
+    public void testUpdateState_VirtualSource_LocalMove() {
+        DocumentInfo doc1 = createEspDoc("home", "1");
+        DocumentInfo doc2 = createEspDoc("home", "2");
+        setupNextClip(doc1.derivedUri, doc2.derivedUri);
+
+        mManager.startDrag(
+                mStartDragView,
+                Arrays.asList(doc1, doc2),
+                TestProvidersAccess.RECENTS, // dragging from Recents
+                Collections.emptyList(),
+                mDetails,
+                mIconHelper,
+                null,
+                CAN_DRAG_AND_DROP,
+                mDocs);
+
+        final @State int state =
+                mManager.updateState(mUpdateShadowView, TestProvidersAccess.HOME, TestEnv.FOLDER_1);
+
+        // Should be MOVE because all files are local to the destination provider.
+        assertEquals(DragAndDropManager.STATE_MOVE, state);
+        assertStateUpdated(DragAndDropManager.STATE_MOVE);
+    }
+
+    @Test
+    @EnableFlags({FLAG_USE_MATERIAL3, FLAG_ENABLE_DRAG_AND_DROP_MOVE_FROM_RECENTS_AND_SEARCH})
+    public void testUpdateState_VirtualSource_LocalCopy_CtrlPressed() {
+        DocumentInfo doc1 = createEspDoc("home", "1");
+        DocumentInfo doc2 = createEspDoc("home", "2");
+        setupNextClip(doc1.derivedUri, doc2.derivedUri);
+
+        mManager.startDrag(
+                mStartDragView,
+                Arrays.asList(doc1, doc2),
+                TestProvidersAccess.RECENTS, // dragging from Recents
+                Collections.emptyList(),
+                mDetails,
+                mIconHelper,
+                null,
+                CAN_DRAG_AND_DROP,
+                mDocs);
+
+        KeyEvent event = KeyEvents.createLeftCtrlKey(KeyEvent.ACTION_DOWN);
+        mManager.onKeyEvent(event);
+
+        final @State int state =
+                mManager.updateState(mUpdateShadowView, TestProvidersAccess.HOME, TestEnv.FOLDER_1);
+
+        // Should be COPY because Ctrl is pressed.
+        assertEquals(DragAndDropManager.STATE_COPY, state);
+        assertStateUpdated(DragAndDropManager.STATE_COPY);
+    }
+
+    @Test
+    @EnableFlags({FLAG_USE_MATERIAL3, FLAG_ENABLE_DRAG_AND_DROP_MOVE_FROM_RECENTS_AND_SEARCH})
+    public void testUpdateState_VirtualSource_CrossProviderCopy() {
+        DocumentInfo doc = createEspDoc("home", "1");
+        setupNextClip(doc.derivedUri);
+
+        mManager.startDrag(
+                mStartDragView,
+                Arrays.asList(doc),
+                TestProvidersAccess.RECENTS, // dragging from Recents
+                Collections.emptyList(),
+                mDetails,
+                mIconHelper,
+                null,
+                CAN_DRAG_AND_DROP,
+                mDocs);
+
+        final @State int state =
+                mManager.updateState(
+                        mUpdateShadowView, TestProvidersAccess.DOWNLOADS, TestEnv.FOLDER_0);
+
+        // Should be COPY because it's a cross-provider transfer.
+        assertEquals(DragAndDropManager.STATE_COPY, state);
+        assertStateUpdated(DragAndDropManager.STATE_COPY);
+    }
+
+    @Test
+    @EnableFlags({FLAG_USE_MATERIAL3, FLAG_ENABLE_DRAG_AND_DROP_MOVE_FROM_RECENTS_AND_SEARCH})
+    public void testUpdateState_VirtualSource_MixedBatch_CrossProviderCopy() {
+        // Create a fake doc from a different provider.
+        DocumentInfo otherDoc = new DocumentInfo();
+        otherDoc.authority = "other.authority";
+        otherDoc.derivedUri = Uri.parse("content://other.authority/doc/1");
+
+        setupNextClip(TestEnv.FILE_APK.derivedUri, otherDoc.derivedUri);
+
+        mManager.startDrag(
+                mStartDragView,
+                Arrays.asList(TestEnv.FILE_APK, otherDoc),
+                TestProvidersAccess.RECENTS,
+                Collections.emptyList(),
+                mDetails,
+                mIconHelper,
+                null,
+                CAN_DRAG_AND_DROP,
+                mDocs);
+
+        final @State int state =
+                mManager.updateState(mUpdateShadowView, TestProvidersAccess.HOME, TestEnv.FOLDER_1);
+
+        // Should be COPY because at least one file is cross-provider.
+        assertEquals(DragAndDropManager.STATE_COPY, state);
+        assertStateUpdated(DragAndDropManager.STATE_COPY);
+    }
+
+    @Test
+    @EnableFlags({FLAG_USE_MATERIAL3, FLAG_ENABLE_DRAG_AND_DROP_MOVE_FROM_RECENTS_AND_SEARCH})
+    public void testUpdateState_VirtualSource_CrossRootCopy() {
+        // Source is on "primary" root, destination is on "home" root.
+        DocumentInfo doc = createEspDoc("primary", "1");
+        setupNextClip(doc.derivedUri);
+
+        mManager.startDrag(
+                mStartDragView,
+                Arrays.asList(doc),
+                TestProvidersAccess.RECENTS,
+                Collections.emptyList(),
+                mDetails,
+                mIconHelper,
+                null,
+                CAN_DRAG_AND_DROP,
+                mDocs);
+
+        final @State int state =
+                mManager.updateState(mUpdateShadowView, TestProvidersAccess.HOME, TestEnv.FOLDER_1);
+
+        // Should be COPY because roots differ within the same provider.
+        assertEquals(DragAndDropManager.STATE_COPY, state);
+        assertStateUpdated(DragAndDropManager.STATE_COPY);
+    }
+
+    private DocumentInfo createEspDoc(String rootId, String docId) {
+        DocumentInfo doc = new DocumentInfo();
+        doc.authority = Providers.AUTHORITY_STORAGE;
+        doc.documentId = rootId + ":" + docId;
+        doc.derivedUri = DocumentsContract.buildDocumentUri(doc.authority, doc.documentId);
+        return doc;
+    }
+
+    private void setupNextClip(Uri... uris) {
+        ClipDescription description = new ClipDescription("", new String[] {});
+        description.setExtras(new PersistableBundle());
+        List<ClipData.Item> items =
+                Arrays.stream(uris)
+                        .map(ClipData.Item::new)
+                        .collect(java.util.stream.Collectors.toList());
+        mClipper.nextClip = ClipDatas.createTestClipData(description, items);
     }
 
     private void assertStateUpdated(@State int expected) {

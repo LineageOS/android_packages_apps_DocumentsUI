@@ -31,6 +31,7 @@ import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
 import com.android.documentsui.base.DocumentInfo
 import com.android.documentsui.flags.Flags.FLAG_USE_MATERIAL3
 import com.android.documentsui.flags.Flags.FLAG_ZIP_NG_RO
+import com.android.documentsui.R
 import com.android.documentsui.rules.OverrideFlagsRule
 import com.android.documentsui.services.FileOperationService.OPERATION_UNPACK
 import com.google.common.truth.Truth.assertThat
@@ -730,7 +731,8 @@ internal class UnpackJobTest : AbstractJobTest<UnpackJob>() {
         with(job.getFailureNotification()) {
             assertThat(category).isEqualTo(CATEGORY_ERROR)
             with(extras) {
-                assertThat(getCharSequence(EXTRA_TITLE)).isEqualTo("Couldn’t extract 4 files")
+                assertThat(getCharSequence(EXTRA_TITLE))
+                    .isEqualTo(getFailureNotificationTitle(R.string.extract_error_2, 4))
                 assertThat(getCharSequence(EXTRA_TEXT)).isEqualTo("Tap to view details")
             }
         }

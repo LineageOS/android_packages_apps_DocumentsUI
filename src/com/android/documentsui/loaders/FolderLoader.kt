@@ -16,16 +16,20 @@
 package com.android.documentsui.loaders
 
 import android.content.ContentProviderClient
+import android.content.ContentResolver
 import android.content.Context
 import android.database.Cursor
 import android.net.Uri
+import android.os.Bundle
 import android.os.CancellationSignal
+import android.os.DeadObjectException
 import android.os.OperationCanceledException
 import android.os.RemoteException
 import android.provider.DocumentsContract
 import android.util.Log
 import androidx.tracing.Trace
 import com.android.documentsui.ContentLock
+import com.android.documentsui.CrossProfileNoPermissionException
 import com.android.documentsui.DirectoryResult
 import com.android.documentsui.LockingContentObserver
 import com.android.documentsui.archives.ArchivesProvider
@@ -34,7 +38,10 @@ import com.android.documentsui.base.FilteringCursorWrapper
 import com.android.documentsui.base.Lookup
 import com.android.documentsui.base.RootInfo
 import com.android.documentsui.base.SharedMinimal.redact
-import com.android.documentsui.sorting.SortModel
+import com.android.documentsui.base.State
+import com.android.documentsui.base.UserId
+import com.android.documentsui.util.FlagUtils.Companion.isInMemorySortingEnabled
+import com.android.documentsui.util.FlagUtils.Companion.isObserveUriEnabled
 import com.android.documentsui.util.FlagUtils.Companion.isSyncStateEnabled
 
 /**
@@ -53,18 +60,29 @@ import com.android.documentsui.util.FlagUtils.Companion.isSyncStateEnabled
  * listing directory is null. If this is the case, we assume that we should be listing the location
  * specified by the mRoot.
  */
-class FolderLoader(
+class FolderLoader
+@JvmOverloads
+constructor(
     context: Context,
     mimeTypeLookup: Lookup<String, String>,
     contentLock: ContentLock,
     private val root: RootInfo,
     private val listedDir: DocumentInfo?,
     private val options: QueryOptions,
-    private val sortModel: SortModel,
+    private val state: State,
+    observerManagerFactory:
+        (Context, UserId, LockingContentObserver) -> ObserverRegistrationManager =
+        ::ObserverRegistrationManager,
 ) : BaseFileLoader(context, mimeTypeLookup) {
 
     // An observer registered on the cursor to force a reload if the cursor reports a change.
     private val observer = LockingContentObserver(contentLock, this::onContentChanged)
+
+    // Manages registering and unregistering [observer] on notification URIs (when available)
+    // or falling back to Cursors. All calls to this manager are guarded behind
+    // [FLAG_OBSERVE_URI] to preserve original Cursor observation behavior when the flag is
+    // disabled.
+    val observerRegistrationManager = observerManagerFactory(context, root.userId, observer)
 
     // Creates a directory result object corresponding to the current parameters of the loader.
     override fun loadInBackground(): DirectoryResult? {
@@ -84,8 +102,15 @@ class FolderLoader(
             cancelNotifier = CancellationSignal()
         }
         val rejectBeforeTimestamp = options.getRejectBeforeTimestamp()
+        val rejectAfterTimestamp = options.getRejectAfterTimestamp()
+        val dirProvided = listedDir != null
+        // Unspecified directory may happen during profile switching, in which case we show the root
+        // directory, as long as we can interact with the user of that root.
+        if (!dirProvided && !state.canInteractWith(root.userId)) {
+            return DirectoryResult().apply { exception = CrossProfileNoPermissionException() }
+        }
         val folderChildrenUri =
-            if (listedDir == null) {
+            if (!dirProvided) {
                 DocumentsContract.buildChildDocumentsUri(root.authority, root.documentId)
             } else {
                 DocumentsContract.buildChildDocumentsUri(listedDir.authority, listedDir.documentId)
@@ -94,12 +119,18 @@ class FolderLoader(
         result.queryOptions = options
         // If we are listing an archive, in the current approach, we cache the client as part of
         // DirectoryResult. This way, when the loader is closed, we can close the archive client.
-        if (listedDir != null && listedDir.isInArchive) {
+        if (dirProvided && listedDir.isInArchive) {
             result.setClient(openArchive(folderChildrenUri))
         }
         var cursor: Cursor? = null
         try {
-            cursor = queryLocation(root, folderChildrenUri, options.otherQueryArgs)
+            val queryArgs =
+                Bundle().apply {
+                    putAll(options.otherQueryArgs)
+                    state.sortModel.addQuerySortArgs(this)
+                    applyAsyncQueryArgs(root.authority, this)
+                }
+            cursor = queryLocation(root, folderChildrenUri, queryArgs)
         } catch (e: Exception) {
             result.exception = e
         } finally {
@@ -109,15 +140,52 @@ class FolderLoader(
             cursor = emptyCursor()
             result.setClient(null)
         }
-        cursor.registerContentObserver(observer)
+        observer.setPaused(true)
+        if (isObserveUriEnabled()) {
+            observerRegistrationManager.onInFlight(cursor)
+        } else {
+            cursor.registerContentObserver(observer)
+        }
 
         val filteredCursor = FilteringCursorWrapper(cursor)
         filteredCursor.filterHiddenFiles(options.showHidden)
         filteredCursor.filterMimes(computeAcceptableMimeTypes(options), null)
-        if (rejectBeforeTimestamp > 0L) {
-            filteredCursor.filterLastModified(rejectBeforeTimestamp)
+        if (rejectBeforeTimestamp > 0L || rejectAfterTimestamp > 0L) {
+            filteredCursor.filterLastModified(rejectBeforeTimestamp, rejectAfterTimestamp)
         }
-        val sortedCursor = sortModel.sortCursor(filteredCursor, mimeTypeLookup)
+        var honoredArgs: Array<String>? = null
+        try {
+            // Getting extras results in a Binder IPC call, so if the provider has ANR'd this will
+            // throw a DeadObjectException which we must gracefully handle.
+            honoredArgs = cursor.extras.getStringArray(ContentResolver.EXTRA_HONORED_ARGS)
+        } catch (e: Exception) {
+            if (e is DeadObjectException || e.cause is DeadObjectException) {
+                Log.w(
+                    TAG,
+                    "DeadObjectException encountered while getting cursor extras: " + e.message,
+                )
+            } else {
+                Log.w(TAG, "Failed to get cursor extras: " + e.message)
+            }
+            result.exception = e
+            return result
+        }
+        val isSorted =
+            honoredArgs?.let {
+                it.contains(ContentResolver.QUERY_ARG_SORT_COLUMNS) &&
+                    it.contains(ContentResolver.QUERY_ARG_SORT_DIRECTION)
+            } ?: false
+
+        val sortedCursor =
+            if (isInMemorySortingEnabled()) {
+                // Attempt to use in-memory sorting when available.
+                state.sortModel.sortCursor(filteredCursor, mimeTypeLookup, true)
+            } else if (isSorted) {
+                Log.d(TAG, "Skipping sort of pre-sorted folder cursor.")
+                filteredCursor
+            } else {
+                state.sortModel.sortCursor(filteredCursor, mimeTypeLookup)
+            }
 
         result.doc = listedDir ?: DocumentInfo()
         result.cursor = sortedCursor
@@ -126,6 +194,35 @@ class FolderLoader(
             result.hasLimitedFunctionalityWhenOffline = root.hasLimitedFunctionalityWhenOffline()
         }
         return result
+    }
+
+    override fun onStartLoading() {
+        debugLog("onStartLoading: unpausing content change notifications")
+        observer.setPaused(false)
+        super.onStartLoading()
+    }
+
+    override fun onStopLoading() {
+        debugLog("onStopLoading: pausing content change notifications")
+        observer.setPaused(true)
+        super.onStopLoading()
+    }
+
+    /** Delivers results and unpauses the notifications. */
+    override fun deliverResult(result: DirectoryResult?) {
+        debugLog("deliverResult: unpausing content change notifications")
+        super.deliverResult(result)
+        if (isObserveUriEnabled()) {
+            observerRegistrationManager.onDelivered()
+        }
+        observer.setPaused(false)
+    }
+
+    override fun onCanceled(result: DirectoryResult?) {
+        if (isObserveUriEnabled()) {
+            observerRegistrationManager.onCanceled()
+        }
+        super.onCanceled(result)
     }
 
     /**
@@ -148,5 +245,12 @@ class FolderLoader(
             client?.close()
         }
         return client
+    }
+
+    override fun onReset() {
+        super.onReset()
+        if (isObserveUriEnabled()) {
+            observerRegistrationManager.stopObservingAll()
+        }
     }
 }

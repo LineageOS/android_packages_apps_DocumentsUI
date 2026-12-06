@@ -19,10 +19,12 @@ package com.android.documentsui
 import android.platform.test.annotations.EnableFlags
 import android.provider.DocumentsContract
 import androidx.test.filters.LargeTest
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.documentsui.base.Providers
 import com.android.documentsui.base.Providers.ROOT_ID_DEVICE
 import com.android.documentsui.base.RootInfo
 import com.android.documentsui.base.UserId
+import com.android.documentsui.bots.rightClickRootAndClickMenuOption
 import com.android.documentsui.files.FilesActivity
 import com.android.documentsui.flags.Flags.FLAG_HOME_SCREEN_FILES_RO
 import com.android.documentsui.flags.Flags.FLAG_USE_MATERIAL3
@@ -32,6 +34,7 @@ import com.android.documentsui.rules.TestFilesRule
 import com.android.documentsui.sidebar.RootsFragment
 import com.android.documentsui.util.FlagUtils.Companion.isHomeScreenFilesFlagEnabled
 import com.android.documentsui.util.Material3Config.Companion.getRes
+import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -190,13 +193,13 @@ class FilesActivityShortcutsUiTest : ActivityTestJunit4<FilesActivity>() {
         bots.roots.assertItemSelected("Folder 2")
 
         // Open "Folder 3" from directory list, sidebar selection should remain on Folder 2.
-        bots.directory.openDocument("Folder 3")
+        bots.navigation.openFolder("Folder 3", mActivityScenario)
         bots.main.assertWindowTitle("Folder 3")
         bots.breadcrumb.assertItemsPresent("Folder 2", "Folder 3")
         bots.roots.assertItemSelected("Folder 2")
 
         // Open "Folder 4" from directory list, sidebar selection should remain on Folder 2.
-        bots.directory.openDocument("Folder 4")
+        bots.navigation.openFolder("Folder 4", mActivityScenario)
         bots.main.assertWindowTitle("Folder 4")
         bots.breadcrumb.assertItemsPresent("Folder 2", "Folder 3", "Folder 4")
         bots.roots.assertItemSelected("Folder 2")
@@ -225,5 +228,25 @@ class FilesActivityShortcutsUiTest : ActivityTestJunit4<FilesActivity>() {
         bots.breadcrumb.assertItemsPresent("Folder 2")
         bots.roots.assertItemSelected("Folder 2")
         bots.roots.assertItemNotSelected("Folder 3")
+    }
+
+    @Test
+    @EnableFlags(FLAG_HOME_SCREEN_FILES_RO, FLAG_USE_MATERIAL3)
+    fun testOpenShortcutInNewWindow() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val monitor = instrumentation.addMonitor(FilesActivity::class.java.name, null, false)
+        rightClickRootAndClickMenuOption(
+            context!!,
+            "Folder 2",
+            "Open in new window",
+            activityLayoutId,
+        )
+
+        val newWindow = instrumentation.waitForMonitorWithTimeout(monitor, TIMEOUT)
+        assertThat(newWindow).isNotNull()
+        bots.main.waitForWindowTitle("Folder 2")
+        bots.breadcrumb.assertItemsPresent(primaryRoot!!.title, "Folder 1", "Folder 2")
+
+        newWindow.finish()
     }
 }

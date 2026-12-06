@@ -49,4 +49,20 @@ public class KeyEvents {
 
         return createTestEvent(action, KeyEvent.KEYCODE_CTRL_RIGHT, meta);
     }
+
+    /** Create a KeyEvent with specified action type together with Ctrl key press. */
+    public static KeyEvent createCtrlKey(int action) {
+        int meta =
+                (action == KeyEvent.ACTION_UP) ? 0 : KeyEvent.META_CTRL_ON | KeyEvent.META_META_ON;
+
+        return createTestEvent(action, KeyEvent.KEYCODE_CTRL_LEFT, meta);
+    }
+
+    /** Create a KeyEvent with specified action type together with Shift key press. */
+    public static KeyEvent createShiftKey(int action) {
+        int meta =
+                (action == KeyEvent.ACTION_UP) ? 0 : KeyEvent.META_SHIFT_ON | KeyEvent.META_META_ON;
+
+        return createTestEvent(action, KeyEvent.KEYCODE_SHIFT_LEFT, meta);
+    }
 }

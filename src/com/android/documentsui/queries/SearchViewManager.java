@@ -17,10 +17,12 @@
 package com.android.documentsui.queries;
 
 import static com.android.documentsui.base.SharedMinimal.DEBUG;
+import static com.android.documentsui.base.State.ACTION_BROWSE;
 import static com.android.documentsui.base.State.ACTION_GET_CONTENT;
 import static com.android.documentsui.base.State.ACTION_OPEN;
 import static com.android.documentsui.base.State.ActionType;
 import static com.android.documentsui.util.FlagUtils.isIncludeRemoteRootsInRecentsEnabled;
+import static com.android.documentsui.util.FlagUtils.isLaunchSearchFromIntentEnabled;
 import static com.android.documentsui.util.FlagUtils.isSearchV2Enabled;
 import static com.android.documentsui.util.FlagUtils.isUseAllfilesRootForRecentsEnabled;
 import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
@@ -63,10 +65,14 @@ import com.android.documentsui.base.RootInfo;
 import com.android.documentsui.base.Shared;
 import com.android.documentsui.base.State;
 import com.android.documentsui.base.UserId;
+import com.android.documentsui.util.FlagUtils;
 import com.android.modules.utils.build.SdkLevel;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Timer;
 import java.util.TimerTask;
@@ -183,15 +189,21 @@ public class SearchViewManager implements
     }
 
     /**
-     * Parse the query content from Intent. If the action is not {@link State#ACTION_GET_CONTENT} or
-     * {@link State#ACTION_OPEN}, don't perform search.
+     * Parse the query content from Intent. Only do this when: action is {@link
+     * State#ACTION_GET_CONTENT} or action is {@link State#ACTION_OPEN}, or action is {@link
+     * State#ACTION_BROWSE} and intent action is {@link Intent#ACTION_VIEW} (when everywhere search
+     * intent launch is enabled).
      *
      * @param intent the intent to parse.
      * @param action the action to check.
      * @return True, if get the query content from the intent. Otherwise, false.
      */
     public boolean parseQueryContentFromIntent(Intent intent, @ActionType int action) {
-        if (action == ACTION_OPEN || action == ACTION_GET_CONTENT) {
+        final boolean searchFromLauncher =
+                (isLaunchSearchFromIntentEnabled()
+                        && action == ACTION_BROWSE
+                        && Intent.ACTION_VIEW.equals(intent.getAction()));
+        if (action == ACTION_OPEN || action == ACTION_GET_CONTENT || searchFromLauncher) {
             final String queryString = intent.getStringExtra(Intent.EXTRA_CONTENT_QUERY);
             if (!TextUtils.isEmpty(queryString)) {
                 mQueryContentFromIntent = queryString;
@@ -199,6 +211,23 @@ public class SearchViewManager implements
             }
         }
         return false;
+    }
+
+    /** Initialize search options when launching search from intent. */
+    public void initializeSearchFromIntent() {
+        // Use setCurrentSearchInternal() so we don't trigger onSearchChanged() (which calls
+        // loadDocumentsForCurrentStack() to start the loader) prematurely before DirectoryFragment
+        // has initialized `mContentLock`, which is required by the loader. This essentially only
+        // set the search args and delay the actual search until DirectoryFragment is initialized.
+        setCurrentSearchInternal(mQueryContentFromIntent);
+        if (isSearching()) { // indicate if the search string is valid or not
+            if (mSearchOptionsController != null) {
+                mSearchOptionsController.onLocationSelected(
+                        SearchLocationOption.EVERYWHERE.getValue());
+                mSearchOptionsController.onLastModifiedSelected(
+                        LastModifiedOption.ANY_TIME.getValue());
+            }
+        }
     }
 
     /**
@@ -324,14 +353,22 @@ public class SearchViewManager implements
             View dockedSearchClear = mDockedSearch.getActionView().findViewById(
                     R.id.docked_search_clear);
 
-            mDockedSearchEditText.setOnFocusChangeListener((v, hasFocus) -> {
-                if (hasFocus) {
-                    onSearchExpanded();
-                } else if (mCurrentSearch == null || mCurrentSearch.isEmpty()) {
-                    onClose();
-                }
-                mListener.onSearchViewFocusChanged(hasFocus);
-            });
+            mDockedSearchEditText.setOnFocusChangeListener(
+                    (v, hasFocus) -> {
+                        if (hasFocus) {
+                            onSearchExpanded();
+                        } else if (mCurrentSearch == null || mCurrentSearch.isEmpty()) {
+                            onClose();
+                        }
+                        DockedSearchBarWrapper wrapper =
+                                mDockedSearch
+                                        .getActionView()
+                                        .findViewById(R.id.docked_search_toolbar);
+                        if (wrapper != null) {
+                            wrapper.setCustomFocused(hasFocus);
+                        }
+                        mListener.onSearchViewFocusChanged(hasFocus);
+                    });
             mDockedSearchEditText.addTextChangedListener(new TextWatcher() {
                 @Override
                 public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
@@ -610,15 +647,18 @@ public class SearchViewManager implements
     }
 
     /**
-     * Sets the current root for which searches may be executed. This is part of SearchV2 and
-     * has no effect otherwise. For SearchV2 the current root is used to extract the root
-     * title in the dropdown options.
-     * @param root The current root that may be searched.
+     * Sets the current root for which searches may be executed. This is part of SearchV2 and has no
+     * effect otherwise. For SearchV2 the current root is used to extract the root title in the
+     * dropdown options.
+     *
+     * @param stack The current document stack.
      */
-    public void setCurrentRoot(RootInfo root) {
+    public void setCurrentRoot(DocumentStack stack) {
         if (isSearchV2Enabled()) {
             if (mSearchOptionsController != null) {
-                mLocationOption = mSearchOptionsController.setRoot(root);
+                mLocationOption =
+                        mSearchOptionsController.setSearchableLocation(
+                                stack.getRoot(), stack.peek());
             }
         }
     }
@@ -671,9 +711,17 @@ public class SearchViewManager implements
                 SearchFragment.dismissFragment(mFragmentManager);
             }
 
+            final boolean hadCheckedItems = mChipViewManager.hasCheckedItems();
+
             // Clear checked chips
             mChipViewManager.clearCheckedChips();
-            setCurrentSearch(null);
+            final boolean searchChanged = setCurrentSearch(null);
+
+            // If the search query didn't change, but we cleared some chips,
+            // we must manually notify the listener to reload the documents.
+            if (!searchChanged && hadCheckedItems && mListener != null) {
+                mListener.onSearchChanged(null);
+            }
         }
 
         if (mFullBar && mMenuItem != null) {
@@ -743,13 +791,13 @@ public class SearchViewManager implements
      */
     @Override
     public void onFocusChange(View v, boolean hasFocus) {
-        // If we have a pending search, we ignore focus change. This is the same as if the current
-        // search query was not null. However, mCurrentSearch may stay null until the pending task
-        // updates it.
+        // Don't close if a search was just typed but hasn't started yet. We only check for pending
+        // searches when no search is active, otherwise clearing the text (which queues an empty
+        // search) would incorrectly prevent the search bar from closing.
         boolean shouldClose;
         synchronized (mSearchLock) {
-            shouldClose =
-                    !(hasFocus || mChipViewManager.hasCheckedItems() || mQueuedSearchTask != null);
+            boolean hasPendingInitially = mCurrentSearch == null && mQueuedSearchTask != null;
+            shouldClose = !(hasFocus || mChipViewManager.hasCheckedItems() || hasPendingInitially);
         }
         if (shouldClose) {
             if (mCurrentSearch == null) {
@@ -1043,17 +1091,22 @@ public class SearchViewManager implements
     }
 
     /**
-     * For the given set of roots, and the current state of the document stack, it returns a list
-     * of searchable folders. This method uses the state of the search options to narrow down
-     * the list of folders to the one that the user asks to be searched.
+     * For the given set of roots, and the current state of the document stack, it returns a list of
+     * searchable locations. This method uses the state of the search options to narrow down the
+     * list of locations to the one that the user asks to be searched.
      *
      * @param roots The starting list of potentially searchable roots.
      * @param stack The current state of the document stack.
-     * @return A list of searchable roots that should be searched based on the search options.
+     * @return A list of searchable locations that should be searched based on the search options.
      */
-    public Collection<RootInfo> getSearchRoots(Collection<RootInfo> roots,
-            DocumentStack stack) {
-        if (mLocationOption == null || stack.getRoot() == null) {
+    public Collection<SearchableLocation> getSearchLocations(
+            Collection<RootInfo> roots, DocumentStack stack) {
+        // Use the dropdown widget's selected location, if the widget is shown. Otherwise, use the
+        // default location.
+        SearchLocationOption locationOption =
+                hasDropdownOptions() ? mLocationOption : SearchOptionsController.DEFAULT_LOCATION;
+
+        if (locationOption == null || stack.getRoot() == null) {
             // If we don't know where to search, search nowhere.
             return Collections.emptyList();
         }
@@ -1062,20 +1115,34 @@ public class SearchViewManager implements
         Stream<RootInfo> core =
                 roots.stream()
                         .filter(r -> r.rootId != null && r.authority != null && r.supportsSearch());
-        if (mLocationOption == SearchLocationOption.EVERYWHERE) {
+        if (locationOption == SearchLocationOption.EVERYWHERE) {
             // If the current location is everywhere get all searchable roots.
-            return getAllSearchableRoots(core);
+            Collection<RootInfo> allSearchableRoots = getAllSearchableRoots(core);
+            List<SearchableLocation> locations = new ArrayList<>(allSearchableRoots.size());
+            for (RootInfo root : allSearchableRoots) {
+                locations.add(new SearchableLocation(root));
+            }
+            return Collections.unmodifiableList(locations);
         }
         if (stack.isRecents()) {
             // For recents use recent roots that match current recent root user ID.
-            return getRecentRoots(core, stack.getRoot().userId);
+            Collection<RootInfo> recentRoots = getRecentRoots(core, stack.getRoot().userId);
+            List<SearchableLocation> locations = new ArrayList<>(recentRoots.size());
+            for (RootInfo root : recentRoots) {
+                locations.add(new SearchableLocation(root));
+            }
+            return Collections.unmodifiableList(locations);
         }
-        if (mLocationOption != SearchLocationOption.ROOT_FOLDER) {
-            throw new IllegalStateException(
-                    "Unhandled location option " + mLocationOption.name());
+
+        if (locationOption == SearchLocationOption.THIS_FOLDER) {
+            return Collections.singletonList(new SearchableLocation(stack.getRoot(), stack.peek()));
+        }
+
+        if (locationOption != SearchLocationOption.ROOT_FOLDER) {
+            throw new IllegalStateException("Unhandled location option " + locationOption.name());
         }
         // Just search current root.
-        return Collections.singletonList(stack.getRoot());
+        return Collections.singletonList(new SearchableLocation(stack.getRoot()));
     }
 
     private void showNonSearchOptionMenus(boolean show) {
@@ -1088,6 +1155,31 @@ public class SearchViewManager implements
         } else {
             mMenu.setGroupVisible(getRes(R.id.group_hide_when_searching), show);
         }
+    }
+
+    /**
+     * Returns the type of search result for a given file for metrics.
+     *
+     * @param document the search result file.
+     * @return A metric enum showing what type of search result the given document was.
+     */
+    public @MetricConsts.SearchResultType int getSearchResultType(@Nullable DocumentInfo document) {
+        if (isTextSearching()) {
+            if (document != null
+                    && mCurrentSearch != null
+                    && FlagUtils.isUseLocalSearchProviderEnabled()
+                    && Providers.isSystemProvider(document.authority)
+                    && !document.displayName
+                            .toLowerCase(Locale.getDefault())
+                            .contains(mCurrentSearch.toLowerCase(Locale.getDefault()))) {
+                return MetricConsts.RESULT_TYPE_SEMANTIC;
+            }
+            return MetricConsts.RESULT_TYPE_KEYWORD;
+        }
+        if (hasCheckedChip()) {
+            return MetricConsts.RESULT_TYPE_CHIP;
+        }
+        return MetricConsts.RESULT_TYPE_NOT_SEARCHING;
     }
 
     public interface SearchManagerListener {

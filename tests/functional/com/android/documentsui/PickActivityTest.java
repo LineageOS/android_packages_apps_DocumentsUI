@@ -38,6 +38,7 @@ import android.platform.test.annotations.DesktopTest;
 import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.provider.DocumentsContract;
+import android.view.KeyEvent;
 
 import androidx.annotation.StringRes;
 import androidx.lifecycle.Lifecycle;
@@ -124,8 +125,9 @@ public class PickActivityTest extends ActivityTestJunit4<PickActivity> {
     public void testOnDocumentPicked() {
         DocumentInfo doc = new DocumentInfo();
         doc.userId = TestProvidersAccess.USER_ID;
-        doc.authority = "authority";
+        doc.authority = rootDir0.authority;
         doc.documentId = "documentId";
+        doc.derivedUri = DocumentsContract.buildDocumentUri(doc.authority, doc.documentId);
 
         mActivityScenario.onActivity(
                 pickActivity -> {
@@ -152,8 +154,9 @@ public class PickActivityTest extends ActivityTestJunit4<PickActivity> {
         if (VersionUtils.isAtLeastR()) {
             DocumentInfo doc = new DocumentInfo();
             doc.userId = TestProvidersAccess.OtherUser.USER_ID;
-            doc.authority = "authority";
+            doc.authority = rootDir0.authority;
             doc.documentId = "documentId";
+            doc.derivedUri = DocumentsContract.buildDocumentUri(doc.authority, doc.documentId);
 
             mActivityScenario.onActivity(
                     pickActivity -> {
@@ -181,8 +184,9 @@ public class PickActivityTest extends ActivityTestJunit4<PickActivity> {
     public void testOnDocumentPicked_otherUserDoesNotReturn() {
         DocumentInfo doc = new DocumentInfo();
         doc.userId = TestProvidersAccess.OtherUser.USER_ID;
-        doc.authority = "authority";
+        doc.authority = rootDir0.authority;
         doc.documentId = "documentId";
+        doc.derivedUri = DocumentsContract.buildDocumentUri(doc.authority, doc.documentId);
 
         mActivityScenario.onActivity(
                 pickActivity -> {
@@ -225,7 +229,9 @@ public class PickActivityTest extends ActivityTestJunit4<PickActivity> {
         // Open the overflow menu and assert that the expected menu options are there.
         bots.main.openOverflowMenu();
         bots.menu.hasMenuItem(context.getString(R.string.menu_rename));
-        bots.menu.hasMenuItem(context.getString(R.string.menu_inspect));
+        final @StringRes int inspectMenuId =
+                isUsePeekPreviewFlagEnabled() ? R.string.menu_preview : R.string.menu_inspect;
+        bots.menu.hasMenuItem(context.getString(inspectMenuId));
         final @StringRes int zipMenuId =
                 isZipNgFlagEnabled() ? R.string.menu_zip : R.string.menu_compress;
         bots.menu.hasMenuItem(context.getString(zipMenuId));
@@ -242,19 +248,21 @@ public class PickActivityTest extends ActivityTestJunit4<PickActivity> {
         // Input a new name.
         final String newName = "renamed inside picker";
         bots.main.setDialogText(newName);
-        bots.keyboard.pressEnter();
+        bots.keyboard.pressImeActionButtonOnEditText();
 
         // Assert the old file is gone, the new file appears.
-        bots.directory.assertDocumentsAbsent(TestFilesRule.FILE_NAME_1);
-        bots.directory.assertDocumentsPresent(newName);
+        bots.directory.waitUntilDocumentDoesNotExist(TestFilesRule.FILE_NAME_1);
+        bots.directory.waitForDocument(newName);
     }
 
     @Test
     @EnableFlags(Flags.FLAG_USE_MATERIAL3)
-    public void testContextMenu_getInfo() throws UiObjectNotFoundException {
+    public void testContextMenu_getInfo() {
         // Right click FILE_NAME_1 to trigger get info.
         bots.directory.rightClickDocument(TestFilesRule.FILE_NAME_1);
-        bots.menu.clickMenuItem(context.getString(R.string.menu_inspect));
+        final @StringRes int inspectMenuId =
+                isUsePeekPreviewFlagEnabled() ? R.string.menu_preview : R.string.menu_inspect;
+        bots.menu.clickMenuItem(context.getString(inspectMenuId));
         device.waitForIdle();
 
         // Assert inspector activity is shown.
@@ -273,14 +281,13 @@ public class PickActivityTest extends ActivityTestJunit4<PickActivity> {
         bots.directory.rightClickDocument(TestFilesRule.FILE_NAME_1);
         bots.menu.clickMenuItem(context.getString(R.string.menu_permanently_delete));
         bots.main.clickDialogOkButton(/* closeSoftKeyboard */ false);
-        device.waitForIdle();
 
         // Assert the file is gone.
-        bots.directory.assertDocumentsAbsent(TestFilesRule.FILE_NAME_1);
+        bots.directory.waitUntilDocumentDoesNotExist(TestFilesRule.FILE_NAME_1);
     }
 
     @Test
-    public void testContextMenu_zip() throws UiObjectNotFoundException {
+    public void testContextMenu_zip() {
         // We can't use EnableFlags here because: @EnableFlags(FLAG_USE_MATERIAL3) will override
         // the M3 flag to true thus the isZipNgFlagEnabled() is also true, but the override doesn't
         // affect the CompressJob service, which internally use the flag name to control the zipped
@@ -293,12 +300,11 @@ public class PickActivityTest extends ActivityTestJunit4<PickActivity> {
         // Right click FILE_NAME_1 to trigger zip.
         bots.directory.rightClickDocument(TestFilesRule.FILE_NAME_1);
         bots.menu.clickMenuItem(context.getString(R.string.menu_zip));
-        device.waitForIdle();
 
         // Assert a zip file is created.
-        bots.directory.assertDocumentsPresent(TestFilesRule.FILE_NAME_1);
+        bots.directory.waitForDocument(TestFilesRule.FILE_NAME_1);
         final String zipFileName = isZipNgFlagEnabled() ? "file1.zip" : "file1.log.zip";
-        bots.directory.assertDocumentsPresent(zipFileName);
+        bots.directory.waitForDocument(zipFileName);
     }
 
     @DesktopTest(cujs = {"b/434068578"})
@@ -350,7 +356,20 @@ public class PickActivityTest extends ActivityTestJunit4<PickActivity> {
     @DesktopTest(cujs = {"b/434068578"})
     @Test
     @EnableFlags({Flags.FLAG_USE_MATERIAL3})
-    public void testPickFilesFragment_ActionGetContent_MultiFiles() throws Exception {
+    public void testPickFilesFragment_ActionGetContent_MultiFiles_ConfirmByMouse()
+            throws Exception {
+        doTestPickFilesFragment_ActionGetContent_MultiFiles(false);
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_USE_MATERIAL3})
+    public void testPickFilesFragment_ActionGetContent_MultiFiles_ConfirmByKeyboard()
+            throws Exception {
+        doTestPickFilesFragment_ActionGetContent_MultiFiles(true);
+    }
+
+    private void doTestPickFilesFragment_ActionGetContent_MultiFiles(boolean confirmByKeyboard)
+            throws Exception {
         // Close the existing activity first because we need a different intent.
         mActivityScenario.close();
         // Wait some time before launching the new activity to make it more stable.
@@ -388,8 +407,12 @@ public class PickActivityTest extends ActivityTestJunit4<PickActivity> {
         // Select the files again and click the Select button to pick the selected files.
         bots.directory.selectDocument(TestFilesRule.FILE_NAME_1, 1);
         bots.directory.selectDocument(TestFilesRule.FILE_NAME_2, 2);
-        bots.picker.checkPickButtonEnabled();
-        bots.picker.clickPickButton();
+        if (confirmByKeyboard) {
+            bots.keyboard.pressKey(KeyEvent.KEYCODE_ENTER);
+        } else {
+            bots.picker.checkPickButtonEnabled();
+            bots.picker.clickPickButton();
+        }
         SystemClock.sleep(3000);
 
         // Check that the files were picked.
@@ -438,10 +461,52 @@ public class PickActivityTest extends ActivityTestJunit4<PickActivity> {
     @Test
     @DisableFlags({Flags.FLAG_USE_MATERIAL3})
     public void testPickFilesFragment_FlagDisabled() throws UiObjectNotFoundException {
+        bots.main.switchToListMode();
         bots.directory.selectDocument(TestFilesRule.FILE_NAME_1, 1);
 
         // The Cancel (button2) and Select (button1) buttons should not exist.
         bots.picker.checkCancelButtonDoesNotExist();
         bots.picker.checkPickButtonDoesNotExist();
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_USE_MATERIAL3})
+    public void testPickFilesFragment_PressEscape_DismissesPicker() throws Exception {
+        device.waitForIdle();
+
+        // Simulate pressing the physical Escape key
+        device.pressKeyCode(KeyEvent.KEYCODE_ESCAPE);
+
+        device.waitForIdle();
+
+        // Wait briefly for the dismissal animation/lifecycle to complete
+        SystemClock.sleep(3000);
+
+        // Verify that the result is CANCELED (since no file was picked)
+        Instrumentation.ActivityResult result = mActivityScenario.getResult();
+        assertThat(result.getResultCode()).isEqualTo(Activity.RESULT_CANCELED);
+
+        // Verify that the picker activity is fully destroyed
+        assertThat(mActivityScenario.getState()).isEqualTo(Lifecycle.State.DESTROYED);
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_USE_MATERIAL3})
+    public void testPickFilesFragment_PressEscapeWithPeekOpen_ClosesPeekOnly() throws Exception {
+        assumeTrue(
+                "Skipping test because FLAG_USE_PEEK_PREVIEW_RO is disabled",
+                isUsePeekPreviewFlagEnabled());
+        // Select a file and open Peek via Spacebar
+        bots.directory.selectDocument(TestFilesRule.FILE_NAME_1, 1);
+        bots.keyboard.pressKey(KeyEvent.KEYCODE_SPACE);
+        device.waitForIdle();
+
+        // Simulate pressing Escape key
+        device.pressKeyCode(KeyEvent.KEYCODE_ESCAPE);
+        device.waitForIdle();
+        SystemClock.sleep(1000);
+
+        // Verify that the picker activity is NOT destroyed and remains in RESUMED state
+        assertThat(mActivityScenario.getState()).isEqualTo(Lifecycle.State.RESUMED);
     }
 }

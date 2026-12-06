@@ -16,6 +16,7 @@
 
 package com.android.documentsui.sidebar;
 
+import static com.android.documentsui.util.FlagUtils.isEnableFlagUnmountable;
 import static com.android.documentsui.util.Material3Config.getRes;
 
 import android.content.Context;
@@ -24,6 +25,7 @@ import android.text.TextUtils;
 import android.text.format.Formatter;
 import android.view.DragEvent;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.annotation.LayoutRes;
 import androidx.annotation.NonNull;
@@ -91,7 +93,10 @@ public class RootItem extends BaseSidebarEntryItem {
         }
         // Show available space if no summary
         String summaryText = root.summary;
-        if (TextUtils.isEmpty(summaryText) && root.availableBytes >= 0) {
+        final boolean isUnmountable = isEnableFlagUnmountable() && root.isUnmountable();
+        if (isUnmountable) {
+            summaryText = context.getString(getRes(R.string.unmountable_root_summary));
+        } else if (TextUtils.isEmpty(summaryText) && root.availableBytes >= 0) {
             summaryText =
                     context.getString(
                             getRes(R.string.root_available_bytes),
@@ -100,10 +105,18 @@ public class RootItem extends BaseSidebarEntryItem {
 
         bindIconAndTitle(convertView);
         bindSummary(convertView, summaryText);
+
+        // TODO (b/551522101): Investigate migrating setting tooltip into bindSummary.
+        // Only show tool tip if the summary is displayed and the root is unmountable.
+        final TextView summaryView = convertView.findViewById(android.R.id.summary);
+        if (summaryView != null) {
+            summaryView.setTooltipText(isUnmountable ? summaryText : null);
+        }
     }
 
     protected void onActionClick(View view) {
-        RootsFragment.ejectClicked(view, root, getActionHandler());
+        final Context context = view.getContext();
+        RootsFragment.ejectClicked(context, view, root, getActionHandler());
     }
 
     @Override

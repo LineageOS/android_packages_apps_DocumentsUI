@@ -19,9 +19,13 @@ package com.android.documentsui.testing;
 import android.content.Context;
 import android.view.View;
 
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.InstrumentationRegistry;
 
+import com.android.documentsui.TestConfigStore;
+import com.android.documentsui.base.DocumentInfo;
+import com.android.documentsui.dirlist.DocumentHolder;
 import com.android.documentsui.dirlist.TestDocumentsAdapter;
 
 import org.mockito.Mockito;
@@ -54,7 +58,24 @@ public class TestRecyclerView extends RecyclerView {
     }
 
     @Override
+    public int getChildAdapterPosition(View child) {
+        for (int i = 0; i < mHolders.size(); i++) {
+            if (mHolders.get(i).itemView == child) {
+                return i;
+            }
+        }
+        return RecyclerView.NO_POSITION;
+    }
+
+    @Override
     public void addOnScrollListener(OnScrollListener listener) {
+    }
+
+    public int scrollPos = NO_POSITION;
+
+    @Override
+    public void scrollToPosition(int position) {
+        scrollPos = position;
     }
 
     @Override
@@ -79,9 +100,16 @@ public class TestRecyclerView extends RecyclerView {
     public void setItems(List<String> modelIds) {
         mHolders = new ArrayList<>();
         for (String modelId: modelIds) {
-            mHolders.add(new TestViewHolder(Views.createTestView()));
+            View itemView = Views.createTestView();
+            Mockito.when(itemView.isEnabled()).thenReturn(true);
+            mHolders.add(new TestViewHolder(getContext(), itemView));
         }
         adapter.updateTestModelIds(modelIds);
+        // Set the last model as the last visible position for testing purpose.
+        if (mLayoutManager instanceof TestGridLayoutManager) {
+            ((TestGridLayoutManager) mLayoutManager)
+                    .setLastVisibleItemPosition(modelIds.size() - 1);
+        }
     }
 
     /**
@@ -98,7 +126,9 @@ public class TestRecyclerView extends RecyclerView {
                 new TestRecyclerView(InstrumentationRegistry.getTargetContext());
         view.mHolders = new ArrayList<>();
         for (String modelId: modelIds) {
-            view.mHolders.add(new TestViewHolder(Views.createTestView()));
+            View itemView = Views.createTestView();
+            Mockito.when(itemView.isEnabled()).thenReturn(true);
+            view.mHolders.add(new TestViewHolder(view.getContext(), itemView));
         }
         view.adapter = new TestDocumentsAdapter(modelIds);
         return view;
@@ -108,9 +138,22 @@ public class TestRecyclerView extends RecyclerView {
         Mockito.verify(mHolders.get(pos).itemView).requestFocus();
     }
 
-    private static class TestViewHolder extends RecyclerView.ViewHolder {
-        public TestViewHolder(View itemView) {
-            super(itemView);
+    /** Set item view's enable/disable by mocking its isEnabled() method. */
+    public void setItemEnabled(int pos, boolean enabled) {
+        View itemView = mHolders.get(pos).itemView;
+        Mockito.when(itemView.isEnabled()).thenReturn(enabled);
+    }
+
+    public static class TestViewHolder extends DocumentHolder {
+        public TestViewHolder(Context context, View itemView) {
+            super(context, itemView, new TestConfigStore());
         }
+
+        @Override
+        public void bind(
+                DocumentInfo doc,
+                String modelId,
+                @Nullable String summary,
+                boolean justFinishedSync) {}
     }
 }

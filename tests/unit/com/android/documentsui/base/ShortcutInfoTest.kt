@@ -19,14 +19,19 @@ package com.android.documentsui.base
 import android.provider.DocumentsContract
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.documentsui.R
 import com.android.documentsui.rules.OverrideFlagsRule
 import com.android.documentsui.testing.Parcelables
 import java.util.Objects
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+
+private const val BAD_ICON_ID = 99999
 
 @RunWith(AndroidJUnit4::class)
 @SmallTest
@@ -217,5 +222,72 @@ class ShortcutInfoTest {
                 (Objects.equals(left, right) && Objects.equals(left?.icon, right?.icon))
             },
         )
+    }
+
+    @Test
+    fun testFallbackIconResourceId_homeScreen() {
+        val rootInfo =
+            RootInfo().apply {
+                userId = UserId.of(100)
+                authority = "com.android.externalstorage.documents"
+                rootId = "primary"
+            }
+        val shortcutInfo =
+            ShortcutInfo(rootInfo, "primary:", "Home screen", "Home screen", BAD_ICON_ID)
+        assertEquals(R.drawable.ic_root_homescreen, shortcutInfo.fallbackIconResourceId)
+    }
+
+    @Test
+    fun testFallbackIconResourceId_downloads() {
+        val rootInfo =
+            RootInfo().apply {
+                userId = UserId.of(100)
+                authority = "com.android.externalstorage.documents"
+                rootId = "primary"
+            }
+        val shortcutInfo = ShortcutInfo(rootInfo, "primary:", "Download", "Download", BAD_ICON_ID)
+        assertEquals(R.drawable.ic_root_download, shortcutInfo.fallbackIconResourceId)
+    }
+
+    @Test
+    fun testFallbackIconResourceId_screenshots() {
+        val rootInfo =
+            RootInfo().apply {
+                userId = UserId.of(100)
+                authority = "com.android.externalstorage.documents"
+                rootId = "primary"
+            }
+        val shortcutInfo =
+            ShortcutInfo(rootInfo, "primary:Pictures/", "Screenshots", "Screenshots", BAD_ICON_ID)
+        assertEquals(R.drawable.ic_root_screenshots, shortcutInfo.fallbackIconResourceId)
+    }
+
+    @Test
+    fun testFallbackIconResourceId_other() {
+        val rootInfo =
+            RootInfo().apply {
+                userId = UserId.of(100)
+                authority = "aaa"
+                rootId = "rrr"
+            }
+        val shortcutInfo = ShortcutInfo(rootInfo, "ppp", "ttt", "ttt", BAD_ICON_ID)
+        assertEquals(R.drawable.ic_folder_shortcut, shortcutInfo.fallbackIconResourceId)
+    }
+
+    @Test
+    fun testLoadDrawerIcon_fallback() {
+        val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
+        val rootInfo =
+            RootInfo().apply {
+                userId = UserId.of(100)
+                authority = "com.android.externalstorage.documents"
+                rootId = "primary"
+            }
+        val shortcutInfo =
+            ShortcutInfo(rootInfo, "primary:", "Home screen", "Home screen", BAD_ICON_ID)
+
+        val result = shortcutInfo.loadDrawerIcon(targetContext, false)
+
+        assertNotNull(result)
     }
 }

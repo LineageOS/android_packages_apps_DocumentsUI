@@ -18,6 +18,7 @@ package com.android.documentsui.services;
 
 import static android.content.ContentResolver.wrap;
 
+import static com.android.documentsui.DocumentsApplication.acquireUnstableProviderForFileOpenOrThrow;
 import static com.android.documentsui.DocumentsApplication.acquireUnstableProviderOrThrow;
 import static com.android.documentsui.base.SharedMinimal.redact;
 import static com.android.documentsui.services.FileOperationService.EXTRA_CANCEL;
@@ -29,6 +30,7 @@ import static com.android.documentsui.services.FileOperationService.EXTRA_JOB_ID
 import static com.android.documentsui.services.FileOperationService.EXTRA_OPERATION_TYPE;
 import static com.android.documentsui.services.FileOperationService.OPERATION_UNKNOWN;
 import static com.android.documentsui.util.FlagUtils.isContentProviderClientAnrOnCancelEnabled;
+import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
 import static com.android.documentsui.util.Material3Config.getRes;
 
 import android.app.Notification;
@@ -69,6 +71,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -99,6 +102,12 @@ abstract public class Job implements Runnable {
     static final String INTENT_TAG_PROGRESS = "progress";
     static final String INTENT_TAG_CANCEL = "cancel";
 
+    /**
+     * Maximum number of entries in the lists in that are propagated in a `JobProgress`. It's
+     * truncated to avoid the Binder 1MB limit.
+     */
+    private static final int MAX_LOGGED_ITEMS = 100;
+
     final Context service;
     final Context appContext;
     final Listener listener;
@@ -116,23 +125,115 @@ abstract public class Job implements Runnable {
     final UrisSupplier mResourceUris;
 
     /**
-     * Number of errors. It is modified by the main thread running setUp(), start() and finish(),
-     * and it is read by the progress reporting thread running getJobProgress().
+     * Total number of errors. It is modified by the main thread running setUp(), start() and
+     * finish(), and it is read by the progress reporting thread running getJobProgress().
      */
     volatile int failureCount = 0;
+
+    /**
+     * Total size of the `failedDocs` list, the list is truncated to 100, when this counter is
+     * larger than 100 it means the list was truncated.
+     */
+    int mFailedDocsCount = 0;
+
+    /**
+     * Total size of the `failedUris` list, the list is truncated to 100, when this counter is
+     * larger than 100 it means the list was truncated.
+     */
+    int mFailedUrisCount = 0;
+
+    /**
+     * Total size of the `failedPaths` list, the list is truncated to 100, when this counter is
+     * larger than 100 it means the list was truncated.
+     */
+    int mFailedPathsCount = 0;
+
+    /**
+     * Total size of the `mCreatedSourceUris` list, the list is truncated to 100, when this counter
+     * is larger than 100 it means the list was truncated.
+     */
+    int mCreatedSourceUrisCount = 0;
+
+    /**
+     * Total size of the `mCreatedUris` list, the list is truncated to 100, when this counter is
+     * larger than 100 it means the list was truncated.
+     */
+    int mCreatedUrisCount = 0;
+
     final ArrayList<DocumentInfo> failedDocs = new ArrayList<>();
+
+    /**
+     * List of skipped documents. Note: This is not added to JobProgress yet since visual signal
+     * doesn't support it yet.
+     */
+    final ArrayList<DocumentInfo> mSkippedDocs = new ArrayList<>();
+
     final ArrayList<Uri> failedUris = new ArrayList<>();
     final ArrayList<String> failedPaths = new ArrayList<>();
 
-    final Notification.Builder mProgressBuilder;
+    /**
+     * List of newly created source Uris as part of this job. Does not include URIs created as part
+     * of recursive copy/move operations.
+     *
+     * <p>MUST be updated in lockstep with {@link #mCreatedUris}.
+     */
+    final ArrayList<Uri> mCreatedSourceUris = new ArrayList<>();
+
+    /**
+     * List of newly created destination Uris as part of this job. Does not include URIs created as
+     * part of recursive copy/move operations.
+     *
+     * <p>MUST be updated in lockstep with {@link #mCreatedSourceUris}.
+     */
+    final ArrayList<Uri> mCreatedUris = new ArrayList<>();
+
+    List<Uri> getCreatedSourceUris() {
+        return mCreatedSourceUris;
+    }
+
+    List<Uri> getCreatedUris() {
+        return mCreatedUris;
+    }
+
+    /**
+     * Records a successfully processed file. This updates both the source and destination URI lists
+     * in lockstep.
+     *
+     * @param src The source URI of the file.
+     * @param dst The destination URI of the file.
+     */
+    void onFileSucceeded(Uri src, Uri dst) {
+        if (!isUseMaterial3FlagEnabled() || mCreatedSourceUrisCount < MAX_LOGGED_ITEMS) {
+            mCreatedSourceUris.add(src);
+        } else if (mCreatedSourceUrisCount == MAX_LOGGED_ITEMS) {
+            Log.w(TAG, "createdSourceUris array truncated to " + MAX_LOGGED_ITEMS + " elements");
+        }
+        mCreatedSourceUrisCount++;
+
+        if (!isUseMaterial3FlagEnabled() || mCreatedUrisCount < MAX_LOGGED_ITEMS) {
+            mCreatedUris.add(dst);
+        } else if (mCreatedUrisCount == MAX_LOGGED_ITEMS) {
+            Log.w(TAG, "createdUris array truncated to " + MAX_LOGGED_ITEMS + " elements");
+        }
+        mCreatedUrisCount++;
+    }
+
+    private Notification.Builder mProgressBuilder;
 
     final CancellationSignal mSignal = new CancellationSignal();
 
     /** Map of URIs to cached clients. */
     private final Map<String, ContentProviderClient> mClients = new HashMap<>();
+
+    /** Map of URIs to cached clients used for file open operations. */
+    private final Map<String, ContentProviderClient> mClientsForFileOpen = new HashMap<>();
+
     private final Features mFeatures;
 
     private @State int mState = STATE_CREATED;
+
+    /** Whether this job was cancelled specifically due to a storage device ejection. */
+    private volatile boolean mIsEjectionFailure = false;
 
     /**
      * A simple progressable job, much like an AsyncTask, but with support
@@ -160,8 +261,6 @@ abstract public class Job implements Runnable {
         this.mResourceUris = srcs;
 
         mFeatures = features;
-
-        mProgressBuilder = createProgressBuilder();
     }
 
     @Override
@@ -232,6 +331,18 @@ abstract public class Job implements Runnable {
 
     abstract JobProgress getJobProgress();
 
+    final JobProgress getJobProgressWithCounts() {
+        JobProgress progress = getJobProgress();
+        progress.failedDocsCount = mFailedDocsCount;
+        progress.failedUrisCount = mFailedUrisCount;
+        progress.failedPathsCount = mFailedPathsCount;
+        progress.createdSourceUrisCount = mCreatedSourceUrisCount;
+        progress.createdUrisCount = mCreatedUrisCount;
+        progress.skippedFilesCount = mSkippedDocs.size();
+        progress.isEjectionFailure = mIsEjectionFailure;
+        return progress;
+    }
+
     Uri getDataUriForIntent(String tag) {
         return Uri.parse(String.format("data,%s-%s", tag, id));
     }
@@ -264,6 +375,30 @@ abstract public class Job implements Runnable {
     }
 
     /**
+     * Gets or creates a ContentProviderClient used for file open operations for the given document.
+     * Configures the ContentProviderClient with a timeout on cancellation. The returned object is
+     * cached by this Job and will be closed by Job.cleanup().
+     */
+    @NonNull
+    ContentProviderClient getClientForFileOpen(DocumentInfo doc) throws RemoteException {
+        if (!isContentProviderClientAnrOnCancelEnabled()) {
+            return getClient(doc);
+        }
+
+        String authority = doc.derivedUri.getAuthority();
+        ContentProviderClient client = mClientsForFileOpen.get(authority);
+        if (client == null) {
+            // Acquire content providers.
+            client = acquireUnstableProviderForFileOpenOrThrow(getContentResolver(), authority);
+
+            mClientsForFileOpen.put(authority, client);
+        }
+
+        assert client != null;
+        return client;
+    }
+
+    /**
      * Closes and releases the ContentProviderClient that was previously created and cached for
      * the given URI. Does nothing if there is no such ContentProviderClient.
      */
@@ -283,9 +418,30 @@ abstract public class Job implements Runnable {
         releaseClient(doc.derivedUri);
     }
 
+    /**
+     * Closes and releases the ContentProviderClient for file open operations that was previously
+     * created and cached for the given document. Does nothing if there is no such
+     * ContentProviderClient.
+     */
+    void releaseClientForFileOpen(DocumentInfo doc) {
+        if (!isContentProviderClientAnrOnCancelEnabled()) {
+            releaseClient(doc);
+            return;
+        }
+
+        ContentProviderClient client = mClientsForFileOpen.get(doc.derivedUri.getAuthority());
+        if (client != null) {
+            client.close();
+            mClientsForFileOpen.remove(doc.derivedUri.getAuthority());
+        }
+    }
+
     /** Closes and releases all the ContentProviderClient objects currently cached by this Job. */
     final void cleanup() {
         for (ContentProviderClient client : mClients.values()) {
+            FileUtils.closeQuietly(client);
+        }
+        for (ContentProviderClient client : mClientsForFileOpen.values()) {
             FileUtils.closeQuietly(client);
         }
     }
@@ -311,6 +467,24 @@ abstract public class Job implements Runnable {
         return mState == STATE_CANCELED || mState == STATE_COMPLETED;
     }
 
+    final synchronized boolean isEjectionFailure() {
+        return mIsEjectionFailure;
+    }
+
+    /**
+     * Fails the job because the storage device was disconnected. This transitions the job to a
+     * cancelled state and ensures the UI can distinguish this failure reason.
+     */
+    public final void failDueToEjection() {
+        synchronized (this) {
+            mState = STATE_CANCELED;
+            mIsEjectionFailure = true;
+            failureCount++;
+        }
+        mSignal.cancel();
+        Metrics.logFileOperationCancelled(operationType);
+    }
+
     final ContentResolver getContentResolver() {
         return service.getContentResolver();
     }
@@ -320,7 +494,23 @@ abstract public class Job implements Runnable {
         // Non-atomic operation is Ok since failureCount is only modified in one thread.
         // noinspection NonAtomicOperationOnVolatileField
         failureCount++;
-        failedDocs.add(file);
+        if (!isUseMaterial3FlagEnabled() || mFailedDocsCount < MAX_LOGGED_ITEMS) {
+            failedDocs.add(file);
+        } else if (mFailedDocsCount == MAX_LOGGED_ITEMS) {
+            Log.w(TAG, "failedDocs array truncated to " + MAX_LOGGED_ITEMS + " elements");
+        }
+        mFailedDocsCount++;
+    }
+
+    /**
+     * Records a skipped file. Note: This is not added to JobProgress yet since visual signal
+     * doesn't support it yet.
+     *
+     * @param file The file that was skipped.
+     */
+    @SuppressWarnings("NonAtomicVolatileUpdate")
+    void onFileSkipped(DocumentInfo file) {
+        mSkippedDocs.add(file);
     }
 
     @SuppressWarnings("NonAtomicVolatileUpdate")
@@ -328,7 +518,14 @@ abstract public class Job implements Runnable {
         // Non-atomic operation is Ok since failureCount is only modified in one thread.
         // noinspection NonAtomicOperationOnVolatileField
         failureCount += files.size();
-        failedDocs.addAll(files);
+        for (DocumentInfo file : files) {
+            if (!isUseMaterial3FlagEnabled() || mFailedDocsCount < MAX_LOGGED_ITEMS) {
+                failedDocs.add(file);
+            } else if (mFailedDocsCount == MAX_LOGGED_ITEMS) {
+                Log.w(TAG, "failedDocs array truncated to " + MAX_LOGGED_ITEMS + " elements");
+            }
+            mFailedDocsCount++;
+        }
     }
 
     @SuppressWarnings("NonAtomicVolatileUpdate")
@@ -336,7 +533,12 @@ abstract public class Job implements Runnable {
         // Non-atomic operation is Ok since failureCount is only modified in one thread.
         // noinspection NonAtomicOperationOnVolatileField
         failureCount++;
-        failedUris.add(uri);
+        if (!isUseMaterial3FlagEnabled() || mFailedUrisCount < MAX_LOGGED_ITEMS) {
+            failedUris.add(uri);
+        } else if (mFailedUrisCount == MAX_LOGGED_ITEMS) {
+            Log.w(TAG, "failedUris array truncated to " + MAX_LOGGED_ITEMS + " elements");
+        }
+        mFailedUrisCount++;
     }
 
     @SuppressWarnings("NonAtomicVolatileUpdate")
@@ -344,7 +546,12 @@ abstract public class Job implements Runnable {
         // Non-atomic operation is Ok since failureCount is only modified in one thread.
         // noinspection NonAtomicOperationOnVolatileField
         failureCount++;
-        failedPaths.add(path);
+        if (!isUseMaterial3FlagEnabled() || mFailedPathsCount < MAX_LOGGED_ITEMS) {
+            failedPaths.add(path);
+        } else if (mFailedPathsCount == MAX_LOGGED_ITEMS) {
+            Log.w(TAG, "failedPaths array truncated to " + MAX_LOGGED_ITEMS + " elements");
+        }
+        mFailedPathsCount++;
     }
 
     final boolean hasFailures() {
@@ -379,10 +586,17 @@ abstract public class Job implements Runnable {
         }
     }
 
+    final Notification.Builder getProgressBuilder() {
+        if (mProgressBuilder == null) {
+            mProgressBuilder = createProgressBuilder();
+        }
+        return mProgressBuilder;
+    }
+
     Notification getSetupNotification(String content) {
-        mProgressBuilder.setProgress(0, 0, true)
-                .setContentText(content);
-        return mProgressBuilder.build();
+        Notification.Builder builder = getProgressBuilder();
+        builder.setProgress(0, 0, true).setContentText(content);
+        return builder.build();
     }
 
     Notification getFailureNotification(@NonNull String contentTitle, @DrawableRes int icon) {
@@ -475,6 +689,7 @@ abstract public class Job implements Runnable {
         return getFailureContentTitle(stringId, new HashMap<>());
     }
 
+    /** Creates a notification builder with notification channel. */
     Notification.Builder createNotificationBuilder() {
         return mFeatures.isNotificationChannelEnabled()
                 ? new Notification.Builder(service, FileOperationService.NOTIFICATION_CHANNEL_ID)

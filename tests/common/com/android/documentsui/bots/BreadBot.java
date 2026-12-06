@@ -17,12 +17,19 @@
 package com.android.documentsui.bots;
 
 import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
+
+import static org.hamcrest.CoreMatchers.allOf;
 
 import android.annotation.LayoutRes;
 import android.content.Context;
+import android.util.Log;
 import android.view.View;
 import android.view.View.Visibility;
 import android.view.ViewGroup;
@@ -31,11 +38,13 @@ import android.widget.TextView;
 import androidx.annotation.IdRes;
 import androidx.test.espresso.NoMatchingViewException;
 import androidx.test.espresso.ViewAssertion;
+import androidx.test.espresso.ViewInteraction;
 import androidx.test.espresso.matcher.ViewMatchers;
-import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.UiDevice;
-import androidx.test.uiautomator.UiObject2;
 
+import com.android.documentsui.R;
+import com.android.documentsui.actions.WaitForRecyclerViewAnimation;
+import com.android.documentsui.actions.WaitUntilExists;
 import com.android.documentsui.actions.WaitUntilGone;
 import com.android.documentsui.actions.WaitUntilVisible;
 
@@ -57,7 +66,7 @@ import java.util.function.Predicate;
  */
 public class BreadBot extends Bots.BaseBot {
 
-    private final String mBreadCrumbId;
+    private static final String TAG = "BreadBot";
 
     /** A view assertion that extract the path and checks it against the given predicate. */
     private static class PathViewAssertion implements ViewAssertion {
@@ -148,11 +157,10 @@ public class BreadBot extends Bots.BaseBot {
 
     public BreadBot(UiDevice device, Context context, long timeout, @LayoutRes Integer layoutId) {
         super(device, context, timeout, layoutId);
-        mBreadCrumbId = mTargetPackage + ":id/horizontal_breadcrumb";
     }
 
     public void clickItem(String label) {
-        findHorizontalEntry(label).click();
+        getHorizontalEntry(label).perform(click());
     }
 
     public void assertItemsPresent(String... items) {
@@ -168,7 +176,19 @@ public class BreadBot extends Bots.BaseBot {
             }
         }
         if (!absent.isEmpty()) {
-            Assert.fail("Expected iteams " + Arrays.asList(items) + ", but missing " + absent);
+            Assert.fail("Expected items " + Arrays.asList(items) + ", but missing " + absent);
+        }
+    }
+
+    /**
+     * Waits for the specified items to become visible in the breadcrumb.
+     *
+     * @param items The list of text labels to wait for and assert as present.
+     */
+    public void waitAndAssertItemsPresent(String... items) {
+        for (String item : items) {
+            onView(withId(R.id.horizontal_breadcrumb))
+                    .perform(new WaitUntilExists(allOf(withText(item), isDisplayed()), mTimeout));
         }
     }
 
@@ -199,12 +219,31 @@ public class BreadBot extends Bots.BaseBot {
     }
 
     private boolean hasHorizontalEntry(String label) {
-        return findHorizontalEntry(label) != null;
+        try {
+            getHorizontalEntry(label).check(matches(isDisplayed()));
+            return true;
+        } catch (Throwable t) {
+            Log.d(TAG, "Fail to find horizontal entry " + label + ": " + t);
+            return false;
+        }
     }
 
-    @SuppressWarnings("unchecked")
-    private UiObject2 findHorizontalEntry(String label) {
-        UiObject2 breadcrumb = mDevice.findObject(By.res(mBreadCrumbId));
-        return breadcrumb.findObject(By.text(label));
+    private ViewInteraction getHorizontalEntry(String label) {
+        waitForBreadcrumbAnimation();
+        return onView(
+                allOf(
+                        withText(label),
+                        isDisplayed(),
+                        isDescendantOfA(withId(R.id.horizontal_breadcrumb))));
+    }
+
+    /**
+     * Waits for any active RecyclerView ItemAnimator change animations on the horizontal breadcrumb
+     * to finish. This avoids AmbiguousViewMatcherException when item updates create duplicate
+     * ViewHolders during cross-fade animations.
+     */
+    public void waitForBreadcrumbAnimation() {
+        onView(withId(R.id.horizontal_breadcrumb))
+                .perform(new WaitForRecyclerViewAnimation(mTimeout));
     }
 }

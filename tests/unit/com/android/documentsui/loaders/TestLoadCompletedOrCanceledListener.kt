@@ -15,26 +15,40 @@
  */
 package com.android.documentsui.loaders
 
+import android.util.Log
 import androidx.loader.content.Loader
 import com.android.documentsui.DirectoryResult
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * Implements an OnLoadCompleteListener for DirectoryResults. Counts the number of times the
- * onLoadComplete method has been called and stores the last results with which the loader has been
- * called.
+ * Implements an OnLoadCompleteListener and OnLoadCanceledListener for DirectoryResults. Counts the
+ * number of times the onLoadComplete or onLoadCanceled method has been called and stores the last
+ * results with which the loader has been called.
  */
-class TestLoadCompletedListener(private val count: Int) :
-    Loader.OnLoadCompleteListener<DirectoryResult> {
+class TestLoadCompletedOrCanceledListener(private val count: Int) :
+    Loader.OnLoadCompleteListener<DirectoryResult?>,
+    Loader.OnLoadCanceledListener<DirectoryResult> {
+
+    companion object {
+        private const val TAG = "TestLoadCompletedOrCanceledListener"
+    }
 
     var result: DirectoryResult? = null
     var loadCount = 0
+    var canceledCount = 0
     private var latch = CountDownLatch(count)
 
     override fun onLoadComplete(loader: Loader<DirectoryResult?>, data: DirectoryResult?) {
         result = data
         loadCount++
+        Log.d(TAG, "onLoadCompleted#$loadCount called")
+        latch.countDown()
+    }
+
+    override fun onLoadCanceled(loader: Loader<DirectoryResult?>) {
+        canceledCount++
+        Log.d(TAG, "onLoadCanceled#$canceledCount called")
         latch.countDown()
     }
 

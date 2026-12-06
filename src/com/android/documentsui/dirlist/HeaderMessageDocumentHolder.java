@@ -32,6 +32,7 @@ import com.android.documentsui.ConfigStore;
 import com.android.documentsui.R;
 import com.android.documentsui.base.DocumentInfo;
 import com.android.documentsui.base.State.ViewMode;
+import com.android.documentsui.util.FlagUtils;
 
 /**
  * RecyclerView.ViewHolder class that displays at the top of the directory list when there
@@ -75,6 +76,14 @@ final class HeaderMessageDocumentHolder extends MessageHolder {
      * display mode changed, we set the opposite padding on the item.
      */
     public void setPadding(@ViewMode int mode) {
+        if (FlagUtils.isUseMaterial3FlagEnabled()) {
+            // In Material 3, the banner is designed to match the width of file list rows,
+            // which span to the edges of the RecyclerView. We set padding to 0 so the banner
+            // isn't inset further than the file list rows.
+            mRoot.setPadding(0, 0, 0, 0);
+            return;
+        }
+
         int padding =
                 itemView.getResources()
                         .getDimensionPixelSize(

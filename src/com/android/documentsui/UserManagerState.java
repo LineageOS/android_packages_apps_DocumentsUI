@@ -61,6 +61,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 @RequiresApi(Build.VERSION_CODES.S)
 public interface UserManagerState {
@@ -134,7 +135,7 @@ public interface UserManagerState {
          * set as `SHOW_IN_SHARING_SURFACES_SEPARATE` OR it is a system/personal user
          */
         @GuardedBy("mUserIds")
-        private final List<UserId> mUserIds = new ArrayList<>();
+        private final List<UserId> mUserIds = new CopyOnWriteArrayList<>();
 
         /** Mapping between the {@link UserId} to the corresponding profile label */
         @GuardedBy("mUserIdToLabelMap")

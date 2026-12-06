@@ -18,20 +18,21 @@ package com.android.documentsui
 
 import android.os.Build
 import android.platform.test.annotations.EnableFlags
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.provider.DocumentsContract
-import android.provider.Flags.FLAG_ENABLE_DOCUMENTS_TRASH_API
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
 import com.android.documentsui.base.DocumentInfo
 import com.android.documentsui.base.DocumentStack
+import com.android.documentsui.base.Lookup
 import com.android.documentsui.base.State
 import com.android.documentsui.base.UserId
 import com.android.documentsui.flags.Flags
 import com.android.documentsui.loaders.TrashFileLoader
 import com.android.documentsui.rules.OverrideFlagsRule
+import com.android.documentsui.sorting.SortDimension
+import com.android.documentsui.sorting.SortModel
 import com.android.documentsui.testing.ActivityManagers
 import com.android.documentsui.testing.TestEnv
 import com.android.documentsui.testing.TestFileTypeLookup
@@ -40,6 +41,7 @@ import com.android.documentsui.testing.TestProvidersAccess
 import com.android.documentsui.testing.UserManagers
 import com.android.modules.utils.build.SdkLevel
 import com.google.common.collect.Lists
+import java.util.concurrent.Executor
 import junit.framework.Assert
 import org.junit.Before
 import org.junit.Rule
@@ -51,9 +53,8 @@ import org.mockito.Mockito.`when` as whenever
 
 @RunWith(Parameterized::class)
 @MediumTest
-@RequiresFlagsEnabled(FLAG_ENABLE_DOCUMENTS_TRASH_API)
 @EnableFlags(Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO)
-@SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+@SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
 internal class TrashFileLoaderTest {
     private lateinit var mEnv: TestEnv
     private lateinit var mActivity: TestActivity
@@ -102,7 +103,10 @@ internal class TrashFileLoaderTest {
         val loader = createTrashFileLoader()
 
         val result = loader.loadInBackground()!!
-        Assert.assertEquals(3, result.cursor.getCount())
+        Assert.assertEquals(3, result.cursor?.count)
+        result.cursor?.extras?.getBoolean(DocumentsContract.EXTRA_LOADING)?.let {
+            Assert.assertFalse(it)
+        }
     }
 
     /**
@@ -125,11 +129,11 @@ internal class TrashFileLoaderTest {
 
         Assert.assertTrue(loader.mState.shouldShowHiddenFiles())
         var result = loader.loadInBackground()!!
-        Assert.assertEquals(2, result.cursor.getCount())
+        Assert.assertEquals(2, result.cursor?.count)
 
         loader.mState.setIsShowHiddenFiles(true)
         result = loader.loadInBackground()!!
-        Assert.assertEquals(2, result.cursor.getCount())
+        Assert.assertEquals(2, result.cursor?.count)
     }
 
     /**
@@ -154,16 +158,17 @@ internal class TrashFileLoaderTest {
         val result = loader.loadInBackground()!!
 
         val cursor = result.cursor
-        Assert.assertEquals(1, cursor.getCount())
+        Assert.assertEquals(1, cursor?.count)
         // Iterate through the cursor to verify that the returned document has the correct flags.
         // The document should support deletion but not moving or removing.
-        for (i in 0..<cursor.getCount()) {
-            cursor.moveToNext()
-            val flags =
-                cursor.getInt(cursor.getColumnIndex(DocumentsContract.Document.COLUMN_FLAGS))
-            Assert.assertTrue((flags and DocumentsContract.Document.FLAG_SUPPORTS_DELETE) != 0)
-            Assert.assertEquals(0, (flags and DocumentsContract.Document.FLAG_SUPPORTS_MOVE))
-            Assert.assertEquals(0, (flags and DocumentsContract.Document.FLAG_SUPPORTS_REMOVE))
+        cursor?.let {
+            for (i in 0..<it.count) {
+                it.moveToNext()
+                val flags = it.getInt(it.getColumnIndex(DocumentsContract.Document.COLUMN_FLAGS))
+                Assert.assertTrue((flags and DocumentsContract.Document.FLAG_SUPPORTS_DELETE) != 0)
+                Assert.assertEquals(0, (flags and DocumentsContract.Document.FLAG_SUPPORTS_MOVE))
+                Assert.assertEquals(0, (flags and DocumentsContract.Document.FLAG_SUPPORTS_REMOVE))
+            }
         }
     }
 
@@ -174,7 +179,7 @@ internal class TrashFileLoaderTest {
 
         val loader = createTrashFileLoader()
         val result = loader.loadInBackground()!!
-        Assert.assertEquals(0, result.cursor.count)
+        Assert.assertEquals(0, result.cursor?.count)
     }
 
     /** Test case to verify that the loader correctly merges results from multiple providers. */
@@ -196,7 +201,7 @@ internal class TrashFileLoaderTest {
         val loader = createTrashFileLoader()
 
         val result = loader.loadInBackground()!!
-        Assert.assertEquals(2, result.cursor.count)
+        Assert.assertEquals(2, result.cursor?.count)
     }
 
     /**
@@ -222,7 +227,7 @@ internal class TrashFileLoaderTest {
 
         val result = loader.loadInBackground()!!
         // Should load results from the second provider
-        Assert.assertEquals(1, result.cursor.count)
+        Assert.assertEquals(1, result.cursor?.count)
     }
 
     /**
@@ -288,15 +293,33 @@ internal class TrashFileLoaderTest {
     private fun createTrashFileLoader(
         env: TestEnv = mEnv,
         userId: UserId = TestProvidersAccess.USER_ID,
+        executors: Lookup<String?, Executor?>? = TestImmediateExecutor.createLookup(),
     ): TrashFileLoader {
         return TrashFileLoader(
             mActivity,
             env.providers,
             env.state,
-            TestImmediateExecutor.createLookup(),
+            executors,
             TestFileTypeLookup(),
             userId,
         )
+    }
+
+    @Test
+    fun testExtrasLoading() {
+        // Force sorting to ensure SortingCursorWrapper is used
+        mEnv.state.sortModel.sortByUser(
+            SortModel.SORT_DIMENSION_ID_TITLE,
+            SortDimension.SORT_DIRECTION_ASCENDING,
+        )
+        val loader = createTrashFileLoader(executors = { Executor { /* do nothing */ } })
+
+        val result = loader.loadInBackground()!!
+        val cursor = result.cursor
+        Assert.assertNotNull(cursor)
+
+        val extras = cursor!!.extras
+        Assert.assertTrue(extras.getBoolean(DocumentsContract.EXTRA_LOADING))
     }
 
     companion object {

@@ -270,25 +270,30 @@ public class SearchHistoryManager {
 
         @Override
         protected Void doInBackground(Object... params) {
-            if (!TextUtils.isEmpty(mKeyword)) {
-                switch (mOperation) {
-                    case ADD:
-                        addDatabaseData();
-                        break;
-                    case DELETE:
-                        deleteDatabaseData();
-                        break;
-                    case UPDATE:
-                        updateDatabaseData();
-                        break;
-                    default:
-                        break;
+            try {
+                if (!TextUtils.isEmpty(mKeyword)) {
+                    switch (mOperation) {
+                        case ADD:
+                            addDatabaseData();
+                            break;
+                        case DELETE:
+                            deleteDatabaseData();
+                            break;
+                        case UPDATE:
+                            updateDatabaseData();
+                            break;
+                        default:
+                            break;
+                    }
                 }
-            }
 
-            // params[0] is used to preventing reload twice when deleting over history count
-            if (params.length <= 0 || (params.length > 0 && ((Boolean)params[0]).booleanValue())) {
-                parseHistoryFromCursor(getSortedHistoryList());
+                // params[0] is used to preventing reload twice when deleting over history count
+                if (params.length <= 0
+                        || (params.length > 0 && ((Boolean) params[0]).booleanValue())) {
+                    parseHistoryFromCursor(getSortedHistoryList());
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to perform database operation: " + mOperation, e);
             }
             return null;
         }

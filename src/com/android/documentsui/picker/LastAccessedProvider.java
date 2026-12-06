@@ -28,6 +28,7 @@ import android.content.UriMatcher;
 import android.content.pm.ResolveInfo;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteException;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.net.Uri;
 import android.os.Bundle;
@@ -250,28 +251,34 @@ public class LastAccessedProvider extends ContentProvider {
      * {@link Predicate}.
      */
     private void purgeByAuthority(Predicate<String> predicate) {
-        final SQLiteDatabase db = mHelper.getWritableDatabase();
-        final DocumentStack stack = new DocumentStack();
-
-        Cursor cursor = db.query(TABLE_LAST_ACCESSED, null, null, null, null, null, null);
         try {
-            while (cursor.moveToNext()) {
-                try {
-                    final byte[] rawStack = cursor.getBlob(
-                            cursor.getColumnIndex(Columns.STACK));
-                    DurableUtils.readFromArray(rawStack, stack);
+            final SQLiteDatabase db = mHelper.getWritableDatabase();
+            final DocumentStack stack = new DocumentStack();
 
-                    if (stack.getRoot() != null && predicate.test(stack.getRoot().authority)) {
-                        final String packageName = getCursorString(
-                                cursor, Columns.PACKAGE_NAME);
-                        db.delete(TABLE_LAST_ACCESSED, Columns.PACKAGE_NAME + "=?",
-                                new String[] { packageName });
+            Cursor cursor = db.query(TABLE_LAST_ACCESSED, null, null, null, null, null, null);
+            try {
+                while (cursor.moveToNext()) {
+                    try {
+                        final byte[] rawStack =
+                                cursor.getBlob(cursor.getColumnIndex(Columns.STACK));
+                        DurableUtils.readFromArray(rawStack, stack);
+
+                        if (stack.getRoot() != null && predicate.test(stack.getRoot().authority)) {
+                            final String packageName =
+                                    getCursorString(cursor, Columns.PACKAGE_NAME);
+                            db.delete(
+                                    TABLE_LAST_ACCESSED,
+                                    Columns.PACKAGE_NAME + "=?",
+                                    new String[] {packageName});
+                        }
+                    } catch (IOException ignored) {
                     }
-                } catch (IOException ignored) {
                 }
+            } finally {
+                FileUtils.closeQuietly(cursor);
             }
-        } finally {
-            FileUtils.closeQuietly(cursor);
+        } catch (SQLiteException e) {
+            Log.e(TAG, "Failed to open database for purging", e);
         }
     }
 }

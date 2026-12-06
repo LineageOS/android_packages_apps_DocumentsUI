@@ -24,6 +24,7 @@ import static com.android.documentsui.util.Material3Config.getRes;
 import android.view.View;
 
 import com.android.documentsui.R;
+import com.android.documentsui.util.ViewUtils;
 
 import javax.annotation.Nullable;
 
@@ -54,6 +55,11 @@ public final class TableHeaderController implements SortController.WidgetControl
         mSizeCell = tableHeader.findViewById(getRes(R.id.size));
         mFileTypeCell = tableHeader.findViewById(getRes(R.id.file_type));
         mDateCell = tableHeader.findViewById(getRes(R.id.date));
+
+        if (isUseMaterial3FlagEnabled() && mTableHeader != null && mTitleCell != null) {
+            ViewUtils.shiftPaddingToChild(mTableHeader, mTitleCell, false, false);
+        }
+
         adjustColumnWidthForSummary();
         onModelUpdate(mModel, SortModel.UPDATE_TYPE_UNSPECIFIED);
 

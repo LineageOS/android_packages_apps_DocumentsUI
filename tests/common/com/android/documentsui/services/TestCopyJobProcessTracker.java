@@ -54,7 +54,7 @@ class TestCopyJobProcessTracker<T extends CopyJobProgressTracker> {
         mProcessTracker = trackerClass.getDeclaredConstructor(long.class,
                 LongSupplier.class).newInstance(requiredData, mTimeSupplier);
 
-        mProgressBuilder = job.mProgressBuilder;
+        mProgressBuilder = job.getProgressBuilder();
         mProgressFormatter = progressFormatter;
         mRemainTimeFormatter = remainTimeFormatter;
     }

@@ -19,6 +19,7 @@ import android.annotation.SuppressLint
 import android.os.Bundle
 import android.os.Parcel
 import android.provider.DocumentsContract
+import androidx.loader.app.LoaderManager
 import com.android.documentsui.DirectoryResult
 import com.android.documentsui.Model
 import com.android.documentsui.TestActivity
@@ -84,13 +85,18 @@ fun getDocuments(result: DirectoryResult?): List<DocumentInfo> {
     val model = Model(TestFeatures())
     model.update(result)
     val documents = mutableListOf<DocumentInfo>()
-    for (modelId in result.modelIds) {
+    for (modelId in result.modelIds.orEmpty()) {
         val documentInfo = model.getDocument(modelId)
         if (documentInfo != null) {
             documents.add(documentInfo)
         }
     }
     return documents
+}
+
+/** An extension of loader callbacks that allows one to wait for the deliverResult call. */
+interface WaitableLoaderCallbacks : LoaderManager.LoaderCallbacks<DirectoryResult?> {
+    fun awaitResultDelivery()
 }
 
 /** Common base class for search and folder loaders. */
@@ -118,6 +124,12 @@ open class BaseLoaderTest {
         activity.userManager = UserManagers.create()
 
         environment.providers.configurePm(activity.packageMgr)
+    }
+
+    /** Restarts the loader created by the specified callbacks and waits for the result. */
+    fun startLoadingAndAwaitResult(callbacks: WaitableLoaderCallbacks) {
+        activity.supportLoaderManager.restartLoader(LoaderIds.TEST, null, callbacks).startLoading()
+        callbacks.awaitResultDelivery()
     }
 
     /**

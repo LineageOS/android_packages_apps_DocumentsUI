@@ -18,11 +18,9 @@ package com.android.documentsui.actions
 
 import android.content.Context
 import androidx.annotation.LayoutRes
-import androidx.recyclerview.widget.RecyclerView
 import androidx.test.espresso.Espresso
 import androidx.test.espresso.ViewAction
 import androidx.test.espresso.contrib.DrawerActions
-import androidx.test.espresso.contrib.RecyclerViewActions
 import androidx.test.espresso.matcher.ViewMatchers
 import com.android.documentsui.R
 import com.android.documentsui.sidebar.BaseSidebarEntryItem
@@ -39,7 +37,7 @@ fun showRootsList(context: Context, @LayoutRes layoutId: Int?) {
     if (inFixedLayout(context, layoutId)) {
         return
     }
-    Espresso.onView(ViewMatchers.withId(R.id.drawer_layout)).perform(DrawerActions.open())
+    Espresso.onView(ViewMatchers.withId(R.id.drawer_layout)).perform(OpenDrawer())
 }
 
 /** Wait for the roots list drawer to close, if the layout has a drawer. */
@@ -64,8 +62,7 @@ fun actionOnRootItem(label: String, action: ViewAction) {
             )
         val itemMatcher = ViewMatchers.hasDescendant(ViewMatchers.withText(label))
 
-        Espresso.onView(rootsListMatcher)
-            .perform(RecyclerViewActions.actionOnItem<RecyclerView.ViewHolder>(itemMatcher, action))
+        Espresso.onView(rootsListMatcher).perform(ActionOnRecyclerViewItem(itemMatcher, action))
     } else {
         Espresso.onData(ListViewItemMatcher(label))
             .inAdapterView(ViewMatchers.withId(R.id.roots_list))

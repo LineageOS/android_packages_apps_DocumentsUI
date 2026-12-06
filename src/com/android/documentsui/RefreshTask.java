@@ -100,6 +100,16 @@ public class RefreshTask extends TimeoutTask<Void, Boolean> {
             return false;
         }
 
+        if (mDoc.authority == null) {
+            Log.w(
+                    TAG,
+                    "Ignoring attempt to refresh due to null authority on uri: "
+                            + mDoc.derivedUri
+                            + ", docId: "
+                            + mDoc.documentId);
+            return false;
+        }
+
         final ContentResolver resolver = mDoc.userId.getContentResolver(mContext);
         final String authority = mDoc.authority;
         boolean refreshSupported = false;

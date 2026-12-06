@@ -22,7 +22,6 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.android.documentsui.BaseActivity
 import com.android.documentsui.R
-import com.android.documentsui.base.State
 import com.android.documentsui.util.Material3Config.Companion.getRes
 
 // Since the main binding logic is in [Item.bindView], the ViewHolder itself
@@ -39,6 +38,7 @@ class RecyclerRootsAdapter(
     private val mActivity: BaseActivity,
     private val mItems: MutableList<Item>,
     private val mDragListener: View.OnDragListener?,
+    private val mOnLongClickContextMenuListener: OnLongClickContextMenuListener?,
 ) : RecyclerView.Adapter<RootItemViewHolder>() {
     private var mSelectedPosition = RecyclerView.NO_POSITION
 
@@ -81,7 +81,16 @@ class RecyclerRootsAdapter(
         holder.itemView.isSelected = item.isSelected
 
         holder.itemView.setOnClickListener { v: View -> onClick(item) }
-        holder.itemView.setOnLongClickListener { v: View -> onLongClick(item) }
+        val shouldEnableLongClick =
+            item.supportsContextMenu() || item.supportsShowAppDetails(mActivity.displayState)
+
+        if (shouldEnableLongClick) {
+            holder.itemView.setOnLongClickListener { v: View -> onLongClick(item, v) }
+            holder.itemView.isLongClickable = true
+        } else {
+            holder.itemView.setOnLongClickListener(null)
+            holder.itemView.isLongClickable = false
+        }
         holder.itemView.setOnKeyListener { v: View, keyCode: Int, event: KeyEvent ->
             onKey(keyCode, event)
         }
@@ -92,12 +101,14 @@ class RecyclerRootsAdapter(
         mActivity.setRootsDrawerOpen(false)
     }
 
-    fun onLongClick(item: Item): Boolean {
+    fun onLongClick(item: Item, view: View): Boolean {
         val state = mActivity.displayState
-        if (state.action == State.ACTION_GET_CONTENT) {
+        if (item.supportsShowAppDetails(state)) {
             return item.showAppDetails()
         }
-        return false
+
+        mOnLongClickContextMenuListener?.onLongClickContextMenu(item, view)
+        return true
     }
 
     fun onKey(keyCode: Int, event: KeyEvent): Boolean {

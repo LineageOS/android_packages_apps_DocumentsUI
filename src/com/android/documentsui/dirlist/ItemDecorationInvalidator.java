@@ -20,6 +20,7 @@ import android.util.Log;
 import android.view.ViewTreeObserver;
 
 import androidx.annotation.VisibleForTesting;
+import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.jspecify.annotations.NonNull;
@@ -43,6 +44,7 @@ public class ItemDecorationInvalidator extends RecyclerView.OnScrollListener
     private @NonNull RecyclerView mRecView;
     private boolean mInvalidatedItemDecorations = false;
     private boolean mPostPending = false;
+    private ViewTreeObserver mViewTreeObserver = null;
 
     private ItemDecorationInvalidator(@NonNull RecyclerView recView) {
         mRecView = recView;
@@ -92,19 +94,18 @@ public class ItemDecorationInvalidator extends RecyclerView.OnScrollListener
 
     private void observeLayout() {
         if (!mObservingLayout) {
-            ViewTreeObserver observer = mRecView.getViewTreeObserver();
-            if (observer.isAlive()) {
-                observer.addOnGlobalLayoutListener(this);
+            mViewTreeObserver = mRecView.getViewTreeObserver();
+            if (mViewTreeObserver.isAlive()) {
+                mViewTreeObserver.addOnGlobalLayoutListener(this);
             }
             mObservingLayout = true;
         }
     }
 
     private void stopObservingLayout() {
-        if (mObservingLayout) {
-            ViewTreeObserver observer = mRecView.getViewTreeObserver();
-            if (observer.isAlive()) {
-                observer.removeOnGlobalLayoutListener(this);
+        if (mObservingLayout && mViewTreeObserver != null) {
+            if (mViewTreeObserver.isAlive()) {
+                mViewTreeObserver.removeOnGlobalLayoutListener(this);
             }
             mObservingLayout = false;
         }
@@ -127,9 +128,13 @@ public class ItemDecorationInvalidator extends RecyclerView.OnScrollListener
 
     @Override
     public void onGlobalLayout() {
-        if (mPostPending) {
+        // It's feasible the callback is called during teardown when the
+        // view is already detached. Any post() will be indefinitely
+        // pended and retain the invalidator instance, so don't post.
+        if (mPostPending || !ViewCompat.isAttachedToWindow(mRecView)) {
             return;
         }
+
         mPostPending = true;
         mRecView.post(
                 () -> {

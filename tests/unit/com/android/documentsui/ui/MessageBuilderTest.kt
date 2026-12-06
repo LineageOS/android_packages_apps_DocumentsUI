@@ -15,12 +15,14 @@
  */
 package com.android.documentsui.ui
 
+import android.content.Context
 import android.platform.test.annotations.DisableFlags
 import android.platform.test.annotations.EnableFlags
 import android.provider.DocumentsContract.Document.MIME_TYPE_DIR
 import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.documentsui.OperationDialogFragment.DIALOG_TYPE_CONVERTED
 import com.android.documentsui.OperationDialogFragment.DIALOG_TYPE_FAILURE
 import com.android.documentsui.base.DocumentInfo
@@ -36,6 +38,9 @@ import com.android.documentsui.services.FileOperationService.OPERATION_RESTORE
 import com.android.documentsui.services.FileOperationService.OPERATION_TRASH
 import com.android.documentsui.services.FileOperationService.OPERATION_UNKNOWN
 import com.google.common.truth.Truth.assertThat
+import java.util.Locale
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,21 +50,99 @@ import org.junit.runner.RunWith
 class MessageBuilderTest() {
     @get:Rule val setFlags = OverrideFlagsRule()
 
-    private val context =
-        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
-    private val messageBuilder = MessageBuilder(context)
+    private lateinit var context: Context
+    private lateinit var messageBuilder: MessageBuilder
+    private lateinit var originalConfigLocale: Locale
+
+    @Before
+    fun setUp() {
+        val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
+        originalConfigLocale = targetContext.resources.configuration.locales[0]
+
+        val config = targetContext.resources.configuration
+        config.setLocale(Locale.US)
+        context = targetContext.createConfigurationContext(config)
+        messageBuilder = MessageBuilder(context)
+    }
+
+    @After
+    fun tearDown() {
+        val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
+        targetContext.resources.configuration.setLocale(originalConfigLocale)
+    }
+
+    @Test
+    fun generateDeleteTitle() {
+        val isInTrash = false
+        val showNonCommittalDeleteMessage = false
+        assertThat(
+                messageBuilder.generateDeleteTitle(
+                    listOf(file("File")),
+                    isInTrash,
+                    showNonCommittalDeleteMessage,
+                )
+            )
+            .isEqualTo("Delete forever?")
+
+        assertThat(
+                messageBuilder.generateDeleteTitle(
+                    listOf(file("File")),
+                    true,
+                    showNonCommittalDeleteMessage,
+                )
+            )
+            .isEqualTo("Delete forever?")
+    }
+
+    @Test
+    fun generateDeleteTitleForNonLocalRoots() {
+        val isInTrash = false
+        val showNonCommittalDeleteMessage = true
+
+        assertThat(
+                messageBuilder.generateDeleteTitle(
+                    listOf(file("File")),
+                    isInTrash,
+                    showNonCommittalDeleteMessage,
+                )
+            )
+            .isEqualTo("Delete item?")
+
+        assertThat(
+                messageBuilder.generateDeleteTitle(
+                    listOf(file("File 1"), file("File 2")),
+                    isInTrash,
+                    showNonCommittalDeleteMessage,
+                )
+            )
+            .isEqualTo("Delete items?")
+    }
 
     @Test
     fun generateDeleteMessage() {
         val isInTrash = false
-        assertThat(messageBuilder.generateDeleteMessage(listOf(file("File")), isInTrash))
+        val showNonCommittalDeleteMessage = false
+        assertThat(
+                messageBuilder.generateDeleteMessage(
+                    listOf(file("File")),
+                    isInTrash,
+                    showNonCommittalDeleteMessage,
+                )
+            )
             .isEqualTo("“File” will be deleted forever. This can’t be undone.")
-        assertThat(messageBuilder.generateDeleteMessage(listOf(directory("Dir")), isInTrash))
+        assertThat(
+                messageBuilder.generateDeleteMessage(
+                    listOf(directory("Dir")),
+                    isInTrash,
+                    showNonCommittalDeleteMessage,
+                )
+            )
             .isEqualTo("“Dir” will be deleted forever. This can’t be undone.")
         assertThat(
                 messageBuilder.generateDeleteMessage(
                     listOf(file("File 1"), file("File 2")),
                     isInTrash,
+                    showNonCommittalDeleteMessage,
                 )
             )
             .isEqualTo("2 items will be deleted forever. This can’t be undone.")
@@ -67,6 +150,7 @@ class MessageBuilderTest() {
                 messageBuilder.generateDeleteMessage(
                     listOf(directory("Directory 1"), directory("Directory 2")),
                     isInTrash,
+                    showNonCommittalDeleteMessage,
                 )
             )
             .isEqualTo("2 items will be deleted forever. This can’t be undone.")
@@ -74,6 +158,7 @@ class MessageBuilderTest() {
                 messageBuilder.generateDeleteMessage(
                     listOf(file("File 1"), directory("Directory 1")),
                     isInTrash,
+                    showNonCommittalDeleteMessage,
                 )
             )
             .isEqualTo("2 items will be deleted forever. This can’t be undone.")
@@ -82,14 +167,28 @@ class MessageBuilderTest() {
     @Test
     fun generateInTrashItemsDeleteMessage() {
         val isInTrash = true
-        assertThat(messageBuilder.generateDeleteMessage(listOf(file("File")), isInTrash))
+        val showNonCommittalDeleteMessage = false
+        assertThat(
+                messageBuilder.generateDeleteMessage(
+                    listOf(file("File")),
+                    isInTrash,
+                    showNonCommittalDeleteMessage,
+                )
+            )
             .isEqualTo("“File” will be deleted forever. This can’t be undone.")
-        assertThat(messageBuilder.generateDeleteMessage(listOf(directory("Dir")), isInTrash))
+        assertThat(
+                messageBuilder.generateDeleteMessage(
+                    listOf(directory("Dir")),
+                    isInTrash,
+                    showNonCommittalDeleteMessage,
+                )
+            )
             .isEqualTo("“Dir” will be deleted forever. This can’t be undone.")
         assertThat(
                 messageBuilder.generateDeleteMessage(
                     listOf(file("File 1"), file("File 2")),
                     isInTrash,
+                    showNonCommittalDeleteMessage,
                 )
             )
             .isEqualTo("2 items in trash will be deleted forever. This can’t be undone.")
@@ -97,6 +196,7 @@ class MessageBuilderTest() {
                 messageBuilder.generateDeleteMessage(
                     listOf(directory("Directory 1"), directory("Directory 2")),
                     isInTrash,
+                    showNonCommittalDeleteMessage,
                 )
             )
             .isEqualTo("2 items in trash will be deleted forever. This can’t be undone.")
@@ -104,9 +204,38 @@ class MessageBuilderTest() {
                 messageBuilder.generateDeleteMessage(
                     listOf(file("File 1"), directory("Directory 1")),
                     isInTrash,
+                    showNonCommittalDeleteMessage,
                 )
             )
             .isEqualTo("2 items in trash will be deleted forever. This can’t be undone.")
+    }
+
+    @Test
+    fun generateItemsDeleteMessageForNonLocalRoots() {
+        val isInTrash = false
+        val showNonCommittalDeleteMessage = true
+
+        fun assertMessage(items: List<DocumentInfo>, expectedName: String) {
+            val actual =
+                messageBuilder.generateDeleteMessage(
+                    items,
+                    isInTrash,
+                    showNonCommittalDeleteMessage,
+                )
+            val suffix =
+                if (items.size == 1) {
+                    " will be moved to the trash or deleted permanently, depending on where it’s stored."
+                } else {
+                    " will be moved to the trash or deleted permanently, depending on where they’re stored."
+                }
+            assertThat(actual).isEqualTo("$expectedName$suffix")
+        }
+
+        assertMessage(listOf(file("File")), "“File”")
+        assertMessage(listOf(directory("Dir")), "“Dir”")
+        assertMessage(listOf(file("File 1"), file("File 2")), "2 items")
+        assertMessage(listOf(directory("Directory 1"), directory("Directory 2")), "2 items")
+        assertMessage(listOf(file("File 1"), directory("Directory 1")), "2 items")
     }
 
     @Test

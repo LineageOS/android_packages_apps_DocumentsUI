@@ -25,10 +25,12 @@ import android.database.MatrixCursor;
 import android.database.MatrixCursor.RowBuilder;
 import android.graphics.Point;
 import android.net.Uri;
+import android.os.Binder;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.FileUtils;
 import android.os.ParcelFileDescriptor;
+import android.os.Process;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
 import android.provider.DocumentsContract.Root;
@@ -38,6 +40,7 @@ import android.util.Log;
 import androidx.annotation.GuardedBy;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import com.android.documentsui.R;
 
@@ -69,11 +72,23 @@ public class ArchivesProvider extends DocumentsProvider {
     private static final String METHOD_ACQUIRE_ARCHIVE = "acquireArchive";
     private static final String METHOD_RELEASE_ARCHIVE = "releaseArchive";
 
+    @VisibleForTesting public static int sMyUid = Process.myUid();
+
     @GuardedBy("mArchives")
     private final Map<Key, Loader> mArchives = new HashMap<>();
 
     @Override
     public Bundle call(String method, String arg, Bundle extras) {
+        if (METHOD_ACQUIRE_ARCHIVE.equals(method) || METHOD_RELEASE_ARCHIVE.equals(method)) {
+            // These custom methods are internal to DocumentsUI and must not be exported
+            // to other applications via the IPC boundary, as they execute operations
+            // (like opening files) as the DocumentsUI process itself.
+            if (Binder.getCallingUid() != sMyUid) {
+                throw new SecurityException(
+                        "Calling " + method + " is restricted to the same uid.");
+            }
+        }
+
         if (METHOD_ACQUIRE_ARCHIVE.equals(method)) {
             acquireArchive(arg);
             return null;

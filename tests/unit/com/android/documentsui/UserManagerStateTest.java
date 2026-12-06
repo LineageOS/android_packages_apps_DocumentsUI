@@ -16,8 +16,6 @@
 
 package com.android.documentsui;
 
-import static android.multiuser.Flags.FLAG_ENABLE_MOVING_CONTENT_INTO_PRIVATE_SPACE;
-
 import static com.android.documentsui.DevicePolicyResources.Drawables.Style.SOLID_COLORED;
 import static com.android.documentsui.DevicePolicyResources.Drawables.WORK_PROFILE_ICON;
 import static com.android.documentsui.DevicePolicyResources.Strings.PERSONAL_TAB;
@@ -1035,7 +1033,6 @@ public class UserManagerStateTest {
 
     @Test
     @Ignore
-    @RequiresFlagsEnabled({FLAG_ENABLE_MOVING_CONTENT_INTO_PRIVATE_SPACE})
     public void testGetCanForwardToProfileIdMap_emptyExcludedUserList() {
         assumeTrue(SdkLevel.isAtLeastB());
         UserId currentUser = UserId.of(mSystemUser);
@@ -1064,7 +1061,6 @@ public class UserManagerStateTest {
 
     @Test
     @Ignore
-    @RequiresFlagsEnabled({FLAG_ENABLE_MOVING_CONTENT_INTO_PRIVATE_SPACE})
     public void testGetCanForwardToProfileIdMap_privateProfileExcluded_shouldUseNextUser() {
         assumeTrue(SdkLevel.isAtLeastB());
         UserId currentUser = UserId.of(mPrivateUser);

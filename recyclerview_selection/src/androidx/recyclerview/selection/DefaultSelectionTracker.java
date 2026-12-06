@@ -144,7 +144,7 @@ public class DefaultSelectionTracker<K> extends SelectionTracker<K> implements R
         return changed;
     }
 
-    private boolean setItemsSelectedQuietly(@NonNull Iterable<K> keys, boolean selected) {
+    boolean setItemsSelectedQuietly(@NonNull Iterable<K> keys, boolean selected) {
         boolean changed = false;
         for (K key : keys) {
             boolean itemChanged = selected

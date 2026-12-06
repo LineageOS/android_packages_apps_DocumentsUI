@@ -20,9 +20,11 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.content.Context;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.view.MotionEvent;
+import android.view.View;
 
 import androidx.core.util.Consumer;
 import androidx.recyclerview.selection.GridModel.GridHost;
@@ -32,11 +34,14 @@ import androidx.recyclerview.selection.testing.TestBandPredicate;
 import androidx.recyclerview.selection.testing.TestData;
 import androidx.recyclerview.selection.testing.TestEvents;
 import androidx.recyclerview.selection.testing.TestItemKeyProvider;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.RecyclerView.OnScrollListener;
+import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -56,12 +61,15 @@ public class BandSelectionHelperTest {
     private TestAdapter<String> mAdapter;
     private SelectionTracker<String> mTracker;
     TestItemKeyProvider<String> mKeyProvider;
+    private RecyclerView mRecyclerView;
 
     // Builder for all drag events. Twiddle the button's and other stuff as needed.
     TestEvents.Builder mBaseEvent;
 
     @Before
     public void setup() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        mRecyclerView = new RecyclerView(context);
         mItems = TestData.createStringData(10);
         mAdapter = new TestAdapter<>();
         mAdapter.updateTestModelIds(mItems);
@@ -77,29 +85,31 @@ public class BandSelectionHelperTest {
                 SelectionPredicates.createSelectAnything(),
                 StorageStrategy.createStringStorage());
 
-        EventBridge.install(mAdapter, mTracker, mKeyProvider, new Consumer<Runnable>() {
-            @Override
-            public void accept(Runnable runnable) {
-                runnable.run();
-            }
-        });
+        EventBridge.install(
+                mAdapter,
+                mTracker,
+                mKeyProvider,
+                new Consumer<Runnable>() {
+                    @Override
+                    public void accept(Runnable runnable) {
+                        runnable.run();
+                    }
+                });
 
         FocusDelegate<String> focusDelegate = FocusDelegate.stub();
 
-        mBandController = new BandSelectionHelper<String>(
-                mHostEnv,
-                new TestAutoScroller(),
-                mKeyProvider,
-                mTracker,
-                mBandPredicate,
-                focusDelegate,
-                operationMonitor);
+        mBandController =
+                new BandSelectionHelper<String>(
+                        mHostEnv,
+                        new TestAutoScroller(),
+                        mKeyProvider,
+                        mTracker,
+                        mBandPredicate,
+                        focusDelegate,
+                        operationMonitor);
 
         // No buttons pressed. Tests can fiddle with this as needed.
-        mBaseEvent = TestEvents.builder()
-                .location(1, 1)
-                .mouse()
-                .move();
+        mBaseEvent = TestEvents.builder().location(100, 100).mouse().move();
     }
 
     private boolean startBandSelect() {
@@ -108,18 +118,45 @@ public class BandSelectionHelperTest {
 
     // Allows tests to pass an event that might not start band selection.
     private boolean startBandSelect(MotionEvent e) {
-        mBandController.onInterceptTouchEvent(null, e);
+        MotionEvent downEvent =
+                TestEvents.builder().location(0, 0).mouse().primary().down().build();
+        mBandController.onInterceptTouchEvent(mRecyclerView, downEvent);
+        mBandController.onInterceptTouchEvent(mRecyclerView, e);
         return mBandController.isResetRequired();
     }
 
     private boolean stopBandSelect() {
-        mBandController.onInterceptTouchEvent(null, mBaseEvent.up().build());
+        mBandController.onInterceptTouchEvent(mRecyclerView, mBaseEvent.up().build());
         return !mBandController.isResetRequired();
     }
 
     @Test
     public void testStart() {
         assertTrue(startBandSelect());
+    }
+
+    @Test
+    public void testStart_IgnoresSmallDrag() {
+        MotionEvent moveEvent =
+                TestEvents.builder()
+                        .location(2, 2) // within touch slop
+                        .mouse()
+                        .primary()
+                        .move()
+                        .build();
+        assertFalse(startBandSelect(moveEvent));
+    }
+
+    @Test
+    public void testStart_AcceptsLargeDrag() {
+        MotionEvent moveEvent =
+                TestEvents.builder()
+                        .location(100, 100) // greater than touch slop
+                        .mouse()
+                        .primary()
+                        .move()
+                        .build();
+        assertTrue(startBandSelect(moveEvent));
     }
 
     @Test
@@ -203,12 +240,31 @@ public class BandSelectionHelperTest {
         assertTrue(stopBandSelect());
     }
 
+    @Test
+    public void testBandBounds_usesDownEventAsOrigin() {
+        MotionEvent downEvent =
+                TestEvents.builder().location(10, 10).mouse().primary().down().build();
+        MotionEvent moveEvent =
+                TestEvents.builder().location(100, 100).mouse().primary().move().build();
+
+        mBandController.onInterceptTouchEvent(mRecyclerView, downEvent);
+        mBandController.onInterceptTouchEvent(mRecyclerView, moveEvent);
+        // Call onTouchEvent to trigger resizeBand() which updates the band bound in showBand() so
+        // we can do the assertion with `mBandBound` in TestHostEnvironment.
+        mBandController.onTouchEvent(mRecyclerView, moveEvent);
+
+        mHostEnv.assertBandShown(true);
+        // Assert the band bound is from the down event coordinates to the move event coordinates.
+        assertEquals(new Rect(10, 10, 100, 100), mHostEnv.mBandBounds);
+    }
+
     // GridHost extends BandHost. We satisfy both by implementing GridHost.
     private final class TestHostEnvironment extends GridHost<String> {
 
         private final List<OnScrollListener> mScrollListeners = new ArrayList<>();
         private boolean mBandShown;
         private boolean mBandHidden;
+        Rect mBandBounds;
 
         @Override
         GridModel<String> createGridModel() {
@@ -221,6 +277,7 @@ public class BandSelectionHelperTest {
         @Override
         void showBand(@NonNull Rect rect) {
             mBandShown = true;
+            mBandBounds = rect;
         }
 
         // Asserts that a call was made to hide the band.
@@ -256,7 +313,8 @@ public class BandSelectionHelperTest {
 
         @Override
         Point createAbsolutePoint(@NonNull Point relativePoint) {
-            throw new UnsupportedOperationException();
+            // Simply return the same point for testing.
+            return new Point(relativePoint);
         }
 
         @Override
@@ -281,6 +339,11 @@ public class BandSelectionHelperTest {
 
         @Override
         boolean hasView(int adapterPosition) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        @Nullable View getItemViewAtPos(int position) {
             throw new UnsupportedOperationException();
         }
     }

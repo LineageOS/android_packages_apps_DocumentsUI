@@ -78,12 +78,35 @@ public class FilteringCursorWrapper extends AbstractCursor {
         });
     }
 
-    /** Filters cursor according to last modified time, and reject earlier than given timestamp. */
+    /**
+     * Filters cursor according to last modified time, and reject earlier than given timestamp.
+     *
+     * @param rejectBeforeTimestamp Files modified before this timestamp will be rejected.
+     */
     public void filterLastModified(long rejectBeforeTimestamp) {
-        filterByCondition((cursor) -> {
-            final long lastModified = getCursorLong(cursor, Document.COLUMN_LAST_MODIFIED);
-            return lastModified >= rejectBeforeTimestamp;
-        });
+        filterLastModified(rejectBeforeTimestamp, 0);
+    }
+
+    /**
+     * Filters cursor according to last modified time range.
+     *
+     * @param rejectBeforeTimestamp Files modified before this timestamp will be rejected.
+     * @param rejectAfterTimestamp Files modified after this timestamp will be rejected. Use 0 to
+     *     disable this check.
+     */
+    public void filterLastModified(long rejectBeforeTimestamp, long rejectAfterTimestamp) {
+        filterByCondition(
+                (cursor) -> {
+                    final long lastModified = getCursorLong(cursor, Document.COLUMN_LAST_MODIFIED);
+                    if (rejectBeforeTimestamp > 0 && lastModified < rejectBeforeTimestamp) {
+                        return false;
+                    }
+
+                    // The range is [rejectBeforeTimestamp, rejectAfterTimestamp), making it
+                    // exclusive of the rejectAfterTimestamp. This is because the after threshold
+                    // represents the start of the next time period (e.g. 12 AM today).
+                    return (rejectAfterTimestamp <= 0 || lastModified < rejectAfterTimestamp);
+                });
     }
 
     /** Filter hidden files based on preference. */

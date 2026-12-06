@@ -30,7 +30,8 @@ import com.android.documentsui.picker.TrampolineActivity
 /**
  * Returns the ComponentName for the Photopicker on the device that handles the GET_CONTENT action.
  * Uses the PICK_IMAGES action to get the proper component name then attempts to find the
- * GET_CONTENT handler for that explicit component.
+ * GET_CONTENT handler for that explicit component. Photopicker dynamically disables itself in some
+ * instances.
  */
 fun getPhotopickerGetContentComponentNameForType(
     packageManager: PackageManager,
@@ -76,14 +77,8 @@ fun getPhotopickerGetContentComponentNameForType(
     return photopickerGetContentComponent
 }
 
-/**
- * Private method to check if the supplied ComponentName is enabled or not.
- * Photopicker dynamically disables itself in some instances.
- */
-private fun isComponentEnabled(
-    packageManager: PackageManager,
-    componentName: ComponentName?
-): Boolean {
+/** Checks if the given component is enabled or not. */
+fun isComponentEnabled(packageManager: PackageManager, componentName: ComponentName?): Boolean {
     if (componentName == null) {
         return false
     }

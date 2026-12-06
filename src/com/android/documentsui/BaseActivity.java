@@ -25,11 +25,12 @@ import static com.android.documentsui.flags.Flags.usePeekPreviewRo;
 import static com.android.documentsui.util.FlagUtils.isDesktopUxPhase2FlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isGetInfoDialogEnabled;
 import static com.android.documentsui.util.FlagUtils.isHomeScreenFilesFlagEnabled;
+import static com.android.documentsui.util.FlagUtils.isLaunchSearchFromIntentEnabled;
 import static com.android.documentsui.util.FlagUtils.isSearchV2Enabled;
+import static com.android.documentsui.util.FlagUtils.isUseCustomMenuEnabled;
 import static com.android.documentsui.util.FlagUtils.isUseFileSummaryEnabled;
 import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isUsePeekPreviewFlagEnabled;
-import static com.android.documentsui.util.FlagUtils.isVisualSignalsFlagEnabled;
 import static com.android.documentsui.util.Material3Config.getRes;
 
 import android.content.Context;
@@ -91,8 +92,8 @@ import com.android.documentsui.dirlist.AnimationView;
 import com.android.documentsui.dirlist.AppsRowManager;
 import com.android.documentsui.dirlist.DirectoryFragment;
 import com.android.documentsui.dirlist.SummaryProviderManager;
+import com.android.documentsui.peek.PeekController;
 import com.android.documentsui.peek.PeekViewManager;
-import com.android.documentsui.peek.PeekViewModel;
 import com.android.documentsui.prefs.LocalPreferences;
 import com.android.documentsui.prefs.PreferencesMonitor;
 import com.android.documentsui.queries.CommandInterceptor;
@@ -143,7 +144,7 @@ public abstract class BaseActivity
     protected NavigationViewManager mNavigator;
     protected SortController mSortController;
     protected ConfigStore mConfigStore;
-    protected @Nullable PeekViewManager mPeekViewManager;
+    protected @Nullable PeekController mPeekController;
 
     private final List<EventListener> mEventListeners = new ArrayList<>();
     private final String mTag;
@@ -315,6 +316,9 @@ public abstract class BaseActivity
 
         final Intent intent = getIntent();
 
+        if (isUseMaterial3FlagEnabled()) {
+            addFolderLoadMetricListener();
+        }
         addListenerForLaunchCompletion();
 
         setContentView(mLayoutId);
@@ -605,14 +609,7 @@ public abstract class BaseActivity
         // `isUsePeekPreviewFlagEnabled`.
         if (usePeekPreviewRo()) {
             if (isUsePeekPreviewFlagEnabled()) {
-                ViewModelProvider viewModelProvider = new ViewModelProvider(this);
-                PeekViewModel viewModel = viewModelProvider.get(PeekViewModel.class);
-                mPeekViewManager =
-                        new PeekViewManager(
-                                viewModel,
-                                findViewById(getRes(R.id.peek_overlay)),
-                                getSupportFragmentManager());
-                viewModel.getOverlayActive().observe(this, mPeekViewManager);
+                mPeekController = new PeekViewManager(getSupportFragmentManager());
             }
         }
 
@@ -621,6 +618,10 @@ public abstract class BaseActivity
         updateRecentsSetting();
 
         mCurrentLocale = getResources().getConfiguration().getLocales().get(0);
+    }
+
+    public @Nullable PeekController getPeekController() {
+        return mPeekController;
     }
 
     private NavigationViewManager getNavigationViewManager(
@@ -682,6 +683,22 @@ public abstract class BaseActivity
         mLastSelectedUser = getSelectedUser();
     }
 
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // The activity is removed from the window manager, do defensive check here to avoid the
+        // WindowManager$BadTokenException.
+        if (!isUseMaterial3FlagEnabled()) {
+            Toolbar toolbar = findViewById(R.id.toolbar);
+            if (toolbar != null) {
+                // This will cancel the OpenOverflowRunnable runnable (which is responsible to show
+                // the overflow popup menu) to prevent the popup menu from showing in an invalid
+                // window.
+                toolbar.hideOverflowMenu();
+            }
+        }
+    }
+
     /**
      * @return Whether or not the search view is docked in the toolbar.
      */
@@ -711,6 +728,29 @@ public abstract class BaseActivity
             getMenuInflater().inflate(getRes(R.menu.sub_menu), subMenuView.getMenu());
         }
 
+        // Use custom menu window for the option menu. onPrepareOptionsMenu() is called every time
+        // before the 3-dot menu is shown, setupCustomOverflowMenu() could be called multiple times,
+        // we are doing this to make sure the custom menu is injected for edge scenarios like
+        // window size change.
+        if (isUseCustomMenuEnabled() && (mInjector.menuManager.getPopupMenuController() != null)) {
+            final Toolbar toolbar = findViewById(getRes(R.id.toolbar));
+            // `toolbar.post()` is not sufficient here. For example, when the search is open in the
+            // compact layout, there's no 3-dot menu shown, when we change the screen size to the
+            // medium layout, we couldn't find it and bind our own click listener, the bind needs to
+            // happen after the search is closed, hence onGlobalLayout is needed.
+            toolbar.getViewTreeObserver()
+                    .addOnGlobalLayoutListener(
+                            () -> {
+                                mInjector
+                                        .menuManager
+                                        .getPopupMenuController()
+                                        .injectOverflowMenuToToolbar(
+                                                toolbar,
+                                                this::onOptionsItemSelected,
+                                                () -> onPrepareOptionsMenu(menu));
+                            });
+        }
+
         return showMenu;
     }
 
@@ -728,10 +768,6 @@ public abstract class BaseActivity
             mInjector.menuManager.updateSubMenu(subMenuView.getMenu());
         }
 
-        if (isVisualSignalsFlagEnabled()) {
-            mInjector.menuManager.instantiateJobProgress(menu);
-        }
-
         return true;
     }
 
@@ -741,8 +777,16 @@ public abstract class BaseActivity
             mRootsMonitor.stop();
         }
         mPreferencesMonitor.stop();
+        if (mInjector.getSummaryProviderManager() != null) {
+            mInjector.getSummaryProviderManager().stop();
+            mInjector.setSummaryProviderManager(null);
+        }
         mSortController.destroy();
         mNetworkMonitor.teardown();
+        // To prevent potential popup window leaking.
+        if (isUseCustomMenuEnabled() && mInjector.menuManager.getPopupMenuController() != null) {
+            mInjector.menuManager.getPopupMenuController().dismissActivePopupMenu();
+        }
         DocumentsApplication.invalidateUserManagerState(this);
         super.onDestroy();
     }
@@ -999,6 +1043,8 @@ public abstract class BaseActivity
 
         // If we are skipping root refresh, exit immediately.
         if (skipRootRefresh) {
+            // Update search UI state when skipping full refresh.
+            mSearchManager.update(mState.stack);
             return;
         }
 
@@ -1009,7 +1055,7 @@ public abstract class BaseActivity
         } else {
             mInjector.actionModeController.finishActionMode();
         }
-        mSortController.onViewModeChanged(mState.derivedMode);
+        mSortController.onViewModeChanged(mState.derivedMode, shouldHideTableHeader());
 
         if (!isSearchV2Enabled()) {
             // Clear entire backstack and start in new root
@@ -1057,20 +1103,28 @@ public abstract class BaseActivity
         } else {
             mInjector.actionModeController.finishActionMode();
         }
-        mSortController.onViewModeChanged(mState.derivedMode);
+        mSortController.onViewModeChanged(mState.derivedMode, shouldHideTableHeader());
 
         updateColumnHeaders(shortcut.getRoot());
 
-        mInjector.actions.getDocument(
-                shortcut.getRoot().authority,
-                shortcut.getDocumentId(),
-                shortcut.getRoot().userId,
-                TimeoutTask.DEFAULT_TIMEOUT,
-                doc -> {
-                    // Reset the stack and store the shortcut reference.
-                    mState.stack.changeRoot(shortcut.getRoot());
-                    mState.shortcut = shortcut;
-                    mInjector.actions.openRootDocument(doc);
+        // Build the entire stack so that it starts from the root of the DP rather than just the
+        // shortcut.
+        buildStackToParentShortcutFolder(
+                shortcut,
+                (@Nullable DocumentStack stack) -> {
+                    if (stack != null) {
+                        mInjector.actions.getDocument(
+                                shortcut.getRoot().authority,
+                                shortcut.getDocumentId(),
+                                shortcut.getRoot().userId,
+                                TimeoutTask.DEFAULT_TIMEOUT,
+                                doc -> {
+                                    // Reset the stack and store the shortcut reference.
+                                    mState.stack.reset(stack);
+                                    mState.shortcut = shortcut;
+                                    mInjector.actions.openRootDocument(doc);
+                                });
+                    }
                 });
 
         expandAppBar();
@@ -1138,6 +1192,7 @@ public abstract class BaseActivity
             return true;
         } else if (id == getRes(R.id.option_menu_inspect)) {
             mInjector.actions.showPreview(getCurrentDirectory());
+            return true;
         }
         final boolean showCopyToMoveTo =
                 getResources().getBoolean(R.bool.show_copy_to_move_to_menus);
@@ -1219,7 +1274,18 @@ public abstract class BaseActivity
         // only set the query content in the first launch
         if (mHasQueryContentFromIntent) {
             mHasQueryContentFromIntent = false;
-            mSearchManager.setCurrentSearch(mSearchManager.getQueryContentFromIntent());
+            if (isLaunchSearchFromIntentEnabled()) {
+                // Normally setCurrentRoot() is called when the loader starts, which resets the
+                // search location and last modified option (via setSearchableLocation()). Given we
+                // set these 2 options inside the below initializeSearchFromIntent(), we don't want
+                // setCurrentRoot() to override them. Once we set the current root here, when the
+                // loader starts and try to set root again, it will be skipped because current root
+                // is already set, preventing the search options from being overridden unexpectedly.
+                mSearchManager.setCurrentRoot(mState.stack);
+                mSearchManager.initializeSearchFromIntent();
+            } else {
+                mSearchManager.setCurrentSearch(mSearchManager.getQueryContentFromIntent());
+            }
         }
         refreshCurrentRootAndDirectoryWithoutSearch(anim);
     }
@@ -1264,7 +1330,7 @@ public abstract class BaseActivity
         }
 
         invalidateOptionsMenu();
-        mSortController.onViewModeChanged(mState.derivedMode);
+        mSortController.onViewModeChanged(mState.derivedMode, shouldHideTableHeader());
         mSearchManager.updateChips(getCurrentRoot().derivedMimeTypes);
         mAppsRowManager.updateView(this);
     }
@@ -1342,7 +1408,7 @@ public abstract class BaseActivity
             dir.onViewModeChanged();
         }
 
-        mSortController.onViewModeChanged(mode);
+        mSortController.onViewModeChanged(mode, shouldHideTableHeader());
     }
 
     /**
@@ -1574,6 +1640,13 @@ public abstract class BaseActivity
         return mProviders;
     }
 
+    /**
+     * @return true if the table header (unit bar) should be hidden for the current root.
+     */
+    public boolean shouldHideTableHeader() {
+        return getCurrentRoot().isTrash() && mInjector.getModel().isEmpty();
+    }
+
     @VisibleForTesting
     public void addEventListener(EventListener listener) {
         mEventListeners.add(listener);
@@ -1587,7 +1660,9 @@ public abstract class BaseActivity
     @VisibleForTesting
     public void notifyDirectoryLoaded(Uri uri) {
         updateColumnHeaders(mState.stack.getRoot());
-        for (EventListener listener : mEventListeners) {
+        mSortController.onViewModeChanged(mState.derivedMode, shouldHideTableHeader());
+        // One of the listeners removes itself when called, so we need to iterate over a copy.
+        for (EventListener listener : new ArrayList<>(mEventListeners)) {
             listener.onDirectoryLoaded(uri);
         }
     }
@@ -1607,6 +1682,16 @@ public abstract class BaseActivity
         }
 
         DocumentsApplication.getDragAndDropManager(this).onKeyEvent(event);
+
+        if (isUsePeekPreviewFlagEnabled()
+                && mPeekController != null
+                && mPeekController.dispatchKeyEvent(
+                        event,
+                        mInjector.getModel(),
+                        mInjector.selectionMgr,
+                        mInjector.focusManager)) {
+                    return true;
+                }
 
         return super.dispatchKeyEvent(event);
     }
@@ -1674,6 +1759,30 @@ public abstract class BaseActivity
                 });
             }
         });
+    }
+
+    private void addFolderLoadMetricListener() {
+        addEventListener(
+                new EventListener() {
+                    Uri mCurrentUri = null;
+                    Long mLoadStartTime;
+
+                    @Override
+                    public void onDirectoryNavigated(@Nullable Uri uri) {
+                        mCurrentUri = uri;
+                        mLoadStartTime = new Date().getTime();
+                    }
+
+                    @Override
+                    public void onDirectoryLoaded(@Nullable Uri uri) {
+                        if (uri != null && mCurrentUri == uri) {
+                            Metrics.logFolderLoadEvent(
+                                    (int) (new Date().getTime() - mLoadStartTime),
+                                    mState.stack.getRoot());
+                            mCurrentUri = null;
+                        }
+                    }
+                });
     }
 
     @VisibleForTesting

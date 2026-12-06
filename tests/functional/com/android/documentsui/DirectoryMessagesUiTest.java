@@ -45,7 +45,7 @@ public class DirectoryMessagesUiTest extends ActivityTestJunit4<FilesActivity> {
         if (!features.isRemoteActionsEnabled()) {
             return;
         }
-        bots.directory.openDocument(DemoProvider.DIR_AUTH);
+        bots.navigation.openFolder(DemoProvider.DIR_AUTH, mActivityScenario);
         bots.directory.assertHasMessage(
                 "To view this directory, sign in to " + getTestAppName());
         bots.directory.assertHasMessageButtonText("SIGN IN");
@@ -54,7 +54,7 @@ public class DirectoryMessagesUiTest extends ActivityTestJunit4<FilesActivity> {
     @HugeLongTest
     @Test
     public void testInfoMessage_visible() throws Exception {
-        bots.directory.openDocument(DemoProvider.DIR_INFO);
+        bots.navigation.openFolder(DemoProvider.DIR_INFO, mActivityScenario);
         bots.directory.assertHasMessage(DemoProvider.MSG_INFO);
         bots.directory.assertHasMessageButtonText("OK");
     }
@@ -62,7 +62,7 @@ public class DirectoryMessagesUiTest extends ActivityTestJunit4<FilesActivity> {
     @HugeLongTest
     @Test
     public void testInfoMessage_dismissable() throws Exception {
-        bots.directory.openDocument(DemoProvider.DIR_INFO);
+        bots.navigation.openFolder(DemoProvider.DIR_INFO, mActivityScenario);
         bots.directory.assertHasMessage(true);
         bots.directory.clickMessageButton();
         bots.directory.assertHasMessage(false);
@@ -71,7 +71,7 @@ public class DirectoryMessagesUiTest extends ActivityTestJunit4<FilesActivity> {
     @HugeLongTest
     @Test
     public void testErrorMessage_visible() throws Exception {
-        bots.directory.openDocument(DemoProvider.DIR_ERROR);
+        bots.navigation.openFolder(DemoProvider.DIR_ERROR, mActivityScenario);
         bots.directory.assertHasMessage(DemoProvider.MSG_ERROR);
         bots.directory.assertHasMessageButtonText("OK");
     }
@@ -79,7 +79,7 @@ public class DirectoryMessagesUiTest extends ActivityTestJunit4<FilesActivity> {
     @HugeLongTest
     @Test
     public void testErrorMessage_dismissable() throws Exception {
-        bots.directory.openDocument(DemoProvider.DIR_ERROR);
+        bots.navigation.openFolder(DemoProvider.DIR_ERROR, mActivityScenario);
         bots.directory.assertHasMessage(true);
         bots.directory.clickMessageButton();
         bots.directory.assertHasMessage(false);
@@ -89,7 +89,7 @@ public class DirectoryMessagesUiTest extends ActivityTestJunit4<FilesActivity> {
     @Test
     public void testErrorMessage_supercedesInfoMessage() throws Exception {
         // When both error and info are returned in Directory, only show the error.
-        bots.directory.openDocument(DemoProvider.DIR_ERROR_AND_INFO);
+        bots.navigation.openFolder(DemoProvider.DIR_ERROR_AND_INFO, mActivityScenario);
         bots.directory.assertHasMessage(DemoProvider.MSG_ERROR_AND_INFO);
     }
 

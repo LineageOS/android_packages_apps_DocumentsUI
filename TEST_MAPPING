@@ -55,9 +55,6 @@
   "desktop-postsubmit": [
     {
       "name": "DocumentsUIGoogleTests"
-    },
-    {
-      "name": "DocumentsUIGoogleDesktopFileOpeningTests"
     }
   ]
 }

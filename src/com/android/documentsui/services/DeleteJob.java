@@ -77,14 +77,14 @@ public class DeleteJob extends ResolvedResourcesJob {
 
     @Override
     public Notification getProgressNotification() {
-        mProgressBuilder.setProgress(mResourceUris.getItemCount(), mDocsProcessed, false);
+        Notification.Builder builder = getProgressBuilder();
+        builder.setProgress(mResourceUris.getItemCount(), mDocsProcessed, false);
         String format = service.getString(getRes(R.string.delete_progress));
-        mProgressBuilder.setSubText(
-                String.format(format, mDocsProcessed, mResourceUris.getItemCount()));
+        builder.setSubText(String.format(format, mDocsProcessed, mResourceUris.getItemCount()));
 
-        mProgressBuilder.setContentText(null);
+        builder.setContentText(null);
 
-        return mProgressBuilder.build();
+        return builder.build();
     }
 
     @Override
@@ -109,7 +109,9 @@ public class DeleteJob extends ResolvedResourcesJob {
                 hasFailures(),
                 failedDocs,
                 failedUris,
-                failedPaths);
+                failedPaths,
+                mCreatedSourceUris,
+                mCreatedUris);
     }
 
     @Override

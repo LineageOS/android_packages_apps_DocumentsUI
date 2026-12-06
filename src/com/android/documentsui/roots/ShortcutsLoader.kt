@@ -28,7 +28,7 @@ import com.android.documentsui.base.UserId
 
 class ShortcutsLoader(
     context: Context,
-    private val providers: ProvidersCache,
+    private val providers: ProvidersAccess,
     private val userId: UserId,
 ) : AsyncTaskLoader<MutableCollection<ShortcutInfo>>(context) {
     private var result: MutableCollection<ShortcutInfo>? = null

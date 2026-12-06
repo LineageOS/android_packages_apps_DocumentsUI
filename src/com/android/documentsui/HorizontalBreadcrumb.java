@@ -21,6 +21,8 @@ import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
 import static com.android.documentsui.util.Material3Config.getRes;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.AttributeSet;
 import android.view.GestureDetector;
 import android.view.KeyEvent;
@@ -73,10 +75,16 @@ public final class HorizontalBreadcrumb extends RecyclerView implements Breadcru
         // See AccessibilityClickEventRouter for more details on how we are routing these a11y
         // events.
         setAccessibilityDelegateCompat(
-                new AccessibilityEventRouter(this,
-                        (View child) -> onAccessibilityClick(child), null, state.action));
+                new AccessibilityEventRouter(
+                        this,
+                        (View child) -> onAccessibilityClick(child),
+                        state.action,
+                        /* longClickCallback= */ null,
+                        /* contextClickCallback= */ null));
 
         setLayoutManager(mLayoutManager);
+        setItemAnimator(null);
+        setAdapter(mAdapter);
         addOnItemTouchListener(new ClickListener(getContext(), this::onSingleTapUp));
 
         // When use_material3 flag is ON, the item is focusable but the whole row is not focusable.
@@ -130,7 +138,6 @@ public final class HorizontalBreadcrumb extends RecyclerView implements Breadcru
             }
         } else {
             setVisibility(GONE);
-            setAdapter(null);
         }
         mAdapter.updateLastItemSize();
     }
@@ -263,6 +270,7 @@ public final class HorizontalBreadcrumb extends RecyclerView implements Breadcru
 
             holder.itemView.setOnKeyListener(mClickListener);
             holder.setLast(isLast);
+            holder.updateTooltip();
         }
 
         @Override
@@ -294,13 +302,16 @@ public final class HorizontalBreadcrumb extends RecyclerView implements Breadcru
             implements OnItemTouchListener {
 
         public ClickListener(Context context, Consumer<MotionEvent> listener) {
-            super(context, new SimpleOnGestureListener() {
-                @Override
-                public boolean onSingleTapUp(MotionEvent e) {
-                    listener.accept(e);
-                    return true;
-                }
-            });
+            super(
+                    context,
+                    new SimpleOnGestureListener() {
+                        @Override
+                        public boolean onSingleTapUp(MotionEvent e) {
+                            listener.accept(e);
+                            return true;
+                        }
+                    },
+                    new Handler(Looper.getMainLooper()));
         }
 
         @Override

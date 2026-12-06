@@ -35,12 +35,13 @@ internal class RootsRecyclerViewHandler(private val recyclerView: RecyclerView) 
   private lateinit var baseActivity: BaseActivity
   private var adapter: RecyclerRootsAdapter? = null
 
-  /**
-   * For RecyclerView, the `menuInfo` retrieved from the menu item in the callback
-   * [RootsFragment.onContextItemSelected] is null, so there's no way to get the position from it,
-   * hence declaring a variable here to store the position when right click happens.
-   */
-  private var contextMenuPosition = RecyclerView.NO_POSITION
+    /**
+     * For RecyclerView, the `menuInfo` retrieved from the menu item in the callback
+     * [RootsFragment.onContextItemSelected] is null, so there's no way to get the position from it,
+     * hence declaring a variable here to store the position when right click happens.
+     */
+    private var contextMenuPosition = RecyclerView.NO_POSITION
+    private var onLongClickContextMenuListener: OnLongClickContextMenuListener? = null
 
   override fun setup(activity: BaseActivity) {
     baseActivity = activity
@@ -66,21 +67,32 @@ internal class RootsRecyclerViewHandler(private val recyclerView: RecyclerView) 
     return DragHoverListener.create(listener, recyclerView)
   }
 
-  override fun scrollToFirstVisiblePosition(items: List<Item>, dragListener: OnDragListener?) {
-    // Get the first visible position and offset.
-    val layoutManager = recyclerView.layoutManager as LinearLayoutManager
-    val firstPosition = layoutManager.findFirstVisibleItemPosition()
-    val firstChild = recyclerView.getChildAt(0)
-    val offset = if (firstChild != null) firstChild.top - recyclerView.paddingTop else 0
-    val originalItemCount = getItemCount()
-    adapter = RecyclerRootsAdapter(baseActivity, items as MutableList<Item>, dragListener)
-    recyclerView.adapter = adapter
+    override fun scrollToFirstVisiblePosition(items: List<Item>, dragListener: OnDragListener?) {
+        // Get the first visible position and offset.
+        val layoutManager = recyclerView.layoutManager as LinearLayoutManager
+        val firstPosition = layoutManager.findFirstVisibleItemPosition()
+        val firstChild = recyclerView.getChildAt(0)
+        val offset = if (firstChild != null) firstChild.top - recyclerView.paddingTop else 0
+        val originalItemCount = getItemCount()
+        adapter =
+            RecyclerRootsAdapter(
+                baseActivity,
+                items as MutableList<Item>,
+                dragListener,
+                object : OnLongClickContextMenuListener {
+                    override fun onLongClickContextMenu(item: Item, view: View) {
+                        contextMenuPosition = recyclerView.getChildAdapterPosition(view)
+                        onLongClickContextMenuListener?.onLongClickContextMenu(item, view)
+                    }
+                },
+            )
+        recyclerView.adapter = adapter
 
-    // Recover the position.
-    if (originalItemCount == getItemCount()) {
-      layoutManager.scrollToPositionWithOffset(firstPosition, offset)
+        // Recover the position.
+        if (originalItemCount == getItemCount()) {
+            layoutManager.scrollToPositionWithOffset(firstPosition, offset)
+        }
     }
-  }
 
   override fun resetAdapter() {
     adapter = null
@@ -125,4 +137,8 @@ internal class RootsRecyclerViewHandler(private val recyclerView: RecyclerView) 
     val holder = recyclerView.findViewHolderForAdapterPosition(contextMenuPosition)
     return holder?.itemView
   }
+
+    override fun setOnLongClickContextMenuListener(listener: OnLongClickContextMenuListener) {
+        this.onLongClickContextMenuListener = listener
+    }
 }

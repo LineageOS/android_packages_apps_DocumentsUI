@@ -17,8 +17,10 @@ package com.android.documentsui
 
 import android.os.Parcelable
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.documentsui.base.RootInfo
 import com.android.documentsui.base.SharedMinimal.DEBUG
 import com.android.documentsui.services.JobProgress
 import kotlinx.coroutines.CoroutineScope
@@ -39,13 +41,30 @@ class JobPanelViewModel(scopeOverride: CoroutineScope? = null) : ViewModel() {
         private const val TAG = "JobPanelViewModel"
     }
 
+    /** The various states of "Show in folder" support for a provider. */
+    enum class ShowInFolderState {
+        /** Support status is unknown and has not been checked yet. */
+        UNKNOWN,
+        /** Support status is currently being checked asynchronously. */
+        CHECKING,
+        /** Provider is confirmed to support "Show in folder". */
+        SUPPORTED,
+        /** Provider is confirmed to NOT support "Show in folder". */
+        UNSUPPORTED,
+    }
+
     /**
      * The UI state representation of a single progress item.
      *
      * @property jobProgress The progress shown by this item.
      * @property expanded Whether the UI card for this item is expanded or not.
+     * @property showInFolderState The current "Show in folder" support state.
      */
-    data class ProgressViewModel(val jobProgress: JobProgress, val expanded: Boolean = false)
+    data class ProgressViewModel(
+        val jobProgress: JobProgress,
+        val expanded: Boolean = false,
+        val showInFolderState: ShowInFolderState = ShowInFolderState.UNKNOWN,
+    )
 
     /** The UI state representation of the toolbar progress icon. */
     sealed class MenuIconState {
@@ -68,6 +87,9 @@ class JobPanelViewModel(scopeOverride: CoroutineScope? = null) : ViewModel() {
     private val _currentJobs = LinkedHashMap<String, ProgressViewModel>()
     val currentJobs: Map<String, ProgressViewModel>
         get() = _currentJobs
+
+    /** Cache of "Show in folder" support status for destination authorities. */
+    private val showInFolderSupportCache = mutableMapOf<String, ShowInFolderState>()
 
     /** Tracks jobs that will be auto dismissed. */
     private val pendingRemoves = HashSet<String>()
@@ -123,21 +145,94 @@ class JobPanelViewModel(scopeOverride: CoroutineScope? = null) : ViewModel() {
      * are kept.
      */
     fun updateProgress(progresses: List<JobProgress>) {
-        val seen = hashSetOf<String>()
+        val seenIds = hashSetOf<String>()
         for (jobProgress in progresses) {
             if (DEBUG) Log.d(TAG, "Received $jobProgress")
-            seen.add(jobProgress.id)
-            _currentJobs.merge(jobProgress.id, ProgressViewModel(jobProgress)) { old, new ->
-                ProgressViewModel(new.jobProgress, old.expanded)
+            seenIds.add(jobProgress.id)
+
+            // When a new progress update arrives, we check if we already have a cached "Show in
+            // folder" support result for its destination authority.
+            val authority = jobProgress.destination?.root?.authority
+            val state =
+                (if (authority != null) showInFolderSupportCache[authority] else null)
+                    ?: ShowInFolderState.UNKNOWN
+
+            _currentJobs.merge(
+                jobProgress.id,
+                ProgressViewModel(jobProgress, showInFolderState = state),
+            ) { oldModel, newModel ->
+                val finalState =
+                    if (state != ShowInFolderState.UNKNOWN) state else oldModel.showInFolderState
+                // Preserve the existing expansion state and only update support if we have a fresh
+                // cached result. If the state is still UNKNOWN, we keep the current state (which
+                // might be CHECKING or a previous value).
+                ProgressViewModel(newModel.jobProgress, oldModel.expanded, finalState)
             }
         }
-        _currentJobs.entries.removeAll { (id, model) -> !model.jobProgress.isFinal && id !in seen }
+        _currentJobs.entries.removeAll { (id, model) ->
+            !model.jobProgress.isFinal && id !in seenIds
+        }
 
         dismissibleCount = _currentJobs.count { (_, value) -> value.jobProgress.isFinal }
         _anyDismissible.value = dismissibleCount > 0
 
         _menuIconState.value = getMenuState()
         _jobUpdateEvent.tryEmit(Unit)
+    }
+
+    /**
+     * Checks if there are any active file operations currently targeting the provided root.
+     *
+     * @param root The root to check for activity.
+     * @return True if there are non-finalized jobs targeting this root, false otherwise.
+     */
+    fun isRootBusy(root: RootInfo): Boolean {
+        return currentJobs.values.any { jobViewModel ->
+            val progress = jobViewModel.jobProgress
+
+            // Busy if job is not in final state and equals target
+            !progress.isFinal && root.equals(progress.destination?.root)
+        }
+    }
+
+    /**
+     * Updates the "Show in folder" support state for a given authority and refreshes all active
+     * jobs associated with it. This is typically called after an asynchronous check (e.g.,
+     * LoadDocStackTask) has confirmed whether a provider reliably supports findDocumentPath.
+     */
+    fun setShowInFolderState(authority: String, state: ShowInFolderState) {
+        showInFolderSupportCache[authority] = state
+        var hasStateChanged = false
+
+        // Update all existing job models that match this authority so the UI can react immediately.
+        // We iterate through current jobs to find those belonging to this provider.
+        for (jobId in _currentJobs.keys) {
+            val model = _currentJobs[jobId]!!
+            if (model.jobProgress.destination?.root?.authority == authority) {
+                if (model.showInFolderState != state) {
+                    _currentJobs[jobId] = model.copy(showInFolderState = state)
+                    hasStateChanged = true
+                }
+            }
+        }
+
+        // Notify listener of state change for test synchronization.
+        if (state == ShowInFolderState.CHECKING) {
+            supportCheckListener?.onCheckStarted(authority)
+        } else if (state == ShowInFolderState.SUPPORTED || state == ShowInFolderState.UNSUPPORTED) {
+            supportCheckListener?.onCheckFinished(authority)
+        }
+
+        // Emit an update event if any job models were modified, triggering a UI refresh in the
+        // controller.
+        if (hasStateChanged) {
+            _jobUpdateEvent.tryEmit(Unit)
+        }
+    }
+
+    /** Returns the current "Show in folder" support state for a given authority. */
+    fun getShowInFolderState(authority: String): ShowInFolderState {
+        return showInFolderSupportCache[authority] ?: ShowInFolderState.UNKNOWN
     }
 
     /** Removes a specific progress item from the list managed by this class. */
@@ -164,10 +259,19 @@ class JobPanelViewModel(scopeOverride: CoroutineScope? = null) : ViewModel() {
 
     /** Toggles the expanded state of a specific progress item. */
     fun toggleExpanded(id: String) {
-        _currentJobs.computeIfPresent(id) { _, (jobProgress, expanded) ->
-            ProgressViewModel(jobProgress, !expanded)
+        _currentJobs.computeIfPresent(id) { _, oldModel ->
+            oldModel.copy(expanded = !oldModel.expanded)
         }
 
         _jobUpdateEvent.tryEmit(Unit)
     }
+
+    /** Listener for "Show in folder" support check lifecycle, used for test synchronization. */
+    interface SupportCheckListener {
+        fun onCheckStarted(authority: String)
+
+        fun onCheckFinished(authority: String)
+    }
+
+    @VisibleForTesting var supportCheckListener: SupportCheckListener? = null
 }

@@ -18,9 +18,11 @@ package com.android.documentsui.services;
 
 import static com.android.documentsui.StubProvider.ROOT_0_ID;
 import static com.android.documentsui.StubProvider.ROOT_1_ID;
+import static com.android.documentsui.util.Material3Config.getRes;
 
 import android.content.ContentResolver;
 import android.content.Context;
+import android.icu.text.MessageFormat;
 import android.net.Uri;
 import android.os.RemoteException;
 
@@ -43,7 +45,10 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.runner.RunWith;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 @RunWith(AndroidJUnit4.class)
 public abstract class AbstractJobTest<T extends Job> {
@@ -139,5 +144,12 @@ public abstract class AbstractJobTest<T extends Job> {
                 .build();
         return (T) operation.createJob(
                 mContext, mJobListener, FileOperations.createJobId(), mFeatures);
+    }
+
+    protected String getFailureNotificationTitle(int stringId, int count) {
+        Map<String, Object> formatArgs = new HashMap<>();
+        formatArgs.put("count", count);
+        return new MessageFormat(mContext.getString(getRes(stringId)), Locale.getDefault())
+                .format(formatArgs);
     }
 }

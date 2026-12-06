@@ -53,6 +53,10 @@ abstract class MotionInputHandler<K> extends SimpleOnGestureListener {
     }
 
     final boolean selectItem(@NonNull ItemDetails<K> details) {
+        return selectItem(details, /* forceFocus= */ false);
+    }
+
+    final boolean selectItem(@NonNull ItemDetails<K> details, boolean forceFocus) {
         checkArgument(details != null);
         checkArgument(hasPosition(details));
         checkArgument(hasSelectionKey(details));
@@ -61,9 +65,9 @@ abstract class MotionInputHandler<K> extends SimpleOnGestureListener {
             mSelectionTracker.anchorRange(details.getPosition());
         }
 
-        // we set the focus on this doc so it will be the origin for keyboard events or shift+clicks
-        // if there is only a single item selected, otherwise clear focus
-        if (mSelectionTracker.getSelection().size() == 1) {
+        // We set the focus on this doc so it will be the origin for keyboard events or shift+clicks
+        // if there is only a single item selected or forceFocus=true, otherwise clear focus.
+        if (forceFocus || mSelectionTracker.getSelection().size() == 1) {
             mFocusDelegate.focusItem(details);
         } else {
             mFocusDelegate.clearFocus();

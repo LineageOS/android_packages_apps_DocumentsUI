@@ -60,6 +60,14 @@ public class TestJobListener implements Job.Listener {
         }
     }
 
+    /** Assert that the job finished with no failures. */
+    public void assertSucceeded() {
+        assertFinished();
+        if (finished.hasFailures()) {
+            fail("Job didn't succeed: onFailed was called");
+        }
+    }
+
     public void assertFailed() {
         if (finished == null || !finished.hasFailures()) {
             fail("Job didn't fail: onFailed was never called");

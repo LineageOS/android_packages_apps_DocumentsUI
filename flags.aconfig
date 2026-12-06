@@ -26,6 +26,14 @@ flag {
 }
 
 flag {
+    name: "observe_uri"
+    namespace: "documentsui"
+    description: "Enables observing the notification URI from Cursor extras"
+    bug: "521634160"
+    is_fixed_read_only: true
+}
+
+flag {
     name: "zip_ng_ro"
     namespace: "documentsui"
     description: "Enables the next generation ZIP functionality."
@@ -52,8 +60,8 @@ flag {
 flag {
     name: "use_peek_preview_ro"
     namespace: "documentsui"
-    description: "Enables the Peek previewing capability as a substitute for the Inspector."
-    bug: "411269618"
+    description: "Enables the Peek previewing capability and provides more specific metadata."
+    bug: "537498072"
     is_fixed_read_only: true
 }
 
@@ -161,3 +169,146 @@ flag {
     is_fixed_read_only: true
 }
 
+flag {
+    name: "stop_copy_on_exception"
+    namespace: "documentsui"
+    description: "Enables stopping a copy job immediately upon any exception"
+    bug: "500859561"
+    is_fixed_read_only: true
+}
+
+flag {
+    name: "use_documentsprovider_search_by_document_api"
+    namespace: "documentsui"
+    description: "Enables sub-tree search in roots that support scoping search to the current document"
+    bug: "488948336"
+    is_fixed_read_only: true
+}
+
+flag {
+    name: "documentsprovider_async_sequence_number"
+    namespace: "documentsui"
+    description: "Enables async sequence number support for DocumentsProvider queries in SearchV2."
+    bug: "495129247"
+    is_fixed_read_only: true
+}
+
+flag {
+    name: "use_updated_last_modified_filters"
+    namespace: "documentsui"
+    description: "Enables the use of updated last modified filter options during search"
+    bug: "505936224"
+    is_fixed_read_only: true
+}
+
+flag {
+    name: "update_loading_state_on_null_extras"
+    namespace: "documentsui"
+    description: "Clear the loading state in Model when extras are null to avoid UI hang."
+    bug: "507225703"
+    is_fixed_read_only: true
+}
+
+flag {
+    name: "homescreen_file_operations_contentprovider"
+    namespace: "documentsui"
+    description: "Enable a ContentProvider that allow Launcher to enqueue file operations to move/copy to homescreen."
+    bug: "505162200"
+    is_fixed_read_only: true
+}
+
+flag {
+    name: "continuous_search"
+    namespace: "documentsui"
+    description: "Enables searching without recreating loaders in SearchV2."
+    bug: "514456365"
+    is_fixed_read_only: true
+}
+
+flag {
+    name: "use_continuous_search_only"
+    namespace: "documentsui"
+    description: "Enables continuous search to be the sole provider for search queries."
+    bug: "514456365"
+    is_fixed_read_only: true
+}
+
+flag {
+    name: "in_memory_sorting"
+    namespace: "documentsui"
+    description: "Enables in-memory sorting of cursor results to prevent IPC thrashing."
+    bug: "495129247"
+    is_fixed_read_only: true
+}
+
+flag {
+    name: "use_file_operation_speedometer"
+    namespace: "documentsui"
+    description: "Enables the new Speedometer estimation algorithm for file operations."
+    bug: "493047305"
+    is_fixed_read_only: true
+}
+
+flag {
+    name: "use_custom_menu"
+    namespace: "documentsui"
+    description: "Enables custom menu implementation for precise styling control."
+    bug: "482720734"
+    is_fixed_read_only: true
+}
+
+flag {
+    name: "launch_search_from_intent_ro"
+    namespace: "documentsui"
+    description: "Enables support for launching Everywhere Search in DocumentsUI directly from an incoming BROWSE intent."
+    bug: "397825016"
+    is_fixed_read_only: true
+}
+
+flag {
+    name: "hide_non_search_chips"
+    namespace: "documentsui"
+    description: "Removes the Images / Audio / Videos / Documents file category filters."
+    bug: "515297366"
+    is_fixed_read_only: true
+}
+
+flag {
+    name: "picker_filter_shows_grayed_out"
+    namespace: "documentsui"
+    description: "Picker's filtered-out items are shown (but disabled), not hidden."
+    bug: "525155276"
+    is_fixed_read_only: true
+}
+
+flag {
+    name: "notify_on_safely_ejected"
+    namespace: "documentsui"
+    description: "Notify user that the root has been safely ejected."
+    bug: "522075975"
+    is_fixed_read_only: true
+}
+
+flag {
+    name: "enable_flag_unmountable"
+    namespace: "documentsui"
+    description: "Enable displaying unmountable roots in the sidebar."
+    bug: "522075975"
+    is_fixed_read_only: true
+}
+
+flag {
+    name: "enable_eject_confirmation"
+    namespace: "documentsui"
+    description: "Enable displaying an ejection confirmation dialog to the user."
+    bug: "522075975"
+    is_fixed_read_only: true
+}
+
+flag {
+    name: "enable_drag_and_drop_move_from_recents_and_search"
+    namespace: "documentsui"
+    description: "Enables drag and drop move operations from recents and search"
+    bug: "512325043"
+    is_fixed_read_only: true
+}

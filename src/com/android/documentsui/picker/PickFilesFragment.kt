@@ -24,10 +24,14 @@ import androidx.fragment.app.FragmentManager
 import androidx.recyclerview.selection.SelectionTracker
 import com.android.documentsui.DocsSelectionHelper
 import com.android.documentsui.FocusManager
+import com.android.documentsui.Model
 import com.android.documentsui.R
+import com.android.documentsui.base.MimeTypes
+import com.android.documentsui.base.State
 import com.android.documentsui.base.State.ACTION_GET_CONTENT
 import com.android.documentsui.base.State.ACTION_OPEN
 import com.android.documentsui.base.State.ActionType
+import com.android.documentsui.util.FlagUtils.Companion.isPickerFilterShowsGrayedOutEnabled
 import com.android.documentsui.util.FlagUtils.Companion.isUseMaterial3FlagEnabled
 import com.android.documentsui.util.Material3Config.Companion.getRes
 import com.google.android.material.button.MaterialButton
@@ -50,6 +54,9 @@ class PickFilesFragment : Fragment() {
                 togglePickButton()
             }
         }
+    private var model: Model? = null
+    private var state: State? = null
+
     private var selectionMgr: DocsSelectionHelper? = null
     private val pickListener: View.OnClickListener =
         View.OnClickListener { actionHandler!!.pickSelected() }
@@ -105,15 +112,39 @@ class PickFilesFragment : Fragment() {
         if (!isUseMaterial3FlagEnabled()) {
             return
         }
+        val hasSelection = selectionMgr?.hasSelection() ?: false
+        if (isPickerFilterShowsGrayedOutEnabled()) {
+            pick!!.setEnabled(hasSelection && isSelectionPickable(state))
+            return
+        }
         // The pick button is only available when the user has selected files.
-        pick!!.setEnabled(selectionMgr?.hasSelection() ?: false)
+        pick!!.setEnabled(hasSelection)
+    }
+
+    private fun isSelectionPickable(state: State?): Boolean {
+        if (state == null) {
+            return false
+        }
+
+        val selection = selectionMgr?.getSelection()!!
+        if (!state.allowMultiple && (selection.size() > 1)) {
+            return false
+        }
+
+        for (doc in model?.getDocuments(selection)!!) {
+            if (!MimeTypes.mimeMatches(state.acceptMimes, doc.mimeType)) {
+                return false
+            }
+        }
+
+        return true
     }
 
     companion object {
         private const val TAG: String = "PickFilesFragment"
 
         @JvmStatic
-        fun show(fm: FragmentManager, @ActionType action: Int) {
+        fun show(fm: FragmentManager, model: Model, state: State, @ActionType action: Int) {
             if (action != ACTION_GET_CONTENT && action != ACTION_OPEN) {
                 return
             }
@@ -124,6 +155,8 @@ class PickFilesFragment : Fragment() {
             }
 
             val fragment = PickFilesFragment()
+            fragment.model = model
+            fragment.state = state
             val ft = fm.beginTransaction()
             ft.replace(R.id.container_save, fragment, TAG)
             ft.commitNowAllowingStateLoss()

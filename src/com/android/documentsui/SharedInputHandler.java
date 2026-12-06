@@ -17,6 +17,7 @@ package com.android.documentsui;
 
 import static com.android.documentsui.base.SharedMinimal.DEBUG;
 import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
+import static com.android.documentsui.util.Material3Config.getRes;
 
 import android.app.Activity;
 import android.util.Log;
@@ -31,6 +32,7 @@ import com.android.documentsui.base.Events;
 import com.android.documentsui.base.Features;
 import com.android.documentsui.base.Procedure;
 import com.android.documentsui.dirlist.FocusHandler;
+import com.android.documentsui.util.ViewUtils;
 
 /**
  * Handle common input events.
@@ -40,6 +42,7 @@ public class SharedInputHandler {
     private static final String TAG = "SharedInputHandler";
 
     private final Activity mActivity;
+    private final DragAndDropManager mDragAndDropManager;
     private final FocusHandler mFocusManager;
     private final Procedure mSearchCanceler;
     private final Procedure mDirPopper;
@@ -50,6 +53,7 @@ public class SharedInputHandler {
 
     public SharedInputHandler(
             Activity activity,
+            DragAndDropManager dragAndDropManager,
             FocusHandler focusHandler,
             SelectionTracker<String> selectionMgr,
             Procedure searchCanceler,
@@ -58,6 +62,7 @@ public class SharedInputHandler {
             DrawerController drawer,
             Runnable searchKeyboardShortcutExecutor) {
         mActivity = activity;
+        mDragAndDropManager = dragAndDropManager;
         mFocusManager = focusHandler;
         mSearchCanceler = searchCanceler;
         mSelectionMgr = selectionMgr;
@@ -87,7 +92,7 @@ public class SharedInputHandler {
                 return onBack();
 
             case KeyEvent.KEYCODE_TAB:
-                return onTab();
+                return onTab(event.isShiftPressed());
 
             case KeyEvent.KEYCODE_SEARCH:
                 mSearchKeyboardShortcutExecutor.run();
@@ -107,7 +112,7 @@ public class SharedInputHandler {
         }
     }
 
-    private boolean onTab() {
+    private boolean onTab(boolean isShift) {
         if (!mFeatures.isSystemKeyboardNavigationEnabled()) {
             // Tab toggles focus on the navigation drawer.
             // This should only be called in pre-O devices, since O has built-in keyboard
@@ -117,6 +122,39 @@ public class SharedInputHandler {
             return true;
         }
 
+        if (isUseMaterial3FlagEnabled()) {
+            Window window = (mActivity != null) ? mActivity.getWindow() : null;
+            View view = (window != null) ? window.getCurrentFocus() : null;
+            if (view == null) {
+                return false;
+            }
+            int direction = isShift ? View.FOCUS_BACKWARD : View.FOCUS_FORWARD;
+            if (mFocusManager.hasFocusedItem()) {
+                // When an item is already focused in the directory list (guaranteed by the
+                // `hasFocusedItem()` call), instead of doing the system default tab navigation
+                // (e.g. move the focus to the next item), tab press should move the focus out of
+                // the list. This is because when tabbing into the directory list, the file is both
+                // selected and focused, if the user wants to keep the selected file and tab to
+                // the app bar to do certain file operations (e.g. Delete/Share or the 3-dot menu),
+                // tabbing out of the directory list is the only way to make it possible.
+                // Note: the user can still use arrow up/down to move the selection/focus inside the
+                // directory list (handled by FocusManger.handleKey).
+                return mFocusManager.focusOutOfDirectoryList(direction);
+            } else {
+                // If the next view to be focused is in the directory list, we want to utilize the
+                // existing focusDirectoryList() to handle which item to focus (i.e. will focus on
+                // the last focused item if it exists, other the first visible item).
+                View viewToBeFocused = ViewUtils.customFocusSearch(view, direction);
+                View directoryListView = mActivity.findViewById(getRes(R.id.dir_list));
+                // Here we only check if the view is a direct child of the directory list, which is
+                // based on the fact that no sub views inside the file item is focusable, which is
+                // the case when use_material3 is ON.
+                if (viewToBeFocused != null && viewToBeFocused.getParent() == directoryListView) {
+                    return mFocusManager.focusDirectoryList();
+                }
+            }
+        }
+        // Fallback to the default system tab navigation handling.
         return false;
     }
 
@@ -168,6 +206,9 @@ public class SharedInputHandler {
         }
 
         if (isUseMaterial3FlagEnabled()) {
+            if ((mDragAndDropManager != null) && mDragAndDropManager.cancelDragAndDrop()) {
+                return true;
+            }
             mFocusManager.clearFocus();
         }
 

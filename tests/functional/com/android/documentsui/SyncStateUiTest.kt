@@ -19,16 +19,15 @@ package com.android.documentsui
 import android.content.Intent
 import android.os.Build
 import android.platform.test.annotations.EnableFlags
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root.FLAG_LIMITED_FUNCTIONALITY_WHEN_OFFLINE
-import android.provider.Flags.FLAG_ENABLE_SYNC_STATE
 import androidx.annotation.StringRes
 import androidx.test.core.app.ActivityScenario
 import androidx.test.filters.SdkSuppress
 import com.android.documentsui.filters.HugeLongTest
+import com.android.documentsui.filters.IsolatedShard
 import com.android.documentsui.flags.Flags
 import com.android.documentsui.picker.PickActivity
 import com.android.documentsui.rules.OverrideFlagsRule
@@ -41,10 +40,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runners.Parameterized
 
-@SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-@RequiresFlagsEnabled(FLAG_ENABLE_SYNC_STATE)
+@SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
 @EnableFlags(Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3)
 @HugeLongTest
+@IsolatedShard
 class SyncStateUiTest : ActivityTestJunit4<BaseActivity>() {
     @JvmField @Parameterized.Parameter(0) var isListView: Boolean = false
     @JvmField @Parameterized.Parameter(1) var isInPicker: Boolean = false
@@ -81,6 +80,7 @@ class SyncStateUiTest : ActivityTestJunit4<BaseActivity>() {
 
     override fun launchActivity() {
         val cloudRoot = cloudProviderDocsHelper.getRoot(TestCloudProvider.ROOT_ID)
+        this.initialRoot = cloudRoot
         if (isInPicker) {
             val getContentIntent = Intent(context, PickActivity::class.java)
             getContentIntent.setAction(Intent.ACTION_GET_CONTENT)
@@ -92,7 +92,6 @@ class SyncStateUiTest : ActivityTestJunit4<BaseActivity>() {
             mActivityScenario = ActivityScenario.launchActivityForResult(getContentIntent)
         } else {
             // Launch browser in the TestCloudProvider root.
-            this.initialRoot = cloudRoot
             super.launchActivity()
         }
     }
@@ -132,7 +131,7 @@ class SyncStateUiTest : ActivityTestJunit4<BaseActivity>() {
         setIsOnline(true)
 
         // Open dir1, it should have no files.
-        bots.directory.openDocument(TestCloudProvider.DIR_DISPLAY_NAME)
+        bots.navigation.openFolder(TestCloudProvider.DIR_DISPLAY_NAME, mActivityScenario)
         bots.directory.waitAndAssertPlaceholderMessageText(context!!.getString(R.string.empty))
 
         bots.main.assertOfflineBannerDoesNotExist()
@@ -682,8 +681,8 @@ class SyncStateUiTest : ActivityTestJunit4<BaseActivity>() {
         )
 
         // Navigate out of TestCloudProvider and back in.
-        bots.roots.openRoot(StubProvider.ROOT_1_ID)
-        bots.roots.openRoot(TestCloudProvider.NAME)
+        switchRoot(StubProvider.ROOT_1_ID)
+        switchRoot(TestCloudProvider.NAME)
 
         // The upload icon should still be present.
         bots.directory.assertObjectsEventuallyAppearOnDocument(

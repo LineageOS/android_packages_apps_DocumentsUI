@@ -237,7 +237,6 @@ private fun initializeIdMapping() {
             R.drawable.list_checker to R.drawable.list_checker_m3,
             R.drawable.list_divider to R.drawable.list_divider_m3,
             R.drawable.list_item_background to R.drawable.list_item_background_m3,
-            R.drawable.menu_dropdown_panel to R.drawable.menu_dropdown_panel_m3,
             R.drawable.progress_indeterminate_horizontal_material_trimmed to
                 R.drawable.progress_indeterminate_horizontal_material_trimmed_m3,
             R.drawable.root_item_background to R.drawable.root_item_background_m3,

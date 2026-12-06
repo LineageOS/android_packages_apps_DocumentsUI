@@ -21,10 +21,13 @@ import static com.android.documentsui.base.SharedMinimal.VERBOSE;
 import android.database.AbstractCursor;
 import android.database.ContentObserver;
 import android.database.Cursor;
+import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
 
 import com.android.documentsui.base.UserId;
+
+import java.util.List;
 
 /**
  * Cursor wrapper that adds columns to identify which root a document came from.
@@ -205,5 +208,19 @@ public class RootCursorWrapper extends AbstractCursor {
     @Override
     public void unregisterContentObserver(ContentObserver observer) {
         mCursor.unregisterContentObserver(observer);
+    }
+
+    // Since RootCursorWrapper extends AbstractCursor directly instead of CursorWrapper,
+    // it does not automatically delegate getNotificationUri/s to the underlying mCursor.
+    // We must explicitly delegate them here to ensure the notification URIs set by the
+    // provider are propagated to the client loader.
+    @Override
+    public Uri getNotificationUri() {
+        return mCursor.getNotificationUri();
+    }
+
+    @Override
+    public List<Uri> getNotificationUris() {
+        return mCursor.getNotificationUris();
     }
 }

@@ -17,6 +17,7 @@
 <resources xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="missing_rename_error" msgid="9098952207447981103">"Trebuie să redenumești elementul"</string>
+    <string name="empty_string_rename_error" msgid="2758796092556148316">"Introdu un nume"</string>
     <string name="hidden_file_rename_warning" msgid="5427365657393208836">"Fișiere cu . la începutul numelui sunt ascunse"</string>
     <string name="rename_invalid_character" msgid="5795828095376129943">"Caracter nevalid: "</string>
     <string name="add_folder_name_error" msgid="6014615052491406810">"Trebuie să adaugi un nume de dosar"</string>
@@ -27,8 +28,8 @@
     <string name="summary_consent_title" msgid="649526095415341516"></string>
     <string name="summary_consent_message" msgid="5608129539202973666"></string>
     <string name="summary_consent_ok_button" msgid="7813177426978382632">"Activează"</string>
-    <string name="summary_consent_cancel_button" msgid="2971058893677958570">"Nu mai întreba"</string>
-    <string name="summary_consent_remind_later_button" msgid="1499532238918418225">"Nu acum"</string>
+    <string name="summary_consent_cancel_button" msgid="2040886337024654711">"Nu, mulțumesc"</string>
+    <string name="summary_consent_remind_later_button" msgid="696862535537336103">"Întreabă din nou mai târziu"</string>
     <!-- no translation found for launcher_label (799410258349837668) -->
     <skip />
     <string name="title_open" msgid="3165686459158020921">"Deschide din"</string>
@@ -45,7 +46,7 @@
     <string name="menu_save" msgid="5195367497138965168">"Salvează"</string>
     <string name="menu_share" msgid="4307140947108068356">"Trimite"</string>
     <string name="menu_delete" msgid="1022254131543256626">"Șterge"</string>
-    <string name="menu_permanently_delete" msgid="7144967435018939304">"Șterge definitiv"</string>
+    <string name="menu_permanently_delete" msgid="981952018203371863">"Șterge"</string>
     <string name="menu_move_to_trash" msgid="1809017212900920775">"Mută în Coșul de gunoi"</string>
     <string name="menu_restore_from_trash" msgid="6335501796145576127">"Restabilește"</string>
     <string name="menu_select_all" msgid="7600576812185570403">"Selectează-le pe toate"</string>
@@ -62,6 +63,7 @@
     <string name="menu_browse" msgid="6007716414766674967">"Răsfoiește"</string>
     <string name="menu_rename" msgid="1883113442688817554">"Redenumește"</string>
     <string name="menu_inspect" msgid="7279855349299446224">"Vezi informațiile"</string>
+    <string name="menu_preview" msgid="3341023513495462000">"Previzualizează"</string>
     <string name="menu_show_hidden_files" msgid="5140676344684492769">"Afișează fișierele ascunse"</string>
     <string name="menu_hide_hidden_files" msgid="5654495713350153702">"Nu afișa fișierele ascunse"</string>
     <string name="menu_refresh" msgid="1724946627254685997">"Actualizează"</string>
@@ -149,6 +151,7 @@
     <string name="no_application_dialog_message" msgid="5444094365658346573">"Nu sunt instalate aplicații acceptate. Încearcă să instalezi una din Magazinul Play."</string>
     <string name="no_application_dialog_button" msgid="5317480122655874659">"Caută în Magazinul Play"</string>
     <string name="share_via" msgid="8725082736005677161">"Trimite prin"</string>
+    <string name="homescreen_operations_notification_label" msgid="216955963017815961">"Fișiere pe ecranul de pornire"</string>
     <string name="copy_notification_title" msgid="52256435625098456">"Se copiază fișierele"</string>
     <string name="compress_notification_title" msgid="6830195148113751021">"Se comprimă fișierele"</string>
     <string name="zip_notification_title" msgid="2858653527172763548">"Se arhivează fișierele"</string>
@@ -274,11 +277,14 @@
     <string name="job_progress_panel_title" msgid="1640388840961608168">"Progresul fișierului"</string>
     <string name="job_progress_panel_dismiss_all" msgid="5858398094668912463">"Închide tot"</string>
     <string name="job_progress_item_completed" msgid="3933347715328014840">"Finalizat"</string>
+    <string name="job_progress_item_failed" msgid="9045663083185427837">"Nu a reușit"</string>
     <string name="job_progress_item_canceled" msgid="8915289522101993231">"Anulată"</string>
     <string name="job_progress_item_see_details" msgid="2069387639574541325">"Vezi detaliile"</string>
     <string name="job_progress_item_byte_progress" msgid="5457665342067136443">"<xliff:g id="CURRENTBYTES">%1$s</xliff:g> din <xliff:g id="TOTALBYTES">%2$s</xliff:g>"</string>
     <string name="copy_completed" msgid="3749037014674785400">"Copiat"</string>
+    <string name="copy_completed_with_skipped" msgid="2074747401321923428">"{count,plural, =1{Copierea s-a finalizat cu un fișier omis.}few{Copierea s-a finalizat cu # fișiere omise.}other{Copierea s-a finalizat cu # de fișiere omise.}}"</string>
     <string name="move_completed" msgid="3981250605092729273">"Mutat"</string>
+    <string name="move_completed_with_skipped" msgid="2193540070385616554">"{count,plural, =1{Mutarea s-a finalizat cu un fișier omis.}few{Mutarea s-a finalizat cu # fișiere omise.}other{Mutarea s-a finalizat cu # de fișiere omise.}}"</string>
     <string name="delete_completed" msgid="4149401155614626199">"Șters"</string>
     <string name="compress_completed" msgid="6522047921428919799">"Arhivat"</string>
     <string name="extract_completed" msgid="8824595789915249972">"Extras"</string>
@@ -291,6 +297,16 @@
     <string name="extract_failed" msgid="8372397499452831323">"Nu s-a putut extrage"</string>
     <string name="trash_failed" msgid="4655759218201171408">"Nu s-a mutat în coș"</string>
     <string name="restore_failed" msgid="1967876571708544126">"Nu s-a putut restabili"</string>
+    <string name="pasted_announcement" msgid="4207907416308911424">"Elementele au fost inserate"</string>
+    <string name="moved_announcement" msgid="6288639145039009481">"Elementele au fost mutate"</string>
+    <string name="deleted_announcement" msgid="9223114041456144122">"Elementele au fost șterse"</string>
+    <string name="zipped_announcement" msgid="2927367965988919341">"Elementele au fost arhivate"</string>
+    <string name="extracted_announcement" msgid="2060181752878692274">"Elementele au fost extrase"</string>
+    <string name="paste_failed_announcement" msgid="2596582402385689243">"Elementele nu au fost inserate"</string>
+    <string name="move_failed_announcement" msgid="1492255379875813662">"Nu s-au putut muta elementele"</string>
+    <string name="delete_failed_announcement" msgid="8070812303844415565">"Elementele nu au fost șterse"</string>
+    <string name="zip_failed_announcement" msgid="2489055640343814484">"Elementele nu au fost arhivate"</string>
+    <string name="extract_failed_announcement" msgid="7344310239548781802">"Elementele nu au fost extrase"</string>
     <string name="expand_label" msgid="5683357671239615207">"Extinde"</string>
     <string name="collapse_label" msgid="4530974883269531062">"Restrânge"</string>
     <string name="open_external_dialog_request" msgid="8173558471322861268">"Permiți aplicației <xliff:g id="APPNAME"><b>^1</b></xliff:g> să acceseze directorul <xliff:g id="DIRECTORY"><i>^2</i></xliff:g> de pe <xliff:g id="STORAGE"><i>^3</i></xliff:g>?"</string>
@@ -309,6 +325,7 @@
     <string name="document_long_click_action" msgid="3789836661597702666">"selectează"</string>
     <string name="selected_document_long_click_action" msgid="666372407184527109">"trage"</string>
     <string name="document_long_click_action_picker" msgid="943888101827856784">"selectează mai multe"</string>
+    <string name="document_context_menu_action" msgid="24442745128358262">"Deschide meniul contextual"</string>
     <plurals name="elements_dragged" formatted="false" msgid="5932571296037626279">
       <item quantity="few"><xliff:g id="COUNT_1">%1$d</xliff:g> elemente</item>
       <item quantity="other"><xliff:g id="COUNT_1">%1$d</xliff:g> de elemente</item>
@@ -317,6 +334,10 @@
     <string name="delete_forever_dialog_title" msgid="799779565921010957">"Ștergi definitiv?"</string>
     <string name="delete_forever_confirmation_message" msgid="514849549688443881">"{count,plural, =1{<xliff:g id="NAME">{name}</xliff:g> se va șterge definitiv. Această acțiune nu poate fi anulată.}few{Vor fi șterse definitiv # articole. Această acțiune nu poate fi anulată.}other{Vor fi șterse definitiv # de articole. Această acțiune nu poate fi anulată.}}"</string>
     <string name="delete_forever_from_trash_confirmation_message" msgid="2152471525710826703">"{count,plural, =1{<xliff:g id="NAME">{name}</xliff:g> se va șterge definitiv. Această acțiune nu poate fi anulată.}few{# articole din coșul de gunoi vor fi șterse definitiv. Această acțiune nu poate fi anulată.}other{# de articole din coșul de gunoi vor fi șterse definitiv. Această acțiune nu poate fi anulată.}}"</string>
+    <string name="delete_confirmation_title_non_local_roots" msgid="4495498157364082591">"{count,plural, =1{Ștergi elementul?}few{Ștergi elementele?}other{Ștergi elementele?}}"</string>
+    <string name="delete_confirmation_message_non_local_roots" msgid="2436874284470655082">"{count,plural, =1{<xliff:g id="NAME">{name}</xliff:g> va fi mutat în coșul de gunoi sau șters definitiv, în funcție de locul în care este stocat.}few{# elemente vor fi mutate în coșul de gunoi sau șterse definitiv, în funcție de locul în care sunt stocate.}other{# de elemente vor fi mutate în coșul de gunoi sau șterse definitiv, în funcție de locul în care sunt stocate.}}"</string>
+    <string name="committal_deletion_dialog_action_button" msgid="4629291448726548316">"Șterge definitiv"</string>
+    <string name="non_committal_deletion_dialog_action_button" msgid="7263211436244133340">"Șterge"</string>
     <string name="images_shortcut_label" msgid="2545168016070493574">"Imagini"</string>
     <string name="archive_loading_failed" msgid="7243436722828766996">"Nu se poate deschide arhiva pentru răsfoire. Fișierul ori este corupt, ori are un format neacceptat."</string>
     <string name="name_conflict" msgid="28407269328862986">"Există deja un fișier cu acest nume."</string>
@@ -373,11 +394,15 @@
     <string name="search_bar_clear" msgid="2072000748823434188">"Șterge textul"</string>
     <string name="search_location_root_folder" msgid="4280523560213522303">"Dosar rădăcină"</string>
     <string name="search_location_everywhere" msgid="747799487494833887">"Pretutindeni"</string>
+    <string name="search_location_this_folder" msgid="6458835123175563013">"Acest dosar"</string>
     <string name="search_last_modified_any_time" msgid="6027501367865939696">"Oricând"</string>
     <string name="search_last_modified_1_day" msgid="7775353928859139915">"Azi"</string>
     <string name="search_last_modified_2_days" msgid="7885735119033678756">"Ieri"</string>
-    <string name="search_last_modified_7_days" msgid="7634290601544418836">"Ultima săptămână"</string>
-    <string name="search_last_modified_30_days" msgid="4936787546211708940">"Ultima lună"</string>
+    <string name="search_last_modified_7_days" msgid="2196848438553364656">"Ultimele 7 zile"</string>
+    <string name="search_last_modified_last_week" msgid="4091781619567116170">"Săptămâna trecută"</string>
+    <string name="search_last_modified_30_days" msgid="1908328924623630931">"Ultimele 30 de zile"</string>
+    <string name="search_last_modified_last_month" msgid="2599783690911771529">"Luna trecută"</string>
+    <string name="search_last_modified_this_year" msgid="7255990517864657031">"Anul acesta"</string>
     <string name="search_last_modified_365_days" msgid="7147134152974373466">"Ultimul an"</string>
     <string name="search_file_type_all" msgid="6613664493134355781">"Toate tipurile"</string>
     <string name="delete_search_history" msgid="2202015025607694515">"Șterge istoricul căutărilor <xliff:g id="TEXT">%1$s</xliff:g>"</string>
@@ -392,6 +417,7 @@
     <string name="peek_no_preview" msgid="8717084152736749464">"Nicio previzualizare disponibilă"</string>
     <string name="peek_metadata_header_title" msgid="6196387248590120756">"Detalii"</string>
     <string name="peek_metadata_general_info_title" msgid="5805064715498467299">"Informații generale"</string>
+    <string name="peek_metadata_description" msgid="7421899754020596517">"Descriere"</string>
     <string name="peek_metadata_size" msgid="2377426288276139988">"Dimensiune"</string>
     <string name="peek_metadata_type" msgid="1386923517471758392">"Tip"</string>
     <string name="peek_metadata_date_modified" msgid="5403086549396155362">"Data modificării"</string>
@@ -399,8 +425,16 @@
     <string name="get_info_unknown_file_type" msgid="7976646447316381912">"Necunoscut"</string>
     <string name="a11y_peek_navigation_icon" msgid="6692873662104342476">"Ascunde previzualizarea fișierului"</string>
     <string name="a11y_peek_image_preview" msgid="3917148390186060263">"Previzualizarea imaginii <xliff:g id="FILENAME">%s</xliff:g>"</string>
+    <string name="a11y_peek_pdf_preview" msgid="8053711864075442979">"Previzualizarea PDF-ului pentru <xliff:g id="FILENAME">%s</xliff:g>"</string>
+    <string name="a11y_peek_video_preview" msgid="4432201242281529647">"Previzualizare video pentru <xliff:g id="FILENAME">%s</xliff:g>"</string>
+    <string name="a11y_peek_web_preview" msgid="4170322062848705260">"Previzualizare WebView pentru <xliff:g id="FILENAME">%s</xliff:g>"</string>
+    <string name="a11y_peek_thumbnail_preview" msgid="1886156775171853301">"Previzualizare a miniaturii pentru <xliff:g id="FILENAME">%s</xliff:g>"</string>
+    <string name="a11y_peek_no_preview" msgid="2877599335047126779">"Nu este disponibilă nicio previzualizare pentru <xliff:g id="FILENAME">%s</xliff:g>"</string>
     <string name="a11y_peek_hide_info_button" msgid="918293386310947930">"Ascunde panoul cu informații"</string>
     <string name="a11y_peek_show_info_button" msgid="9028075652389911413">"Afișează panoul de informații"</string>
+    <string name="spacebar_peek_action" msgid="8810914376944019481">"apasă pe bara de spațiu pentru a previzualiza fișierul selectat"</string>
+    <string name="a11y_action_alternative_separator" msgid="1452394899855625908">"sau "</string>
+    <string name="a11y_action_peek" msgid="1105336422573524158">"Previzualizează fișierul"</string>
     <string name="trash_page_empty_title" msgid="7738038596025884023">"Coșul de gunoi este gol"</string>
     <string name="empty_trash_banner_message" msgid="2993707579621525486">"Fișierele aflate în coșul de gunoi de mai mult de 30 de zile se vor șterge automat."</string>
     <string name="empty_trash_banner_button" msgid="1519946484798771236">"Golește coșul de gunoi"</string>
@@ -411,4 +445,13 @@
     <string name="file_open_in_trash_dialog_message" msgid="907046525752260366">"{count,plural, =1{Pentru a accesa acest element, restabilește-l sau trage-l din coșul de gunoi}few{Pentru a accesa aceste elemente, restabilește-le sau trage-le din coșul de gunoi}other{Pentru a accesa aceste elemente, restabilește-le sau trage-le din coșul de gunoi}}"</string>
     <string name="file_open_in_trash_dialog_restore_action_button" msgid="3361861500466913305">"Restabilește"</string>
     <string name="you_are_offline_banner_message" msgid="4188603129472293852">"Momentan ești offline. Unele fișiere și funcții nu sunt disponibile. Conectează-te la internet pentru acces complet."</string>
+    <string name="keyboard_key_enter" msgid="7023277394515935244">"Enter"</string>
+    <string name="keyboard_key_backspace" msgid="7465158587538266635">"Backspace"</string>
+    <string name="dialog_done" msgid="5473319490770279004">"Gata"</string>
+    <string name="storage_unmount_success" msgid="3655361784644479550">"<xliff:g id="NAME">%1$s</xliff:g> este scoasă în siguranță"</string>
+    <string name="storage_unmount_failure" msgid="9058420973958042506">"<xliff:g id="NAME">%1$s</xliff:g> nu a putut fi scoasă în siguranță"</string>
+    <string name="confirm_eject_title" msgid="8230219073325113862">"Scoți dispozitivul de stocare?"</string>
+    <string name="confirm_eject_body" msgid="7827598289578799833">"Dispozitivul este folosit. Scoaterea acestuia poate duce la pierderea datelor."</string>
+    <string name="storage_device_disconnected" msgid="537489103119188771">"Dispozitivul de stocare a fost deconectat"</string>
+    <string name="unmountable_root_summary" msgid="3357638365463568646">"Dispozitivul nu este acceptat"</string>
 </resources>

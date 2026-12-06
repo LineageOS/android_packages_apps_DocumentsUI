@@ -18,10 +18,15 @@ package com.android.documentsui.breadcrumbs
 import android.annotation.SuppressLint
 import android.platform.test.annotations.EnableFlags
 import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.documentsui.R
 import com.android.documentsui.flags.Flags.FLAG_USE_SEARCH_V2_READ_ONLY
+import com.android.documentsui.util.Material3Config.Companion.getRes
 import com.google.common.truth.Truth.assertThat
 import java.util.function.IntConsumer
 import org.junit.Before
@@ -80,5 +85,57 @@ class BreadcrumbViewTest {
         view.setPath(arrayOf("Root", "Folder01", "Folder02"))
         view.clear()
         assertThat(view.performPathItemClick(0)).isFalse()
+    }
+
+    @Test
+    fun testUpdateTooltip_truncated() {
+        view.visibility = View.VISIBLE
+        // Set a narrow width to force truncation
+        val width = 100
+        view.layoutParams = FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT)
+        // Use an extremely long text to ensure it exceeds any reasonable maxWidth
+        val longText = "This is a very long text that should definitely be truncated".repeat(10)
+        view.setPath(arrayOf(longText))
+        // Force layout
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.AT_MOST),
+        )
+        view.layout(0, 0, width, view.measuredHeight)
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        val pathContainer = view.findViewById<LinearLayout>(getRes(R.id.breadcrumb_path_holder))
+        val textView = pathContainer.getChildAt(0) as TextView
+
+        // Force a very small maxWidth to guarantee truncation regardless of device density
+        textView.maxWidth = 10
+        // Re-measure and layout after changing maxWidth
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.AT_MOST),
+        )
+        view.layout(0, 0, width, view.measuredHeight)
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+        assertThat(textView.tooltipText?.toString()).isEqualTo(longText)
+    }
+
+    @Test
+    fun testUpdateTooltip_notTruncated() {
+        view.visibility = View.VISIBLE
+        // Set a wide width to avoid truncation
+        val width = 2000
+        view.layoutParams = FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT)
+        val shortText = "Short"
+        view.setPath(arrayOf(shortText))
+        // Force layout
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.AT_MOST),
+        )
+        view.layout(0, 0, width, view.measuredHeight)
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        val pathContainer = view.findViewById<LinearLayout>(getRes(R.id.breadcrumb_path_holder))
+        val textView = pathContainer.getChildAt(0) as TextView
+        assertThat(textView.tooltipText).isNull()
     }
 }

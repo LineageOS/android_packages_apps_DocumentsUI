@@ -25,7 +25,9 @@ import static com.android.documentsui.base.State.ACTION_OPEN_TREE;
 import static com.android.documentsui.base.State.ACTION_PICK_COPY_DESTINATION;
 import static com.android.documentsui.util.FlagUtils.isDesktopUxPhase2FlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isMovingContentIntoPrivateSpaceEnabled;
+import static com.android.documentsui.util.FlagUtils.isUseCustomMenuEnabled;
 import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
+import static com.android.documentsui.util.FlagUtils.isUsePeekPreviewFlagEnabled;
 import static com.android.documentsui.util.Material3Config.getRes;
 
 import android.Manifest;
@@ -65,6 +67,7 @@ import com.android.documentsui.FocusManager;
 import com.android.documentsui.Injector;
 import com.android.documentsui.MenuManager.DirectoryDetails;
 import com.android.documentsui.Metrics;
+import com.android.documentsui.Model;
 import com.android.documentsui.ProfileTabsController;
 import com.android.documentsui.ProviderExecutor;
 import com.android.documentsui.R;
@@ -103,6 +106,8 @@ public class PickActivity extends BaseActivity implements ActionHandler.Addons {
 
     @VisibleForTesting protected Injector<ActionHandler<PickActivity>> mInjector;
     private SharedInputHandler mSharedInputHandler;
+
+    private Model mModel;
 
     public PickActivity() {
         super(getRes(R.layout.pick_activity), TAG);
@@ -196,6 +201,8 @@ public class PickActivity extends BaseActivity implements ActionHandler.Addons {
         initInjector();
         super.onCreate(icicle);
 
+        mModel = mInjector.getModel();
+
         // The customizations here plus the PickDialogTheme style PickActivity styled as a dialog.
         // * Margins: by default the root view (coordinator_layout) will occupy the whole activity
         //            window, adding additional margins here between the root view and the window
@@ -229,8 +236,10 @@ public class PickActivity extends BaseActivity implements ActionHandler.Addons {
                         mSearchManager,
                         mState,
                         new DirectoryDetails(this),
-                        mInjector.getModel()::getItemCount,
-                        getApplicationContext(),
+                        mModel::getItemCount,
+                        // When use_custom_menu is ON, we need the activity context to make sure
+                        // M3 theme attributes used in the custom menu can be correctly resolved.
+                        isUseCustomMenuEnabled() ? this : getApplicationContext(),
                         features,
                         mInjector,
                         null);
@@ -274,7 +283,7 @@ public class PickActivity extends BaseActivity implements ActionHandler.Addons {
                         ProviderExecutor::forAuthority,
                         mInjector,
                         LastAccessedStorage.create(),
-                        mPeekViewManager,
+                        mPeekController,
                         mInjector.actionModeController,
                         closeSelectionBarRunnable,
                         DocumentsApplication.getClipStore(this));
@@ -289,6 +298,7 @@ public class PickActivity extends BaseActivity implements ActionHandler.Addons {
         mSharedInputHandler =
                 new SharedInputHandler(
                         this,
+                        DocumentsApplication.getDragAndDropManager(this),
                         mInjector.focusManager,
                         mInjector.selectionMgr,
                         mInjector.searchManager::cancelSearch,
@@ -364,7 +374,7 @@ public class PickActivity extends BaseActivity implements ActionHandler.Addons {
             PickDirectoryFragment.show(getSupportFragmentManager());
         } else if (isUseMaterial3FlagEnabled() && (mState.action == ACTION_OPEN
                 || mState.action == ACTION_GET_CONTENT)) {
-            PickFilesFragment.show(getSupportFragmentManager(), mState.action);
+            PickFilesFragment.show(getSupportFragmentManager(), mModel, mState, mState.action);
         } else if (!isUseMaterial3FlagEnabled()) {
             // If PickDirectoryFragment, PickFilesFragment or SaveFragment does not show,
             // Set save container background to transparent for edge to edge nav bar.
@@ -532,9 +542,11 @@ public class PickActivity extends BaseActivity implements ActionHandler.Addons {
             // picking GRID for visual types. We intentionally don't
             // consult a user's saved preferences here since they are
             // set per root (not per root and per mimetype).
-            boolean visualMimes = MimeTypes.mimeMatches(
-                    MimeTypes.VISUAL_MIMES, mState.acceptMimes);
-            mState.derivedMode = visualMimes ? State.MODE_GRID : State.MODE_LIST;
+            if (!isUseMaterial3FlagEnabled()) {
+                boolean visualMimes =
+                        MimeTypes.mimeMatches(MimeTypes.VISUAL_MIMES, mState.acceptMimes);
+                mState.derivedMode = visualMimes ? State.MODE_GRID : State.MODE_LIST;
+            }
         } else {
             // Normal boring directory
             DirectoryFragment.showDirectory(fm, root, cwd, anim);
@@ -581,7 +593,7 @@ public class PickActivity extends BaseActivity implements ActionHandler.Addons {
                 return;
             }
             mInjector.pickResult.setHasCrossProfileUri(!UserId.CURRENT_USER.equals(doc.userId));
-            mInjector.actions.finishPicking(doc.getDocumentUri());
+            mInjector.actions.finishPicking(doc, doc.getDocumentUri());
             mSearchManager.recordHistory();
         } else if (mState.action == ACTION_CREATE) {
             // Replace selected file
@@ -609,7 +621,7 @@ public class PickActivity extends BaseActivity implements ActionHandler.Addons {
                 }
             }
             mInjector.pickResult.setHasCrossProfileUri(hasCrossProfileUri);
-            mInjector.actions.finishPicking(uris);
+            mInjector.actions.finishPicking(null, uris);
             mSearchManager.recordHistory();
         }
     }
@@ -634,6 +646,19 @@ public class PickActivity extends BaseActivity implements ActionHandler.Addons {
     @CallSuper
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (isUsePeekPreviewFlagEnabled()) {
+            if (mPeekController != null && mPeekController.isPeekActive()) {
+                if (mPeekController.onKeyDown(
+                        keyCode,
+                        event,
+                        mInjector.getModel(),
+                        mInjector.selectionMgr,
+                        mInjector.focusManager)) {
+                    return true;
+                }
+            }
+        }
+
         return mSharedInputHandler.onKeyDown(keyCode, event)
                 || super.onKeyDown(keyCode, event);
     }
@@ -648,6 +673,20 @@ public class PickActivity extends BaseActivity implements ActionHandler.Addons {
         }
 
         return super.onKeyShortcut(keyCode, event);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (super.dispatchKeyEvent(event)) {
+            return true;
+        }
+        if (isUseMaterial3FlagEnabled()
+                && event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE
+                && event.getAction() == KeyEvent.ACTION_UP) {
+            finish();
+            return true;
+        }
+        return false;
     }
 
     @Override

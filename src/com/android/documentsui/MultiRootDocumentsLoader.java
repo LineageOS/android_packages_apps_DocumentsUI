@@ -44,6 +44,7 @@ import com.android.documentsui.base.RootInfo;
 import com.android.documentsui.base.State;
 import com.android.documentsui.roots.ProvidersAccess;
 import com.android.documentsui.roots.RootCursorWrapper;
+import com.android.documentsui.util.FlagUtils;
 
 import com.google.common.util.concurrent.AbstractFuture;
 
@@ -127,9 +128,7 @@ public abstract class MultiRootDocumentsLoader extends AsyncTaskLoader<Directory
     public DirectoryResult loadInBackground() {
         Trace.beginSection("documentsui.searchv1.MultiRootDocumentsLoader#loadInBackground");
         try {
-            synchronized (mTasks) {
-                return loadInBackgroundLocked();
-            }
+            return doLoadInBackground();
         } catch (InterruptedException e) {
             Log.w(TAG, "loadInBackground is interrupted: ", e);
             return null;
@@ -142,25 +141,28 @@ public abstract class MultiRootDocumentsLoader extends AsyncTaskLoader<Directory
         mObserver = observer;
     }
 
-    private DirectoryResult loadInBackgroundLocked() throws InterruptedException {
+    private DirectoryResult doLoadInBackground() throws InterruptedException {
         if (mFirstPassLatch == null) {
             // First time through we kick off all the recent tasks, and wait
             // around to see if everyone finishes quickly.
             Map<String, List<RootInfo>> rootsIndex = indexRoots();
 
-            for (Map.Entry<String, List<RootInfo>> rootEntry : rootsIndex.entrySet()) {
-                mTasks.put(rootEntry.getKey(),
-                        getQueryTask(rootEntry.getKey(), rootEntry.getValue()));
-            }
+            synchronized (mTasks) {
+                for (Map.Entry<String, List<RootInfo>> rootEntry : rootsIndex.entrySet()) {
+                    mTasks.put(
+                            rootEntry.getKey(),
+                            getQueryTask(rootEntry.getKey(), rootEntry.getValue()));
+                }
 
-            if (isLoadInBackgroundCanceled()) {
-                // Loader is cancelled (e.g. about to be reset), preempt loading.
-                throw new InterruptedException("Loading is cancelled!");
-            }
+                if (isLoadInBackgroundCanceled()) {
+                    // Loader is cancelled (e.g. about to be reset), preempt loading.
+                    throw new InterruptedException("Loading is cancelled!");
+                }
 
-            mFirstPassLatch = new CountDownLatch(mTasks.size());
-            for (QueryTask task : mTasks.values()) {
-                mExecutors.lookup(task.authority).execute(task);
+                mFirstPassLatch = new CountDownLatch(mTasks.size());
+                for (QueryTask task : mTasks.values()) {
+                    mExecutors.lookup(task.authority).execute(task);
+                }
             }
 
             try {
@@ -176,8 +178,12 @@ public abstract class MultiRootDocumentsLoader extends AsyncTaskLoader<Directory
         // Collect all finished tasks
         boolean allDone = true;
         int totalQuerySize = 0;
-        List<Cursor> cursors = new ArrayList<>(mTasks.size());
-        for (QueryTask task : mTasks.values()) {
+        List<QueryTask> tasks;
+        synchronized (mTasks) {
+            tasks = new ArrayList<>(mTasks.values());
+        }
+        List<Cursor> cursors = new ArrayList<>(tasks.size());
+        for (QueryTask task : tasks) {
             if (isLoadInBackgroundCanceled()) {
                 // Loader is cancelled (e.g. about to be reset), preempt loading.
                 throw new InterruptedException("Loading is cancelled!");
@@ -244,19 +250,19 @@ public abstract class MultiRootDocumentsLoader extends AsyncTaskLoader<Directory
 
         final Cursor sorted;
         if (isDocumentsMovable()) {
-            sorted = mState.sortModel.sortCursor(merged, mFileTypeMap);
+            sorted =
+                    mState.sortModel.sortCursor(
+                            merged, mFileTypeMap, FlagUtils.isInMemorySortingEnabled());
         } else {
             final Cursor notMovableMasked = getMaskCursor(merged);
-            sorted = mState.sortModel.sortCursor(notMovableMasked, mFileTypeMap);
+            sorted =
+                    mState.sortModel.sortCursor(
+                            notMovableMasked, mFileTypeMap, FlagUtils.isInMemorySortingEnabled());
         }
 
         // Tell the UI if this is an in-progress result. When loading is complete, another update is
         // sent with EXTRA_LOADING set to false.
-        Bundle extras = new Bundle();
-        extras.putBoolean(DocumentsContract.EXTRA_LOADING, !allDone);
-        sorted.setExtras(extras);
-
-        result.setCursor(sorted);
+        result.setCursor(new LoadingCursorWrapper(sorted, /* loading= */ !allDone));
 
         return result;
     }
@@ -386,6 +392,27 @@ public abstract class MultiRootDocumentsLoader extends AsyncTaskLoader<Directory
             final int flagIndex = getWrappedCursor().getColumnIndex(Document.COLUMN_FLAGS);
             final int value = super.getInt(index);
             return (index == flagIndex) ? (value & NOT_MOVABLE_MASK) : value;
+        }
+    }
+
+    private static final class LoadingCursorWrapper extends CursorWrapper {
+        final boolean mLoading;
+
+        LoadingCursorWrapper(Cursor cursor, boolean loading) {
+            super(cursor);
+            mLoading = loading;
+        }
+
+        @Override
+        public Bundle getExtras() {
+            Bundle extras = super.getExtras();
+            if (extras == null || extras == Bundle.EMPTY) {
+                extras = new Bundle();
+            } else {
+                extras = new Bundle(extras);
+            }
+            extras.putBoolean(DocumentsContract.EXTRA_LOADING, mLoading);
+            return extras;
         }
     }
 

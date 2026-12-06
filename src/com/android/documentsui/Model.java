@@ -20,6 +20,7 @@ import static com.android.documentsui.base.SharedMinimal.DEBUG;
 import static com.android.documentsui.base.SharedMinimal.VERBOSE;
 import static com.android.documentsui.util.FlagUtils.isSearchV2Enabled;
 import static com.android.documentsui.util.FlagUtils.isSyncStateEnabled;
+import static com.android.documentsui.util.FlagUtils.isUpdateLoadingStateOnNullExtrasEnabled;
 
 import android.app.AuthenticationRequiredException;
 import android.database.Cursor;
@@ -38,6 +39,8 @@ import com.android.documentsui.base.DocumentInfo;
 import com.android.documentsui.base.EventListener;
 import com.android.documentsui.base.Features;
 import com.android.documentsui.base.UserId;
+import com.android.documentsui.sorting.InMemorySortingCursorWrapper;
+import com.android.documentsui.sorting.SortDimension;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -52,7 +55,6 @@ import java.util.function.Predicate;
 /**
  * The data model for the current loaded directory.
  */
-@VisibleForTesting
 public class Model {
 
     private static final String TAG = "Model";
@@ -60,6 +62,9 @@ public class Model {
     public @Nullable String info;
     public @Nullable String error;
     public @Nullable DocumentInfo doc;
+
+    /** Keeps track if the update method has been called. */
+    private boolean mUpdated = false;
 
     private final Features mFeatures;
 
@@ -105,6 +110,11 @@ public class Model {
         }
     }
 
+    private void handleUpdateException(Exception e) {
+        reset(); // Resets this model to avoid access to old cursors.
+        notifyUpdateListeners(e);
+    }
+
     /** Adds a summary update listener. */
     public void addSummaryUpdateListener(SummaryUpdateListener listener) {
         mSummariesUpdate.addSummaryUpdateListener(listener);
@@ -137,11 +147,43 @@ public class Model {
         mIsLoading = false;
         mHasLimitedFunctionalityWhenOffline = false;
         mFileNames.clear();
+        mSyncInProgressModelIds.clear();
         mSummariesUpdate.reset();
+        mUpdated = false;
         notifyUpdateListeners();
     }
 
-    @VisibleForTesting
+    /**
+     * Attempts to re-sort the model in-place if the current cursor is an
+     * InMemorySortingCursorWrapper. This avoids a full reload from the provider.
+     *
+     * @return true if the model was re-sorted in-place, false otherwise.
+     */
+    public boolean reSort(SortDimension dimension) {
+        if (mCursor instanceof InMemorySortingCursorWrapper) {
+            InMemorySortingCursorWrapper wrapper = (InMemorySortingCursorWrapper) mCursor;
+
+            // Perform the in-memory sort.
+            wrapper.reSort(dimension);
+
+            // Update our local mapping state to match the new cursor order.
+            mIds = wrapper.getModelIds();
+            mPositions.clear();
+            for (int i = 0; i < mCursorCount; ++i) {
+                mPositions.put(mIds[i], i);
+            }
+
+            notifyUpdateListeners();
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Updates the model with the given directory result.
+     *
+     * @param result The directory result to update the model with.
+     */
     public void update(DirectoryResult result) {
         assert(result != null);
         if (DEBUG) {
@@ -150,36 +192,49 @@ public class Model {
 
         if (result.exception != null) {
             Log.e(TAG, "Error while loading directory contents", result.exception);
-            reset(); // Resets this model to avoid access to old cursors.
-            notifyUpdateListeners(result.exception);
+            handleUpdateException(result.exception);
             return;
         }
 
         mCursor = result.getCursor();
+        if (mCursor == null) {
+            handleUpdateException(new IllegalStateException("Cursor is null."));
+            return;
+        }
         mCursorCount = mCursor.getCount();
         doc = result.doc;
 
-        if (result.getModelIds() != null && result.getFileNames() != null) {
-            mIds = result.getModelIds();
-            mFileNames.clear();
-            mFileNames.addAll(result.getFileNames());
-
-            // Populate the positions.
-            mPositions.clear();
-            for (int i = 0; i < mCursorCount; ++i) {
-                mPositions.put(mIds[i], i);
-            }
+        final String[] modelIds = result.getModelIds();
+        final Set<String> fileNames = result.getFileNames();
+        if (modelIds == null || fileNames == null) {
+            handleUpdateException(new IllegalStateException("Model IDs or file names are null."));
+            return;
         }
+
+        mIds = modelIds;
+        mFileNames.clear();
+        mFileNames.addAll(fileNames);
+
+        // Populate the positions.
+        mPositions.clear();
+        for (int i = 0; i < mCursorCount; ++i) {
+            mPositions.put(mIds[i], i);
+        }
+
+        // Remember that the model has been updated with result without error.
+        mUpdated = true;
 
         if (isSyncStateEnabled()) {
             mSyncInProgressModelIds.clear();
-            mSyncInProgressModelIds.addAll(result.getSyncInProgressModelIds());
+            if (result.getSyncInProgressModelIds() != null) {
+                mSyncInProgressModelIds.addAll(result.getSyncInProgressModelIds());
+            }
             mHasLimitedFunctionalityWhenOffline = result.getHasLimitedFunctionalityWhenOffline();
         }
 
         final Bundle extras = mCursor.getExtras();
         if (extras == null) {
-            if (isSearchV2Enabled()) {
+            if (isSearchV2Enabled() || isUpdateLoadingStateOnNullExtrasEnabled()) {
                 mIsLoading = false;
             }
         } else {
@@ -319,6 +374,20 @@ public class Model {
      */
     public String[] getModelIds() {
         return mIds;
+    }
+
+    /**
+     * @return Whether this model has been updated with directory result.
+     */
+    public boolean isUpdated() {
+        return mUpdated;
+    }
+
+    /**
+     * @return Whether the model is empty.
+     */
+    public boolean isEmpty() {
+        return mIds.length == 0;
     }
 
     public static class Update {

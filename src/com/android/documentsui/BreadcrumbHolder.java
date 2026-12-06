@@ -22,6 +22,7 @@ import android.view.View;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.annotation.VisibleForTesting;
 import androidx.recyclerview.widget.RecyclerView;
 
 /** Recycler view holding the horizontal breadcrumb. */
@@ -44,5 +45,20 @@ public final class BreadcrumbHolder extends RecyclerView.ViewHolder {
 
     public void setLast(boolean isLast) {
         mLast = isLast;
+    }
+
+    /** Checks if the title is truncated and updates the tooltip accordingly. */
+    public void updateTooltip() {
+        mTitle.post(this::updateTooltipInternal);
+    }
+
+    /** Extracted so it can be called synchronously in tests. */
+    @VisibleForTesting
+    void updateTooltipInternal() {
+        if (mTitle.getLayout() != null && mTitle.getLayout().getEllipsisCount(0) > 0) {
+            mTitle.setTooltipText(mTitle.getText());
+        } else {
+            mTitle.setTooltipText(null);
+        }
     }
 }

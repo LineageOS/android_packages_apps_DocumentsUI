@@ -22,12 +22,13 @@ import android.widget.TextView
 import androidx.appcompat.content.res.AppCompatResources.getDrawable
 import com.android.documentsui.R
 
-class MetadataItemView(context: Context, title: String, layoutType: LayoutType) :
+class MetadataItemView(context: Context, title: String, val layoutType: LayoutType) :
     FrameLayout(context) {
     enum class LayoutType {
+        SINGLE_CARD,
         TOP_CARD,
         MIDDLE_CARD,
-        BOTTOM_CARD
+        BOTTOM_CARD,
     }
 
     init {
@@ -40,6 +41,9 @@ class MetadataItemView(context: Context, title: String, layoutType: LayoutType) 
             }
         background =
             when (layoutType) {
+                LayoutType.SINGLE_CARD ->
+                    getDrawable(context, R.drawable.peek_metadata_item_single_card_background)
+
                 LayoutType.TOP_CARD ->
                     getDrawable(context, R.drawable.peek_metadata_item_top_card_background)
 

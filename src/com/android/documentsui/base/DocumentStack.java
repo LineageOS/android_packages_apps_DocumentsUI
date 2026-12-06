@@ -257,6 +257,14 @@ public class DocumentStack implements Durable, Parcelable {
     }
 
     /**
+     * @return whether the current navigation stack belongs to a local-only root. This will be true
+     *     even when navigating into sub-folders within the root.
+     */
+    public boolean isLocalOnlyRoot() {
+        return mRoot != null && mRoot.isLocalOnly();
+    }
+
+    /**
      * Resets this stack to the given stack. It takes the reference of {@link #mList} and
      * {@link #mRoot} instead of making a copy.
      */

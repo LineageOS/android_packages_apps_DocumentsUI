@@ -36,6 +36,7 @@ import androidx.annotation.VisibleForTesting;
 import com.android.documentsui.R;
 import com.android.documentsui.base.Lookup;
 import com.android.documentsui.sorting.SortDimension.SortDirection;
+import com.android.documentsui.util.FlagUtils;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -121,6 +122,10 @@ public class SortModel implements Parcelable {
 
     public @Nullable SortDimension getDimensionById(int id) {
         return mDimensions.get(id);
+    }
+
+    public @Nullable SortDimension getSortedDimension() {
+        return mSortedDimension;
     }
 
     /**
@@ -218,9 +223,33 @@ public class SortModel implements Parcelable {
         notifyListeners(UPDATE_TYPE_VISIBILITY);
     }
 
+    /**
+     * Sorts the cursor based on the current sorted dimension.
+     *
+     * @param cursor the cursor to sort.
+     * @param fileTypesMap a lookup from file extension to file type.
+     * @return a sorted cursor wrapper or the original cursor if no sorting is needed.
+     */
     public Cursor sortCursor(Cursor cursor, Lookup<String, String> fileTypesMap) {
+        return sortCursor(cursor, fileTypesMap, false);
+    }
+
+    /**
+     * Sorts the cursor based on the current sorted dimension, optionally using in-memory sorting.
+     *
+     * @param cursor the cursor to sort.
+     * @param fileTypesMap a lookup from file extension to file type.
+     * @param canUseInMemory whether in-memory sorting can be used if enabled by flags.
+     * @return a sorted cursor wrapper or the original cursor if no sorting is needed.
+     */
+    public Cursor sortCursor(
+            Cursor cursor, Lookup<String, String> fileTypesMap, boolean canUseInMemory) {
         if (mSortedDimension != null) {
-            return new SortingCursorWrapper(cursor, mSortedDimension, fileTypesMap);
+            if (canUseInMemory && FlagUtils.isInMemorySortingEnabled()) {
+                return new InMemorySortingCursorWrapper(cursor, mSortedDimension, fileTypesMap);
+            } else {
+                return new SortingCursorWrapper(cursor, mSortedDimension, fileTypesMap);
+            }
         } else {
             return cursor;
         }

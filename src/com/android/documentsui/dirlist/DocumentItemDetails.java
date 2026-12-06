@@ -16,6 +16,8 @@
 
 package com.android.documentsui.dirlist;
 
+import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
+
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 
@@ -55,7 +57,10 @@ public final class DocumentItemDetails extends ItemDetails<String> {
 
     @Override
     public int classifySelectionHotspot(MotionEvent e) {
-        if ((e.getMetaState() & KeyEvent.META_CTRL_ON) != 0) {
+        boolean skipBecauseDisabled =
+                !mDocumentHolder.itemView.isEnabled() && isUseMaterial3FlagEnabled();
+
+        if (!skipBecauseDisabled && ((e.getMetaState() & KeyEvent.META_CTRL_ON) != 0)) {
             return ItemDetails.SELECTION_HOTSPOT_INSIDE_TOGGLE_MULTI;
         }
         return mDocumentHolder.classifySelectionHotspot(e);

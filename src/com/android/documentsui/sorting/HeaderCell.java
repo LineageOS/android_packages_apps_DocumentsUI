@@ -113,9 +113,18 @@ public class HeaderCell extends LinearLayout {
 
     private void showArrow(
             ImageView arrow, @AnimatorRes int anim, @StringRes int contentDescriptionId) {
-        arrow.setVisibility(View.VISIBLE);
-
         CharSequence description = getContext().getString(contentDescriptionId);
+
+        // When changing visibility from GONE to VISIBLE, the resulting layout change event
+        // can swallow the contentDescription update in TalkBack. We explicitly announce it
+        // here to avoid this race condition on the initial toggle.
+        // This is not required for subsequent toggling when the arrow visibility is already
+        // VISIBLE. Use if condition to avoid announcing arrow status twice.
+        if (arrow.getVisibility() != View.VISIBLE) {
+            announceForAccessibility(description);
+        }
+
+        arrow.setVisibility(View.VISIBLE);
         arrow.setContentDescription(description);
 
         ObjectAnimator animator =

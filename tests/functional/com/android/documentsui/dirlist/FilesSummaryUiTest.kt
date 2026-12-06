@@ -19,9 +19,9 @@ package com.android.documentsui.dirlist
 import android.net.Uri
 import android.platform.test.annotations.EnableFlags
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.filters.LargeTest
 import com.android.documentsui.ActivityTestJunit4
@@ -29,12 +29,16 @@ import com.android.documentsui.BaseActivity
 import com.android.documentsui.DocumentsProviderHelper
 import com.android.documentsui.R
 import com.android.documentsui.TestSummaryProvider
+import com.android.documentsui.actions.WaitUntilDoesNotExist
 import com.android.documentsui.base.Providers.ROOT_ID_DEVICE
 import com.android.documentsui.base.UserId
 import com.android.documentsui.files.FilesActivity
+import com.android.documentsui.flags.Flags.FLAG_IN_MEMORY_SORTING
 import com.android.documentsui.flags.Flags.FLAG_USE_FILE_SUMMARY
 import com.android.documentsui.flags.Flags.FLAG_USE_MATERIAL3
 import com.android.documentsui.rules.OverrideFlagsRule
+import com.android.documentsui.sorting.SortDimension
+import com.android.documentsui.sorting.SortModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.hamcrest.CoreMatchers.containsString
@@ -46,7 +50,7 @@ import org.junit.Rule
 import org.junit.Test
 
 @LargeTest
-@EnableFlags(FLAG_USE_FILE_SUMMARY, FLAG_USE_MATERIAL3)
+@EnableFlags(FLAG_USE_FILE_SUMMARY, FLAG_IN_MEMORY_SORTING, FLAG_USE_MATERIAL3)
 class FilesSummaryUiTest : ActivityTestJunit4<FilesActivity>() {
     @get:Rule val overrideFlagsRule: OverrideFlagsRule = OverrideFlagsRule()
 
@@ -118,7 +122,7 @@ class FilesSummaryUiTest : ActivityTestJunit4<FilesActivity>() {
     fun testSummaryInGridAndListModes() {
         // Navigate to the Download folder in the primary root.
         switchRoot(primaryRootTitle)
-        bots.directory.openDocument("Download")
+        bots.navigation.openFolder("Download", mActivityScenario)
 
         // Enable the summary column.
         bots.main.clickToolbarOverflowItem(context!!.getString(R.string.option_show_summary_column))
@@ -144,11 +148,43 @@ class FilesSummaryUiTest : ActivityTestJunit4<FilesActivity>() {
         // Make sure summary isn't displayed. Sometimes it's entirely missing from the hierarchy but
         // sometimes it's just invisible because the recycled view holder already had the summary
         // text filled in.
-        onView(allOf(withText(containsString(summary)), isDisplayed())).check(doesNotExist())
+        onView(isRoot())
+            .perform(
+                WaitUntilDoesNotExist(
+                    allOf(withText(containsString(summary)), isDisplayed()),
+                    TIMEOUT,
+                )
+            )
 
         // File List automatically refreshes to display summary.
         summaryProviderManager!!.userSwitchSummaryEnabled()
         runBlocking { summaryProviderManager!!.isEnabledFlow.first { it == true } }
+        bots.directory.assertDocumentSummary(fileName, summary)
+    }
+
+    @Test
+    fun testSummaryIsDisplayedAfterSorting() {
+        // Navigate to the Download folder in the primary root.
+        switchRoot(primaryRootTitle)
+        bots.navigation.openFolder("Download", mActivityScenario)
+
+        // Enable the summary column.
+        bots.main.clickToolbarOverflowItem(context!!.getString(R.string.option_show_summary_column))
+        device!!.waitForIdle()
+        bots.main.assertDialogTitle(consentTitle)
+        bots.main.assertDialogMessage(consentMessage)
+        bots.main.clickDialogOkButton(false)
+
+        // List view.
+        bots.main.switchToListMode()
+        device!!.waitForIdle()
+        bots.directory.assertDocumentSummary(fileName, summary)
+
+        // Perform a sort by Size Ascending
+        bots.sort.sortBy(SortModel.SORT_DIMENSION_ID_SIZE, SortDimension.SORT_DIRECTION_ASCENDING)
+        device!!.waitForIdle()
+
+        // Verify the summary is STILL displayed after the sort operation!
         bots.directory.assertDocumentSummary(fileName, summary)
     }
 }

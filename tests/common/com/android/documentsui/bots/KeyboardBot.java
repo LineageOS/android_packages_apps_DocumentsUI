@@ -22,6 +22,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
 
 import android.annotation.LayoutRes;
 import android.content.Context;
+import android.view.KeyEvent;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 
@@ -50,18 +51,24 @@ public class KeyboardBot extends Bots.BaseBot {
         return inputManager.isAcceptingText();
     }
 
-    public void pressEnter() {
-      //TODO: There seems to be a bug on N/Espresso that makes pressing Enter not work
-      // This is a temporary workaround that somehow works
-      // See b/28399576
-        onView(isAssignableFrom(EditText.class)).perform(pressImeActionButton());
-    }
-
     public void pressKey(int keyCode) {
         mDevice.pressKeyCode(keyCode);
     }
 
+    /** Press the IME action button on the EditText. */
+    public void pressImeActionButtonOnEditText() {
+        // TODO: There seems to be a bug on N/Espresso that makes pressing Enter not work
+        // This is a temporary workaround that somehow works
+        // See b/28399576
+        onView(isAssignableFrom(EditText.class)).perform(pressImeActionButton());
+    }
+
     public void pressKey(int keyCode, int metaState) {
         mDevice.pressKeyCode(keyCode, metaState);
+    }
+
+    /** Performs a delete action by pressing Shift + Forward Delete keys. */
+    public void performDeleteAction() {
+        pressKey(KeyEvent.KEYCODE_FORWARD_DEL, KeyEvent.META_SHIFT_ON);
     }
 }

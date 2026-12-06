@@ -37,13 +37,16 @@ import com.android.documentsui.services.FileOperations;
 
 import kotlin.Triple;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class TestDragAndDropManager implements DragAndDropManager {
 
     public boolean mLastCanDragAndDrop = true;
+    public List<Uri> mInvalidDest = new ArrayList<>();
 
     public final TestEventListener<List<DocumentInfo>> startDragHandler = new TestEventListener<>();
+    public final TestEventListener<DocumentInfo> dragParentHandler = new TestEventListener<>();
     public final TestEventHandler<Triple<Permissions, ClipData, SidebarEntryItemInfo>>
             dropOnRootHandler = new TestEventHandler<>();
     public final TestEventHandler<Triple<Permissions, ClipData, DocumentStack>>
@@ -69,7 +72,9 @@ public class TestDragAndDropManager implements DragAndDropManager {
             boolean canDragAndDrop,
             DocumentsAccess docsAccess) {
         startDragHandler.accept(srcs);
+        dragParentHandler.accept(parent);
         mLastCanDragAndDrop = canDragAndDrop;
+        mInvalidDest = invalidDest;
     }
 
     @Override
@@ -92,6 +97,11 @@ public class TestDragAndDropManager implements DragAndDropManager {
     @Override
     public boolean isDragFromSameApp() {
         return isDragFromSameAppHandler.accept(null);
+    }
+
+    @Override
+    public boolean cancelDragAndDrop() {
+        return false;
     }
 
     @Override

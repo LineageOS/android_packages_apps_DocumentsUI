@@ -37,6 +37,14 @@ public class TestCursor extends MatrixCursor {
     }
 
     @Override
+    public String getString(int column) {
+        if (isClosed()) {
+            throw new IllegalStateException("cursor is closed");
+        }
+        return super.getString(column);
+    }
+
+    @Override
     public void close() {
         if (mCloseLatch != null) {
             try {

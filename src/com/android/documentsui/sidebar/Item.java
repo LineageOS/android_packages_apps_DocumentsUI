@@ -30,6 +30,7 @@ import androidx.annotation.Nullable;
 
 import com.android.documentsui.MenuManager;
 import com.android.documentsui.R;
+import com.android.documentsui.base.State;
 import com.android.documentsui.base.UserId;
 
 /**
@@ -92,6 +93,16 @@ public abstract class Item {
     }
 
     boolean showAppDetails() {
+        return false;
+    }
+
+    /** Returns true if this item supports showing app details on long press. */
+    boolean supportsShowAppDetails(State state) {
+        return false;
+    }
+
+    /** Returns true if this item supports context menu. */
+    public boolean supportsContextMenu() {
         return false;
     }
 

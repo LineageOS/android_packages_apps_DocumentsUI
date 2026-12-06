@@ -125,8 +125,16 @@ public abstract class FileOperation implements Parcelable {
     }
 
     public static class CopyOperation extends FileOperation {
-        private CopyOperation(@OpType int opType, UrisSupplier srcs, DocumentStack destination) {
+        private final @Nullable DocumentStack mHomescreenDestination;
+
+        private CopyOperation(
+                @OpType int opType,
+                UrisSupplier srcs,
+                DocumentStack destination,
+                @Nullable DocumentStack homescreenDestination) {
             super(opType, srcs, destination);
+
+            mHomescreenDestination = homescreenDestination;
         }
 
         @Override
@@ -135,6 +143,7 @@ public abstract class FileOperation implements Parcelable {
 
             builder.append("CopyOperation{");
             super.appendInfoTo(builder);
+            builder.append(", homescreenDestination=").append(mHomescreenDestination);
             builder.append("}");
 
             return builder.toString();
@@ -143,11 +152,25 @@ public abstract class FileOperation implements Parcelable {
         @Override
         CopyJob createJob(Context service, Job.Listener listener, String id, Features features) {
             return new CopyJob(
-                    service, listener, id, getDestination(), getSrc(), getMessenger(), features);
+                    service,
+                    listener,
+                    id,
+                    getDestination(),
+                    mHomescreenDestination,
+                    getSrc(),
+                    getMessenger(),
+                    features);
+        }
+
+        @Override
+        public void writeToParcel(Parcel out, int flag) {
+            super.writeToParcel(out, flag);
+            out.writeParcelable(mHomescreenDestination, flag);
         }
 
         private CopyOperation(Parcel in) {
             super(in);
+            mHomescreenDestination = in.readParcelable(FileOperation.class.getClassLoader());
         }
 
         public static final Parcelable.Creator<CopyOperation> CREATOR =
@@ -249,21 +272,35 @@ public abstract class FileOperation implements Parcelable {
 
     public static class MoveDeleteOperation extends FileOperation {
         private final @Nullable Uri mSrcParent;
+        private final @Nullable DocumentStack mHomescreenDestination;
 
-        private MoveDeleteOperation(@OpType int opType, UrisSupplier srcs,
-                DocumentStack destination, @Nullable Uri srcParent) {
+        private MoveDeleteOperation(
+                @OpType int opType,
+                UrisSupplier srcs,
+                DocumentStack destination,
+                @Nullable Uri srcParent,
+                @Nullable DocumentStack homescreenDestination) {
             super(opType, srcs, destination);
 
             mSrcParent = srcParent;
+            mHomescreenDestination = homescreenDestination;
         }
 
         @Override
         Job createJob(Context service, Job.Listener listener, String id, Features features) {
+            Job job;
             switch(getOpType()) {
                 case OPERATION_MOVE:
                     return new MoveJob(
-                            service, listener, id, getDestination(), getSrc(), mSrcParent,
-                            getMessenger(), features);
+                            service,
+                            listener,
+                            id,
+                            getDestination(),
+                            mHomescreenDestination,
+                            getSrc(),
+                            mSrcParent,
+                            getMessenger(),
+                            features);
                 case OPERATION_DELETE:
                     return new DeleteJobKt(
                             service,
@@ -290,6 +327,7 @@ public abstract class FileOperation implements Parcelable {
 
             builder.append("MoveDeleteOperation{");
             super.appendInfoTo(builder);
+            builder.append(", homescreenDestination=").append(mHomescreenDestination);
             builder.append(", srcParent=").append(mSrcParent);
             builder.append("}");
 
@@ -300,11 +338,13 @@ public abstract class FileOperation implements Parcelable {
         public void writeToParcel(Parcel out, int flag) {
             super.writeToParcel(out, flag);
             out.writeParcelable(mSrcParent, flag);
+            out.writeParcelable(mHomescreenDestination, flag);
         }
 
         private MoveDeleteOperation(Parcel in) {
             super(in);
             mSrcParent = in.readParcelable(null);
+            mHomescreenDestination = in.readParcelable(FileOperation.class.getClassLoader());
         }
 
         public static final Parcelable.Creator<MoveDeleteOperation> CREATOR =
@@ -328,6 +368,7 @@ public abstract class FileOperation implements Parcelable {
         private Uri mSrcParent;
         private UrisSupplier mSrcs;
         private DocumentStack mDestination;
+        private DocumentStack mHomescreenDestination;
 
         public Builder withOpType(@OpType int opType) {
             mOpType = opType;
@@ -349,18 +390,26 @@ public abstract class FileOperation implements Parcelable {
             return this;
         }
 
+        /** Add homescreenDestination used by CopyJob and MoveJob. */
+        public Builder withHomescreenDestination(DocumentStack homescreenDestination) {
+            mHomescreenDestination = homescreenDestination;
+            return this;
+        }
+
         public FileOperation build() {
+            FileOperation op;
             switch (mOpType) {
                 case OPERATION_COPY:
                 case OPERATION_EXTRACT:
-                    return new CopyOperation(mOpType, mSrcs, mDestination);
+                    return new CopyOperation(mOpType, mSrcs, mDestination, mHomescreenDestination);
                 case OPERATION_COMPRESS:
                     return new CompressOperation(mSrcs, mDestination);
                 case OPERATION_TRASH:
                 case OPERATION_RESTORE:
                 case OPERATION_MOVE:
                 case OPERATION_DELETE:
-                    return new MoveDeleteOperation(mOpType, mSrcs, mDestination, mSrcParent);
+                    return new MoveDeleteOperation(
+                            mOpType, mSrcs, mDestination, mSrcParent, mHomescreenDestination);
                 case OPERATION_UNPACK:
                     return new UnpackOperation(mSrcs, mDestination);
                 default:

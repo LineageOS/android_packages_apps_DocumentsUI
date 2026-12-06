@@ -115,23 +115,32 @@ public class GlobalSearchLoaderTest {
     @Test
     public void testNotSearchableRoot_beIgnored() {
         TestProvidersAccess.PICKLES.flags |= DocumentsContract.Root.FLAG_LOCAL_ONLY;
-        assertTrue(mLoader.shouldIgnoreRoot(TestProvidersAccess.PICKLES));
-        TestProvidersAccess.PICKLES.flags &= ~DocumentsContract.Root.FLAG_LOCAL_ONLY;
+        try {
+            assertTrue(mLoader.shouldIgnoreRoot(TestProvidersAccess.PICKLES));
+        } finally {
+            TestProvidersAccess.PICKLES.flags &= ~DocumentsContract.Root.FLAG_LOCAL_ONLY;
+        }
     }
 
     @Test
     public void testNotLocalOnlyRoot_beIgnored() {
         if (isPrivateSpaceEnabled) return;
         TestProvidersAccess.PICKLES.flags |= DocumentsContract.Root.FLAG_SUPPORTS_SEARCH;
-        assertTrue(mLoader.shouldIgnoreRoot(TestProvidersAccess.PICKLES));
-        TestProvidersAccess.PICKLES.flags &= ~DocumentsContract.Root.FLAG_SUPPORTS_SEARCH;
+        try {
+            assertTrue(mLoader.shouldIgnoreRoot(TestProvidersAccess.PICKLES));
+        } finally {
+            TestProvidersAccess.PICKLES.flags &= ~DocumentsContract.Root.FLAG_SUPPORTS_SEARCH;
+        }
     }
 
     @Test
     public void testShowAdvance_storageRoot_beIgnored() {
         TestProvidersAccess.HOME.flags |= DocumentsContract.Root.FLAG_SUPPORTS_SEARCH;
-        assertTrue(mLoader.shouldIgnoreRoot(TestProvidersAccess.HOME));
-        TestProvidersAccess.HOME.flags &= ~(DocumentsContract.Root.FLAG_SUPPORTS_SEARCH);
+        try {
+            assertTrue(mLoader.shouldIgnoreRoot(TestProvidersAccess.HOME));
+        } finally {
+            TestProvidersAccess.HOME.flags &= ~(DocumentsContract.Root.FLAG_SUPPORTS_SEARCH);
+        }
     }
 
     @Test
@@ -159,19 +168,26 @@ public class GlobalSearchLoaderTest {
 
     @Test
     public void testCrossProfileRoot_notInTextSearch_beIgnored() {
-        mEnv.state.supportsCrossProfile = true;
-        mQueryArgs.remove(DocumentsContract.QUERY_ARG_DISPLAY_NAME);
         TestProvidersAccess.DOWNLOADS.userId = TestProvidersAccess.OtherUser.USER_ID;
-        assertThat(mLoader.shouldIgnoreRoot(TestProvidersAccess.DOWNLOADS)).isTrue();
-        TestProvidersAccess.DOWNLOADS.userId = TestProvidersAccess.USER_ID;
+        try {
+            mEnv.state.supportsCrossProfile = true;
+            mQueryArgs.remove(DocumentsContract.QUERY_ARG_DISPLAY_NAME);
+
+            assertThat(mLoader.shouldIgnoreRoot(TestProvidersAccess.DOWNLOADS)).isTrue();
+        } finally {
+            TestProvidersAccess.DOWNLOADS.userId = TestProvidersAccess.USER_ID;
+        }
     }
 
     @Test
     public void testCrossProfileRoot_inTextSearch_beIncluded() {
         mEnv.state.supportsCrossProfile = true;
         TestProvidersAccess.DOWNLOADS.userId = TestProvidersAccess.OtherUser.USER_ID;
-        assertThat(mLoader.shouldIgnoreRoot(TestProvidersAccess.DOWNLOADS)).isFalse();
-        TestProvidersAccess.DOWNLOADS.userId = TestProvidersAccess.USER_ID;
+        try {
+            assertThat(mLoader.shouldIgnoreRoot(TestProvidersAccess.DOWNLOADS)).isFalse();
+        } finally {
+            TestProvidersAccess.DOWNLOADS.userId = TestProvidersAccess.USER_ID;
+        }
     }
 
     @Test
@@ -187,7 +203,7 @@ public class GlobalSearchLoaderTest {
         final Cursor c = result.getCursor();
         assertEquals(1, c.getCount());
 
-        c.moveToNext();
+        assertTrue(c.moveToFirst());
         final String mimeType = c.getString(c.getColumnIndex(Document.COLUMN_MIME_TYPE));
         assertEquals(Document.MIME_TYPE_DIR, mimeType);
     }
@@ -217,7 +233,7 @@ public class GlobalSearchLoaderTest {
         final Cursor c = result.getCursor();
         assertEquals(1, c.getCount());
 
-        c.moveToNext();
+        assertTrue(c.moveToFirst());
         final int flags = c.getInt(c.getColumnIndex(Document.COLUMN_FLAGS));
         assertEquals(0, flags & Document.FLAG_SUPPORTS_DELETE);
         assertEquals(0, flags & Document.FLAG_SUPPORTS_REMOVE);
@@ -226,35 +242,42 @@ public class GlobalSearchLoaderTest {
 
     @Test
     public void testSearchResult_includeDirectory_excludedOtherUsers() {
-        mEnv.state.canShareAcrossProfile = false;
-
         TestProvidersAccess.DOWNLOADS.userId = TestProvidersAccess.USER_ID;
         TestProvidersAccess.PICKLES.userId = TestProvidersAccess.OtherUser.USER_ID;
         TestProvidersAccess.PICKLES.flags |= (DocumentsContract.Root.FLAG_SUPPORTS_SEARCH
                 | DocumentsContract.Root.FLAG_LOCAL_ONLY);
 
-        final DocumentInfo currentUserDoc = mEnv.model.createFile(
-                SEARCH_STRING + "_currentUser.pdf");
-        currentUserDoc.lastModified = System.currentTimeMillis();
-        mEnv.mockProviders.get(TestProvidersAccess.DOWNLOADS.authority)
-                .setNextChildDocumentsReturns(currentUserDoc);
+        try {
+            mEnv.state.canShareAcrossProfile = false;
 
-        final DocumentInfo otherUserDoc = mEnv.model.createFile(SEARCH_STRING + "_otherUser.png");
-        otherUserDoc.lastModified = System.currentTimeMillis();
-        mEnv.mockProviders.get(TestProvidersAccess.PICKLES.authority)
-                .setNextChildDocumentsReturns(otherUserDoc);
+            final DocumentInfo currentUserDoc =
+                    mEnv.model.createFile(SEARCH_STRING + "_currentUser.pdf");
+            currentUserDoc.lastModified = System.currentTimeMillis();
+            mEnv.mockProviders
+                    .get(TestProvidersAccess.DOWNLOADS.authority)
+                    .setNextChildDocumentsReturns(currentUserDoc);
 
-        final DirectoryResult result = mLoader.loadInBackground();
-        final Cursor c = result.getCursor();
+            final DocumentInfo otherUserDoc =
+                    mEnv.model.createFile(SEARCH_STRING + "_otherUser.png");
+            otherUserDoc.lastModified = System.currentTimeMillis();
+            mEnv.mockProviders
+                    .get(TestProvidersAccess.PICKLES.authority)
+                    .setNextChildDocumentsReturns(otherUserDoc);
 
-        assertThat(c.getCount()).isEqualTo(1);
-        c.moveToNext();
-        final String docName = c.getString(c.getColumnIndex(Document.COLUMN_DISPLAY_NAME));
-        assertThat(docName).contains("currentUser");
+            final DirectoryResult result = mLoader.loadInBackground();
+            final Cursor c = result.getCursor();
 
-        TestProvidersAccess.DOWNLOADS.userId = TestProvidersAccess.USER_ID;
-        TestProvidersAccess.PICKLES.userId = TestProvidersAccess.USER_ID;
-        TestProvidersAccess.PICKLES.flags &= ~DocumentsContract.Root.FLAG_SUPPORTS_SEARCH;
+            assertThat(c.getCount()).isEqualTo(1);
+            assertTrue(c.moveToFirst());
+            final String docName = c.getString(c.getColumnIndex(Document.COLUMN_DISPLAY_NAME));
+            assertThat(docName).contains("currentUser");
+        } finally {
+            TestProvidersAccess.DOWNLOADS.userId = TestProvidersAccess.USER_ID;
+            TestProvidersAccess.PICKLES.userId = TestProvidersAccess.USER_ID;
+            TestProvidersAccess.PICKLES.flags &=
+                    ~(DocumentsContract.Root.FLAG_SUPPORTS_SEARCH
+                            | DocumentsContract.Root.FLAG_LOCAL_ONLY);
+        }
     }
 
     @Test
@@ -279,75 +302,84 @@ public class GlobalSearchLoaderTest {
 
         assertEquals(2, c.getCount());
 
-        c.moveToNext();
+        assertTrue(c.moveToFirst());
         String displayName = c.getString(c.getColumnIndex(Document.COLUMN_DISPLAY_NAME));
-        assertTrue(displayName.contains(SEARCH_STRING));
+        assertEquals(displayName, SEARCH_STRING + ".apk");
 
-        c.moveToNext();
+        assertTrue(c.moveToNext());
         displayName = c.getString(c.getColumnIndex(Document.COLUMN_DISPLAY_NAME));
-        assertTrue(displayName.contains(SEARCH_STRING));
+        assertEquals(displayName, SEARCH_STRING + ".pdf");
     }
 
     @Test
     public void testSearchResult_includeDifferentRoot() {
-        final DocumentInfo pdfDoc = mEnv.model.createFile(SEARCH_STRING + ".pdf");
-        pdfDoc.lastModified = System.currentTimeMillis();
+        TestProvidersAccess.PICKLES.flags |=
+                (DocumentsContract.Root.FLAG_SUPPORTS_SEARCH
+                        | DocumentsContract.Root.FLAG_LOCAL_ONLY);
 
-        final DocumentInfo apkDoc = mEnv.model.createFile(SEARCH_STRING + ".apk");
-        apkDoc.lastModified = System.currentTimeMillis();
+        try {
+            final DocumentInfo pdfDoc = mEnv.model.createFile(SEARCH_STRING + ".pdf");
+            pdfDoc.lastModified = System.currentTimeMillis();
 
-        final DocumentInfo testApkDoc = mEnv.model.createFile("test.apk");
-        testApkDoc.lastModified = System.currentTimeMillis();
+            final DocumentInfo apkDoc = mEnv.model.createFile(SEARCH_STRING + ".apk");
+            apkDoc.lastModified = System.currentTimeMillis();
 
-        mEnv.mockProviders.get(TestProvidersAccess.PICKLES.authority)
-                .setNextChildDocumentsReturns(pdfDoc, apkDoc, testApkDoc);
+            final DocumentInfo testApkDoc = mEnv.model.createFile("test.apk");
+            testApkDoc.lastModified = System.currentTimeMillis();
 
-        TestProvidersAccess.PICKLES.flags |= (DocumentsContract.Root.FLAG_SUPPORTS_SEARCH
-                | DocumentsContract.Root.FLAG_LOCAL_ONLY);
+            mEnv.mockProviders
+                    .get(TestProvidersAccess.PICKLES.authority)
+                    .setNextChildDocumentsReturns(pdfDoc, apkDoc, testApkDoc);
 
-        mEnv.state.sortModel.sortByUser(
-                SortModel.SORT_DIMENSION_ID_TITLE, SortDimension.SORT_DIRECTION_ASCENDING);
+            mEnv.state.sortModel.sortByUser(
+                    SortModel.SORT_DIMENSION_ID_TITLE, SortDimension.SORT_DIRECTION_ASCENDING);
 
-        final DirectoryResult result = mLoader.loadInBackground();
-        final Cursor c = result.getCursor();
+            final DirectoryResult result = mLoader.loadInBackground();
+            final Cursor c = result.getCursor();
 
-        assertEquals(3, c.getCount());
-
-        TestProvidersAccess.PICKLES.flags &= ~(DocumentsContract.Root.FLAG_SUPPORTS_SEARCH
-                | DocumentsContract.Root.FLAG_LOCAL_ONLY);
+            assertEquals(3, c.getCount());
+        } finally {
+            TestProvidersAccess.PICKLES.flags &=
+                    ~(DocumentsContract.Root.FLAG_SUPPORTS_SEARCH
+                            | DocumentsContract.Root.FLAG_LOCAL_ONLY);
+        }
     }
 
     @Test
     public void testSearchResult_includeCurrentUserRootOnly() {
-        mEnv.state.canShareAcrossProfile = false;
-        mEnv.state.supportsCrossProfile = true;
-
-        final DocumentInfo pdfDoc = mEnv.model.createFile(SEARCH_STRING + ".pdf");
-        pdfDoc.lastModified = System.currentTimeMillis();
-
-        final DocumentInfo apkDoc = mEnv.model.createFile(SEARCH_STRING + ".apk");
-        apkDoc.lastModified = System.currentTimeMillis();
-
-        final DocumentInfo testApkDoc = mEnv.model.createFile("test.apk");
-        testApkDoc.lastModified = System.currentTimeMillis();
-
-        mEnv.mockProviders.get(TestProvidersAccess.PICKLES.authority)
-                .setNextChildDocumentsReturns(pdfDoc, apkDoc, testApkDoc);
         TestProvidersAccess.PICKLES.userId = TestProvidersAccess.OtherUser.USER_ID;
 
         TestProvidersAccess.PICKLES.flags |= (DocumentsContract.Root.FLAG_SUPPORTS_SEARCH
                 | DocumentsContract.Root.FLAG_LOCAL_ONLY);
-        mEnv.state.sortModel.sortByUser(
-                SortModel.SORT_DIMENSION_ID_TITLE, SortDimension.SORT_DIRECTION_ASCENDING);
+        try {
+            mEnv.state.canShareAcrossProfile = false;
+            mEnv.state.supportsCrossProfile = true;
 
-        final DirectoryResult result = mLoader.loadInBackground();
-        final Cursor c = result.getCursor();
+            final DocumentInfo pdfDoc = mEnv.model.createFile(SEARCH_STRING + ".pdf");
+            pdfDoc.lastModified = System.currentTimeMillis();
 
-        assertEquals(1, c.getCount());
+            final DocumentInfo apkDoc = mEnv.model.createFile(SEARCH_STRING + ".apk");
+            apkDoc.lastModified = System.currentTimeMillis();
 
-        TestProvidersAccess.PICKLES.userId = TestProvidersAccess.USER_ID;
-        TestProvidersAccess.PICKLES.flags &= ~(DocumentsContract.Root.FLAG_SUPPORTS_SEARCH
-                | DocumentsContract.Root.FLAG_LOCAL_ONLY);
+            final DocumentInfo testApkDoc = mEnv.model.createFile("test.apk");
+            testApkDoc.lastModified = System.currentTimeMillis();
+
+            mEnv.mockProviders
+                    .get(TestProvidersAccess.PICKLES.authority)
+                    .setNextChildDocumentsReturns(pdfDoc, apkDoc, testApkDoc);
+            mEnv.state.sortModel.sortByUser(
+                    SortModel.SORT_DIMENSION_ID_TITLE, SortDimension.SORT_DIRECTION_ASCENDING);
+
+            final DirectoryResult result = mLoader.loadInBackground();
+            final Cursor c = result.getCursor();
+
+            assertEquals(1, c.getCount());
+        } finally {
+            TestProvidersAccess.PICKLES.userId = TestProvidersAccess.USER_ID;
+            TestProvidersAccess.PICKLES.flags &=
+                    ~(DocumentsContract.Root.FLAG_SUPPORTS_SEARCH
+                            | DocumentsContract.Root.FLAG_LOCAL_ONLY);
+        }
     }
 
 
@@ -378,44 +410,51 @@ public class GlobalSearchLoaderTest {
         mEnv.state.sortModel.sortByUser(
                 SortModel.SORT_DIMENSION_ID_TITLE, SortDimension.SORT_DIRECTION_ASCENDING);
 
-        final DirectoryResult result = mLoader.loadInBackground();
-        final Cursor c = result.getCursor();
+        try {
+            final DirectoryResult result = mLoader.loadInBackground();
+            final Cursor c = result.getCursor();
 
-        assertEquals(3, c.getCount());
-
-        TestProvidersAccess.PICKLES.userId = TestProvidersAccess.USER_ID;
-        TestProvidersAccess.PICKLES.flags &= ~(DocumentsContract.Root.FLAG_SUPPORTS_SEARCH
-                | DocumentsContract.Root.FLAG_LOCAL_ONLY);
+            assertEquals(3, c.getCount());
+        } finally {
+            TestProvidersAccess.PICKLES.userId = TestProvidersAccess.USER_ID;
+            TestProvidersAccess.PICKLES.flags &=
+                    ~(DocumentsContract.Root.FLAG_SUPPORTS_SEARCH
+                            | DocumentsContract.Root.FLAG_LOCAL_ONLY);
+        }
     }
 
 
     @Test
     public void testSearchResult_emptyCurrentUsersRoot() {
-        mEnv.state.canShareAcrossProfile = false;
-        mEnv.state.supportsCrossProfile = true;
-
-        final DocumentInfo pdfDoc = mEnv.model.createFile(SEARCH_STRING + ".pdf");
-        pdfDoc.lastModified = System.currentTimeMillis();
-
-        mEnv.mockProviders.get(TestProvidersAccess.PICKLES.authority)
-                .setNextChildDocumentsReturns(pdfDoc);
-
         TestProvidersAccess.DOWNLOADS.userId = TestProvidersAccess.OtherUser.USER_ID;
         TestProvidersAccess.PICKLES.userId = TestProvidersAccess.OtherUser.USER_ID;
         TestProvidersAccess.PICKLES.flags |= (DocumentsContract.Root.FLAG_SUPPORTS_SEARCH
                 | DocumentsContract.Root.FLAG_LOCAL_ONLY);
-        mEnv.state.sortModel.sortByUser(
-                SortModel.SORT_DIMENSION_ID_TITLE, SortDimension.SORT_DIRECTION_ASCENDING);
 
-        final DirectoryResult result = mLoader.loadInBackground();
-        assertThat(result.getCursor().getCount()).isEqualTo(0);
-        // We don't expect exception even if all roots are from other users.
-        assertThat(result.exception).isNull();
+        try {
+            mEnv.state.canShareAcrossProfile = false;
+            mEnv.state.supportsCrossProfile = true;
 
+            final DocumentInfo pdfDoc = mEnv.model.createFile(SEARCH_STRING + ".pdf");
+            pdfDoc.lastModified = System.currentTimeMillis();
 
-        TestProvidersAccess.DOWNLOADS.userId = TestProvidersAccess.USER_ID;
-        TestProvidersAccess.PICKLES.userId = TestProvidersAccess.USER_ID;
-        TestProvidersAccess.PICKLES.flags &= ~(DocumentsContract.Root.FLAG_SUPPORTS_SEARCH
-                | DocumentsContract.Root.FLAG_LOCAL_ONLY);
+            mEnv.mockProviders
+                    .get(TestProvidersAccess.PICKLES.authority)
+                    .setNextChildDocumentsReturns(pdfDoc);
+
+            mEnv.state.sortModel.sortByUser(
+                    SortModel.SORT_DIMENSION_ID_TITLE, SortDimension.SORT_DIRECTION_ASCENDING);
+
+            final DirectoryResult result = mLoader.loadInBackground();
+            assertThat(result.getCursor().getCount()).isEqualTo(0);
+            // We don't expect exception even if all roots are from other users.
+            assertThat(result.exception).isNull();
+        } finally {
+            TestProvidersAccess.DOWNLOADS.userId = TestProvidersAccess.USER_ID;
+            TestProvidersAccess.PICKLES.userId = TestProvidersAccess.USER_ID;
+            TestProvidersAccess.PICKLES.flags &=
+                    ~(DocumentsContract.Root.FLAG_SUPPORTS_SEARCH
+                            | DocumentsContract.Root.FLAG_LOCAL_ONLY);
+        }
     }
 }

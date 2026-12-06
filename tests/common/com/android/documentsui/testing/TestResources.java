@@ -30,6 +30,8 @@ import com.android.documentsui.files.QuickViewIntentBuilder;
 
 import org.mockito.Mockito;
 
+import java.util.Locale;
+
 import javax.annotation.Nullable;
 
 /**
@@ -100,8 +102,16 @@ public abstract class TestResources extends Resources {
     @NonNull
     public final String getString(
             @StringRes int id, Object... formatArgs) throws NotFoundException {
+        return this.getString(Locale.US, id, formatArgs);
+    }
+
+    @NonNull
+    public final String getString(Locale locale, @StringRes int id, Object... formatArgs)
+            throws NotFoundException {
         final String raw = getString(id);
-        return String.format(raw, formatArgs);
+        return locale == null
+                ? String.format(raw, formatArgs)
+                : String.format(locale, raw, formatArgs);
     }
 
     @Override

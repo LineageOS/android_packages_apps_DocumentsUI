@@ -16,6 +16,7 @@
 
 <FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/item_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
@@ -24,91 +25,86 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         style="@style/BannerStyle"
+        app:cardBackgroundColor="?attr/colorSurfaceContainer"
+        app:cardElevation="0dp"
+        app:strokeWidth="0dp"
         android:duplicateParentState="true">
 
         <LinearLayout
-            android:layout_height="wrap_content"
             android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:paddingVertical="@dimen/banner_content_padding_vertical"
             android:paddingStart="@dimen/banner_content_padding_start"
             android:paddingEnd="@dimen/banner_content_padding_end"
-            android:orientation="vertical">
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <ImageView
+                android:contentDescription="@null"
+                android:id="@+id/message_icon"
+                android:layout_width="@dimen/banner_message_icon_size"
+                android:layout_height="@dimen/banner_message_icon_size"
+                android:layout_marginEnd="@dimen/banner_message_icon_padding_end"
+                android:layout_gravity="center_vertical"
+                android:scaleType="fitCenter"/>
 
             <LinearLayout
-                android:animateLayoutChanges="true"
                 android:id="@+id/message_container"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_width="match_parent"
-                android:minHeight="60dp"
-                android:gravity="center_vertical"
-                android:orientation="vertical">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_vertical">
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/message_title"
+                    android:layout_height="wrap_content"
+                    android:layout_width="match_parent"
+                    android:textAppearance="@style/BannerTitleText"/>
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/message_subtitle"
+                    android:layout_height="wrap_content"
+                    android:layout_width="match_parent"
+                    android:selectAllOnFocus="true"
+                    android:textAppearance="@style/BannerSubtitleText"/>
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/message_textview"
+                    android:layout_height="wrap_content"
+                    android:layout_width="match_parent"
+                    android:selectAllOnFocus="true"
+                    android:textAppearance="@style/BannerMessageText"/>
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/banner_action_container_margin_start"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
                 <LinearLayout
-                    android:layout_width="match_parent"
+                    android:id="@+id/action_view"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal">
 
-                    <ImageView
-                        android:contentDescription="@null"
-                        android:id="@+id/message_icon"
-                        android:layout_height="@dimen/banner_message_icon_size"
-                        android:layout_width="@dimen/banner_message_icon_size"
-                        android:layout_marginEnd="@dimen/banner_message_icon_padding_end"
-                        android:layout_gravity="center"
-                        android:scaleType="fitCenter"/>
-
-                    <LinearLayout
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/action_button"
                         android:layout_height="wrap_content"
-                        android:layout_width="match_parent"
-                        android:minHeight="48dp"
-                        android:gravity="center_vertical"
-                        android:orientation="vertical">
+                        android:layout_width="wrap_content"
+                        android:layout_marginEnd="@dimen/banner_action_button_padding_end"
+                        style="@style/DialogTextButtonM3"/>
 
-                        <com.google.android.material.textview.MaterialTextView
-                            android:id="@+id/message_title"
-                            android:layout_height="wrap_content"
-                            android:layout_width="wrap_content"
-                            android:textAppearance="@style/BannerTitleText"/>
-
-                        <com.google.android.material.textview.MaterialTextView
-                            android:id="@+id/message_subtitle"
-                            android:layout_height="wrap_content"
-                            android:layout_width="wrap_content"
-                            android:selectAllOnFocus="true"
-                            android:textAppearance="@style/BannerSubtitleText"/>
-
-                        <com.google.android.material.textview.MaterialTextView
-                            android:id="@+id/message_textview"
-                            android:layout_height="wrap_content"
-                            android:layout_width="wrap_content"
-                            android:selectAllOnFocus="true"
-                            android:textAppearance="@style/BannerMessageText"/>
-
-                    </LinearLayout>
                 </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/dismiss_button"
                     android:layout_height="wrap_content"
                     android:layout_width="wrap_content"
-                    android:layout_gravity="end"
                     android:text="@android:string/ok"
-                    style="@style/DialogTextButtonM3"/>
-
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/action_view"
-                android:layout_height="wrap_content"
-                android:layout_width="match_parent"
-                android:orientation="vertical">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/action_button"
-                    android:layout_height="wrap_content"
-                    android:layout_width="wrap_content"
-                    android:layout_marginEnd="@dimen/banner_action_button_padding_end"
-                    android:layout_gravity="end"
                     style="@style/DialogTextButtonM3"/>
 
             </LinearLayout>
@@ -117,3 +113,4 @@
 
     </com.google.android.material.card.MaterialCardView>
 </FrameLayout>
+

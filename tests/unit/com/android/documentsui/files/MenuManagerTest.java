@@ -16,20 +16,17 @@
 
 package com.android.documentsui.files;
 
-import static android.provider.Flags.FLAG_ENABLE_DOCUMENTS_TRASH_API;
-import static android.provider.Flags.FLAG_ENABLE_SYNC_STATE;
-
 import static com.android.documentsui.flags.Flags.FLAG_USE_FILE_SUMMARY;
 import static com.android.documentsui.util.FlagUtils.isDesktopFileHandlingFlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isDesktopUxPhase2FlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isHomeScreenFilesFlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
+import static com.android.documentsui.util.FlagUtils.isUsePeekPreviewFlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isVisualSignalsFlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isZipNgFlagEnabled;
 import static com.android.documentsui.util.Material3Config.getRes;
-import static kotlinx.coroutines.test.TestCoroutineDispatchersKt.StandardTestDispatcher;
 
-import static android.os.Process.myUid;
+import static kotlinx.coroutines.test.TestCoroutineDispatchersKt.StandardTestDispatcher;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -38,7 +35,6 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
@@ -47,19 +43,14 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
 import android.annotation.SuppressLint;
-import android.content.BroadcastReceiver;
-import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.pm.ActivityInfo;
 import android.content.pm.LauncherApps;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Handler;
 import android.os.Process;
 import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DocumentsContract.Document;
@@ -69,7 +60,6 @@ import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.testing.TestLifecycleOwner;
 import androidx.recyclerview.selection.SelectionTracker;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.filters.SmallTest;
 
@@ -87,6 +77,8 @@ import com.android.documentsui.dirlist.SummaryProviderManager;
 import com.android.documentsui.dirlist.SummaryProviderState;
 import com.android.documentsui.dirlist.TestData;
 import com.android.documentsui.flags.Flags;
+import com.android.documentsui.rules.InstantTaskExecutorRule;
+import com.android.documentsui.rules.MainDispatcherRule;
 import com.android.documentsui.rules.OverrideFlagsRule;
 import com.android.documentsui.testing.TestActionHandler;
 import com.android.documentsui.testing.TestDirectoryDetails;
@@ -101,26 +93,22 @@ import com.android.documentsui.testing.TestResources;
 import com.android.documentsui.testing.TestSearchViewManager;
 import com.android.documentsui.testing.TestSelectionDetails;
 
-import com.android.documentsui.rules.InstantTaskExecutorRule;
-import com.android.documentsui.rules.MainDispatcherRule;
-
 import kotlinx.coroutines.CoroutineScopeKt;
 import kotlinx.coroutines.Dispatchers;
 import kotlinx.coroutines.test.TestCoroutineScheduler;
 import kotlinx.coroutines.test.TestDispatcher;
 
-import org.mockito.InOrder;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mockito;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.Mockito;
 
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.List;
 
 @RunWith(AndroidJUnit4.class)
 @SmallTest
@@ -367,9 +355,13 @@ public final class MenuManagerTest {
         mApprovedDocHandlers =
                 new ApprovedDocHandlers(
                         activity.getApplicationContext(), activity.injector, testDispatcher);
-        mApprovedDocMenuController = new ApprovedDocMenuController(
-                CoroutineScopeKt.CoroutineScope(testDispatcher),
-                mApprovedDocHandlers, activity.injector, testDispatcher);
+        mApprovedDocMenuController =
+                new ApprovedDocMenuController(
+                        CoroutineScopeKt.CoroutineScope(testDispatcher),
+                        mApprovedDocHandlers,
+                        activity.injector,
+                        activity,
+                        testDispatcher);
 
         mSummaryProviderManager =
                 spy(
@@ -566,8 +558,7 @@ public final class MenuManagerTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ZIP_NG_RO})
     public void testActionMenu_containsDocumentsWithUnavailableContent() {
         selectionDetails.containsDocumentsWithUnavailableContent = true;
@@ -619,8 +610,7 @@ public final class MenuManagerTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API, FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({
         Flags.FLAG_CLOUD_FEATURES,
         Flags.FLAG_USE_MATERIAL3,
@@ -640,8 +630,7 @@ public final class MenuManagerTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_ZIP_NG_RO, Flags.FLAG_USE_MATERIAL3})
     @DisableFlags({Flags.FLAG_CLOUD_FEATURES})
     public void testActionMenu_containsDocumentsWithUnavailableContent_cloudFeaturesDisabled() {
@@ -980,6 +969,46 @@ public final class MenuManagerTest {
     }
 
     @Test
+    public void testActionMenu_Inspector_assertTitle() {
+        features.inspector = true;
+        selectionDetails.size = 1;
+        mgr.updateActionMenu(testMenu, selectionDetails);
+
+        if (isUsePeekPreviewFlagEnabled()) {
+            actionModeInspector.assertTitle(getRes(R.string.menu_preview));
+        } else {
+            actionModeInspector.assertTitle(getRes(R.string.menu_inspect));
+        }
+    }
+
+    @Test
+    public void testOptionMenu_Inspector_assertTitle() {
+        features.inspector = true;
+        dirDetails.canInspectDirectory = true;
+        mgr.updateOptionMenu(testMenu);
+
+        if (isUsePeekPreviewFlagEnabled()) {
+            optionInspector.assertTitle(getRes(R.string.menu_preview));
+        } else {
+            optionInspector.assertTitle(getRes(R.string.menu_inspect));
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_USE_MATERIAL3)
+    public void testContextMenu_Inspector_assertTitle() {
+        features.inspector = true;
+        selectionDetails.size = 1;
+        mgr.updateContextMenu(testMenu, selectionDetails);
+
+        if (isUsePeekPreviewFlagEnabled()) {
+            dirInspect.assertTitle(getRes(R.string.menu_preview));
+        } else {
+            dirInspect.assertTitle(getRes(R.string.menu_inspect));
+        }
+    }
+
+    @Test
     @DisableFlags(Flags.FLAG_USE_MATERIAL3)
     public void testActionMenu_CanDeselectAll() {
         selectionDetails.size = 1;
@@ -1183,6 +1212,43 @@ public final class MenuManagerTest {
     }
 
     @Test
+    @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
+    public void testOptionMenu_ModePicker_HiddenInEmptyTrash() {
+        state.stack.changeRoot(TestProvidersAccess.TRASH_ROOT);
+        mFilesCount = 0;
+        mgr.updateOptionMenu(testMenu);
+
+        subOptionGrid.assertDisabledAndInvisible();
+        subOptionList.assertDisabledAndInvisible();
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
+    public void testOptionMenu_ModePicker_VisibleInNonEmptyTrash() {
+        state.stack.changeRoot(TestProvidersAccess.TRASH_ROOT);
+        mFilesCount = 1;
+        state.derivedMode = State.MODE_LIST;
+        mgr.updateOptionMenu(testMenu);
+
+        subOptionGrid.assertEnabledAndVisible();
+        subOptionList.assertDisabledAndInvisible();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_USE_MATERIAL3)
+    public void testOptionMenu_ModePicker_VisibleInEmptyNonTrash() {
+        state.stack.changeRoot(TestProvidersAccess.DOWNLOADS);
+        mFilesCount = 0;
+        state.derivedMode = State.MODE_LIST;
+        mgr.updateOptionMenu(testMenu);
+
+        subOptionGrid.assertEnabledAndVisible();
+        subOptionList.assertDisabledAndInvisible();
+    }
+
+    @Test
     public void testInflateContextMenu_Files() {
         TestMenuInflater inflater = new TestMenuInflater();
 
@@ -1318,8 +1384,7 @@ public final class MenuManagerTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testContextMenu_containsDocumentsWithUnavailableContent() {
         selectionDetails.containsDocumentsWithUnavailableContent = true;
@@ -1350,8 +1415,7 @@ public final class MenuManagerTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API, FLAG_ENABLE_DOCUMENTS_TRASH_API})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({
         Flags.FLAG_CLOUD_FEATURES,
         Flags.FLAG_USE_MATERIAL3,
@@ -1371,8 +1435,7 @@ public final class MenuManagerTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @DisableFlags({Flags.FLAG_CLOUD_FEATURES})
     public void testContextMenu_containsDocumentsWithUnavailableContent_cloudFeaturesDisabled() {
         selectionDetails.containsDocumentsWithUnavailableContent = true;
@@ -1397,8 +1460,7 @@ public final class MenuManagerTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ZIP_NG_RO})
     public void testContextMenuForFiles_containsDocumentsWithUnavailableContent() {
         selectionDetails.containsDocumentsWithUnavailableContent = true;
@@ -1429,8 +1491,7 @@ public final class MenuManagerTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ZIP_NG_RO})
     @DisableFlags({Flags.FLAG_CLOUD_FEATURES})
     public void testContextMenuForFiles_containsDocumentsWithUnavailableContent_disabled() {
@@ -1892,9 +1953,22 @@ public final class MenuManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
+    @EnableFlags({Flags.FLAG_HOME_SCREEN_FILES_RO, Flags.FLAG_USE_MATERIAL3})
+    public void testShortcutContextMenu_Inspector_assertTitle() {
+        ShortcutInfo homeScreenShortcut =
+                TestProvidersAccess.HOME_SCREEN_SHORTCUT.copyShortcutInfo();
+        mgr.updateSidebarItemContextMenu(testMenu, homeScreenShortcut, testDocInfo);
+
+        if (isUsePeekPreviewFlagEnabled()) {
+            mRootInspector.assertTitle(getRes(R.string.menu_preview));
+        } else {
+            mRootInspector.assertTitle(getRes(R.string.menu_inspect));
+        }
+    }
+
+    @Test
     @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testActionMenu_canTrash_enabled() {
         selectionDetails.canTrash = false;
         mgr.updateActionMenu(testMenu, selectionDetails);
@@ -1906,9 +1980,8 @@ public final class MenuManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @DisableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testActionMenu_canTrash_disabled() {
         selectionDetails.canTrash = false;
         mgr.updateActionMenu(testMenu, selectionDetails);
@@ -1921,37 +1994,65 @@ public final class MenuManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testActionMenu_canRestoreFromTrash_enabled() {
         selectionDetails.canRestore = false;
+        selectionDetails.canDelete = true;
         mgr.updateActionMenu(testMenu, selectionDetails);
         mActionModeRestoreFromTrash.assertDisabledAndInvisible();
+        // Cut, Copy and MoveTo are always visible
+        if (shouldShowCopyCutMenus()) {
+            mActionModeCut.assertEnabledAndVisible();
+            mActionModeCopy.assertEnabledAndVisible();
+        } else {
+            actionModeMoveTo.assertEnabledAndVisible();
+            actionModeCopyTo.assertEnabledAndVisible();
+        }
 
         selectionDetails.canRestore = true;
         mgr.updateActionMenu(testMenu, selectionDetails);
         mActionModeRestoreFromTrash.assertEnabledAndVisible();
+        if (shouldShowCopyCutMenus()) {
+            mActionModeCut.assertDisabledAndInvisible();
+            mActionModeCopy.assertDisabledAndInvisible();
+        } else {
+            actionModeMoveTo.assertDisabledAndInvisible();
+            actionModeCopyTo.assertDisabledAndInvisible();
+        }
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @DisableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testActionMenu_canRestoreFromTrash_disabled() {
         selectionDetails.canRestore = false;
+        selectionDetails.canDelete = true;
         mgr.updateActionMenu(testMenu, selectionDetails);
         mActionModeRestoreFromTrash.assertDisabledAndInvisible();
+        if (shouldShowCopyCutMenus()) {
+            mActionModeCut.assertEnabledAndVisible();
+            mActionModeCopy.assertEnabledAndVisible();
+        } else {
+            actionModeMoveTo.assertEnabledAndVisible();
+            actionModeCopyTo.assertEnabledAndVisible();
+        }
 
         selectionDetails.canRestore = true;
         mgr.updateActionMenu(testMenu, selectionDetails);
         mActionModeRestoreFromTrash.assertDisabledAndInvisible();
+        if (shouldShowCopyCutMenus()) {
+            mActionModeCut.assertEnabledAndVisible();
+            mActionModeCopy.assertEnabledAndVisible();
+        } else {
+            actionModeMoveTo.assertEnabledAndVisible();
+            actionModeCopyTo.assertEnabledAndVisible();
+        }
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testContextMenu_canTrash_enabled() {
         selectionDetails.canTrash = false;
         mgr.updateContextMenu(testMenu, selectionDetails);
@@ -1963,9 +2064,8 @@ public final class MenuManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @DisableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testContextMenu_canTrash_disabled() {
         selectionDetails.canTrash = false;
         mgr.updateContextMenu(testMenu, selectionDetails);
@@ -1978,9 +2078,8 @@ public final class MenuManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @EnableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testContextMenu_canRestoreFromTrash_enabled() {
         selectionDetails.canRestore = false;
         mgr.updateContextMenu(testMenu, selectionDetails);
@@ -1992,9 +2091,8 @@ public final class MenuManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_ENABLE_DOCUMENTS_TRASH_API})
     @DisableFlags({Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO})
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     public void testContextMenu_canRestoreFromTrash_disabled() {
         selectionDetails.canRestore = false;
         mgr.updateContextMenu(testMenu, selectionDetails);
@@ -2049,6 +2147,60 @@ public final class MenuManagerTest {
         TestMenuItem item = findItemByTitle(testMenu, "Test App");
         assertNotNull("Approved document handler menu item not found.", item);
         item.assertEnabledAndVisible();
+    }
+
+    @Test
+    @EnableFlags({
+        Flags.FLAG_USE_MATERIAL3,
+        Flags.FLAG_USE_APPROVED_DOCUMENT_HANDLER,
+        Flags.FLAG_ENABLE_TRASH_FLOW_RO
+    })
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
+    public void testActionMenu_useApprovedDocumentHandlerDisabledInTrash() {
+        doReturn("Test App").when(activityInfo).loadLabel(any());
+        testResources.stringArrays.put(
+                R.array.approved_document_handlers, new String[] {"com.test.package"});
+        mPackageManager.queryIntentActivitiesResults.put("text/plain", Arrays.asList(resolveInfo));
+
+        state.stack.changeRoot(TestProvidersAccess.TRASH_ROOT);
+
+        mgr.updateActionMenu(testMenu, selectionDetails);
+        testScheduler.advanceUntilIdle();
+
+        TestMenuItem item = findItemByTitle(testMenu, "Test App");
+        assertNull("Approved document handler menu item should not be added in Trash.", item);
+    }
+
+    @Test
+    @EnableFlags({
+        Flags.FLAG_USE_MATERIAL3,
+        Flags.FLAG_USE_APPROVED_DOCUMENT_HANDLER,
+        Flags.FLAG_ENABLE_TRASH_FLOW_RO
+    })
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
+    public void testActionMenu_approvedDocumentHandlerCleared_whenTransitionToTrash() {
+        doReturn("Test App").when(activityInfo).loadLabel(any());
+        testResources.stringArrays.put(
+                R.array.approved_document_handlers, new String[] {"com.test.package"});
+        mPackageManager.queryIntentActivitiesResults.put("text/plain", Arrays.asList(resolveInfo));
+
+        // First in normal root
+        state.stack.changeRoot(TestProvidersAccess.DOWNLOADS);
+        mgr.updateActionMenu(testMenu, selectionDetails);
+        testScheduler.advanceUntilIdle();
+
+        // Verify it was added
+        TestMenuItem item = findItemByTitle(testMenu, "Test App");
+        assertNotNull("Approved document handler menu item should be added in normal root.", item);
+
+        // Now transition to Trash root
+        state.stack.changeRoot(TestProvidersAccess.TRASH_ROOT);
+        mgr.updateActionMenu(testMenu, selectionDetails);
+        testScheduler.advanceUntilIdle();
+
+        // Verify it was removed
+        item = findItemByTitle(testMenu, "Test App");
+        assertNull("Approved document handler menu item should be cleared when in Trash.", item);
     }
 
     @Test

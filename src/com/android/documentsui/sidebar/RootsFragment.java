@@ -19,8 +19,11 @@ package com.android.documentsui.sidebar;
 import static com.android.documentsui.base.Shared.compareToIgnoreCaseNullable;
 import static com.android.documentsui.base.SharedMinimal.DEBUG;
 import static com.android.documentsui.base.SharedMinimal.VERBOSE;
+import static com.android.documentsui.util.FlagUtils.isEnableEjectConfirmation;
 import static com.android.documentsui.util.FlagUtils.isHomeScreenFilesFlagEnabled;
+import static com.android.documentsui.util.FlagUtils.isNotifyOnSafelyEjected;
 import static com.android.documentsui.util.FlagUtils.isTrashFlowEnabled;
+import static com.android.documentsui.util.FlagUtils.isUseCustomMenuEnabled;
 import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
 import static com.android.documentsui.util.Material3Config.getRes;
 
@@ -49,6 +52,7 @@ import android.view.View.OnDragListener;
 import android.view.View.OnGenericMotionListener;
 import android.view.ViewGroup;
 import android.widget.ListView;
+import android.widget.PopupMenu;
 
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
@@ -58,6 +62,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.loader.app.LoaderManager;
 import androidx.loader.app.LoaderManager.LoaderCallbacks;
 import androidx.loader.content.Loader;
@@ -65,11 +70,13 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.documentsui.ActionHandler;
 import com.android.documentsui.BaseActivity;
+import com.android.documentsui.ConfirmEjectionDialogFragment;
 import com.android.documentsui.DocumentsApplication;
 import com.android.documentsui.DragHoverListener;
 import com.android.documentsui.Injector;
 import com.android.documentsui.Injector.Injected;
 import com.android.documentsui.ItemDragListener;
+import com.android.documentsui.JobPanelViewModel;
 import com.android.documentsui.R;
 import com.android.documentsui.TimeoutTask;
 import com.android.documentsui.UserManagerState;
@@ -81,6 +88,7 @@ import com.android.documentsui.base.Events;
 import com.android.documentsui.base.Features;
 import com.android.documentsui.base.Providers;
 import com.android.documentsui.base.RootInfo;
+import com.android.documentsui.base.Shared;
 import com.android.documentsui.base.ShortcutInfo;
 import com.android.documentsui.base.SidebarEntryItemInfo;
 import com.android.documentsui.base.State;
@@ -91,6 +99,7 @@ import com.android.documentsui.roots.ProvidersAccess;
 import com.android.documentsui.roots.ProvidersCache;
 import com.android.documentsui.roots.RootsLoader;
 import com.android.documentsui.roots.ShortcutsLoader;
+import com.android.documentsui.ui.Snackbars;
 import com.android.documentsui.util.CrossProfileUtils;
 import com.android.modules.utils.build.SdkLevel;
 
@@ -102,6 +111,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /**
@@ -233,31 +244,54 @@ public class RootsFragment extends Fragment {
             mListHandler = new RootsListViewHandler(requireNonNull(listView));
         }
         mListHandler.setup(getBaseActivity());
+        mListHandler.setOnLongClickContextMenuListener(
+                new OnLongClickContextMenuListener() {
+                    @Override
+                    public void onLongClickContextMenu(Item item, View view) {
+                        if (item.supportsContextMenu() && item instanceof BaseSidebarEntryItem) {
+                            BaseSidebarEntryItem sidebarItem = (BaseSidebarEntryItem) item;
+                            float x = view.getWidth() / 2f;
+                            float y = view.getHeight() / 2f;
+                            showContextMenuAsync(sidebarItem, view, x, y);
+                        }
+                    }
+                });
         // ListView does not have right-click specific listeners, so we will have a
         // GenericMotionListener to listen for it.
         // Currently, right click is viewed the same as long press, so we will have to quickly
         // register for context menu when we receive a right click event, and quickly unregister
         // it afterwards to prevent context menus popping up upon long presses.
         // All other motion events will then get passed to OnItemClickListener.
-        mListHandler.setOnGenericMotionListener(new OnGenericMotionListener() {
-            @Override
-            public boolean onGenericMotion(View v, MotionEvent event) {
-                if (Events.isMousyEvent(event)
-                        && event.getButtonState() == MotionEvent.BUTTON_SECONDARY) {
-                    int x = (int) event.getX();
-                    int y = (int) event.getY();
-                    return onRightClick(v, x, y, () -> {
-                        mInjector.menuManager.showContextMenu(
-                                RootsFragment.this, v, x, y);
-                    });
-                }
-                return false;
-            }
-        });
+        mListHandler.setOnGenericMotionListener(
+                new OnGenericMotionListener() {
+                    @Override
+                    public boolean onGenericMotion(View v, MotionEvent event) {
+                        if (Events.isMousyEvent(event)
+                                && event.getButtonState() == MotionEvent.BUTTON_SECONDARY) {
+                            int x = (int) event.getX();
+                            int y = (int) event.getY();
+                            return onRightClick(v, x, y);
+                        }
+                        return false;
+                    }
+                });
         return view;
     }
 
-    private boolean onRightClick(View v, int x, int y, Runnable callback) {
+    private void showContextMenuAsync(
+            BaseSidebarEntryItem sidebarItem, View view, float x, float y) {
+        getSidebarItemDocument(
+                sidebarItem,
+                (DocumentInfo doc) -> {
+                    sidebarItem.setDocInfo(doc);
+                    if (isUseCustomMenuEnabled()) {
+                        inflateCustomContextMenu(view, sidebarItem);
+                    }
+                    mInjector.menuManager.showContextMenu(RootsFragment.this, view, x, y);
+                });
+    }
+
+    private boolean onRightClick(View v, int x, int y) {
         Item item = mListHandler.getItemFromViewUnder(x, y);
 
         // If a read-only root, no need to see if top level is writable (it's not)
@@ -266,11 +300,7 @@ public class RootsFragment extends Fragment {
             return false;
         }
 
-        final BaseSidebarEntryItem sidebarItem = (BaseSidebarEntryItem) item;
-        getSidebarItemDocument(sidebarItem, (DocumentInfo doc) -> {
-                sidebarItem.setDocInfo(doc);
-                callback.run();
-        });
+        showContextMenuAsync((BaseSidebarEntryItem) item, v, x, y);
         return true;
     }
 
@@ -586,6 +616,14 @@ public class RootsFragment extends Fragment {
                 // Hide the DownloadStorageProvider root if we have a shortcut to the Downloads
                 // folder via ExternalStorageProvider.
                 Log.d(TAG, "Hiding DownloadStorageProvider root: " + root);
+            } else if (SdkLevel.isAtLeastV() && root.isLinuxVm()) {
+                if (root.userId.equals(selectedUser)) {
+                    item =
+                            mUseRailAsContainer
+                                    ? new NavRailRootItem(root, mActionHandler, maybeShowBadge)
+                                    : new RootItem(root, mActionHandler, maybeShowBadge);
+                    storageProvidersBuilder.add(item);
+                }
             } else if (root.isLibrary() || root.isDownloads()) {
                 item =
                         mUseRailAsContainer
@@ -946,7 +984,7 @@ public class RootsFragment extends Fragment {
     }
 
     public void onCurrentRootChanged() {
-        if (!mListHandler.isAdapterInitialized()) {
+        if ((mListHandler == null) || !mListHandler.isAdapterInitialized()) {
             return;
         }
 
@@ -1016,6 +1054,22 @@ public class RootsFragment extends Fragment {
         item.createContextMenu(menu, activity.getMenuInflater(), mInjector.menuManager);
     }
 
+    private void inflateCustomContextMenu(View anchor, Item item) {
+        // The system built-in context menu will be inflated in onCreateContextMenu() which is
+        // called only after v.showContextMenu() (inside mInjector.menuManager.showContextMenu).
+        // When use_custom_menu is ON, we don't call v.showContextMenu() because we want to inject
+        // our custom popup menus, so we need to explicitly inflate the context menu.
+        if (item != null) {
+            // Passing empty menu is okay because the actual menu items will be inflated inside the
+            // MenuManager.
+            final PopupMenu emptyMenu = new PopupMenu(getContext(), anchor);
+            item.createContextMenu(
+                    emptyMenu.getMenu(),
+                    getBaseActivity().getMenuInflater(),
+                    mInjector.menuManager);
+        }
+    }
+
     @Override
     public boolean onContextItemSelected(MenuItem menuItem) {
         final Item item = mListHandler.getItemForContextMenu(menuItem.getMenuInfo());
@@ -1031,11 +1085,23 @@ public class RootsFragment extends Fragment {
                 return false;
             }
             final View ejectIcon = itemView.findViewById(getRes(R.id.action_icon));
-            ejectClicked(ejectIcon, sidebarItem.getItemInfo().getRoot(), mActionHandler);
+            // BaseSidebarEntryItem.itemInfo and SidebarEntryItemInfo.root are both NonNull.
+            final RootInfo rootInfo = sidebarItem.getItemInfo().getRoot();
+            ejectClicked(getContext(), ejectIcon, rootInfo, mActionHandler);
             return true;
         } else if (id == getRes(R.id.root_menu_open_in_new_window)) {
-            Runnable openInNewWindowRunnable =
-                    () -> {
+            final var loadDocumentFuture = new CompletableFuture<DocumentStack>();
+            if (isHomeScreenFilesFlagEnabled() && sidebarItem instanceof ShortcutItem) {
+                ShortcutInfo shortcut = (ShortcutInfo) sidebarItem.getItemInfo();
+                mActionHandler.loadDocument(
+                        shortcut.getParentDirectoryUri(),
+                        shortcut.getRoot().userId,
+                        loadDocumentFuture::complete);
+            } else {
+                loadDocumentFuture.complete(null);
+            }
+            Consumer<DocumentStack> openInNewWindowRunnable =
+                    (DocumentStack stack) -> {
                         if (sidebarItem instanceof RootItem) {
                             mActionHandler.openInNewWindow(
                                     new DocumentStack(
@@ -1046,8 +1112,7 @@ public class RootsFragment extends Fragment {
                                 && sidebarItem instanceof ShortcutItem) {
                             ShortcutInfo shortcut = (ShortcutInfo) sidebarItem.getItemInfo();
                             mActionHandler.openInNewWindow(
-                                    new DocumentStack(shortcut.getRoot(), sidebarItem.getDocInfo()),
-                                    shortcut);
+                                    new DocumentStack(stack, sidebarItem.getDocInfo()), shortcut);
                         }
                     };
             if (sidebarItem.getDocInfo() == null) {
@@ -1059,11 +1124,11 @@ public class RootsFragment extends Fragment {
                         (docInfo) -> {
                             if (docInfo != null) {
                                 sidebarItem.setDocInfo(docInfo);
-                                openInNewWindowRunnable.run();
+                                loadDocumentFuture.thenAccept(openInNewWindowRunnable);
                             }
                         });
             } else {
-                openInNewWindowRunnable.run();
+                loadDocumentFuture.thenAccept(openInNewWindowRunnable);
             }
             return true;
         } else if (id == getRes(R.id.root_menu_paste_into_folder)) {
@@ -1105,27 +1170,79 @@ public class RootsFragment extends Fragment {
                 updater::updateDocInfoForRoot);
     }
 
-    private Item getItem(View v) {
+    private @Nullable Item getItem(View v) {
         final int pos = (Integer) v.getTag(getRes(R.id.item_position_tag));
         return mListHandler.getItem(pos);
     }
 
-    static void ejectClicked(View ejectIcon, RootInfo root, ActionHandler actionHandler) {
-        assert (ejectIcon != null);
-        assert (!root.ejecting);
-        ejectIcon.setEnabled(false);
+    static void ejectClicked(
+            @NonNull Context context,
+            @Nullable View ejectIcon,
+            @NonNull RootInfo root,
+            @NonNull ActionHandler actionHandler) {
+        if (root.ejecting) {
+            return;
+        }
+
+        BaseActivity activity = (BaseActivity) Shared.activityFromContext(context);
+        if (activity != null
+                && isEnableEjectConfirmation()
+                && new ViewModelProvider(activity).get(JobPanelViewModel.class).isRootBusy(root)) {
+            ConfirmEjectionDialogFragment.show(
+                    activity.getSupportFragmentManager(),
+                    root,
+                    () -> performEjection(activity, root, actionHandler, ejectIcon));
+        } else {
+            performEjection(activity, root, actionHandler, ejectIcon);
+        }
+    }
+
+    /**
+     * Initiates the hardware ejection process for a root. This disables the UI icon and triggers
+     * the unmount task.
+     *
+     * @param activity The host activity.
+     * @param root The root to be ejected.
+     * @param actionHandler The handler for unmount actions.
+     * @param ejectIcon (Optional) The physical icon view to be disabled.
+     */
+    public static void performEjection(
+            BaseActivity activity,
+            RootInfo root,
+            ActionHandler actionHandler,
+            @Nullable View ejectIcon) {
+        if (ejectIcon != null) {
+            ejectIcon.setEnabled(false);
+        }
         root.ejecting = true;
+
+        // store information about root to conditionally be displayed to user
+        final String volumeName = root.title;
+        final boolean isExternalMedia = (root.isUsb() || root.isSd() || root.isMtp());
+
         actionHandler.ejectRoot(
                 root,
                 new BooleanConsumer() {
                     @Override
                     public void accept(boolean ejected) {
+                        if (activity == null || activity.isDestroyed()) {
+                            return;
+                        }
+
                         // Event if ejected is false, we should reset, since the op failed.
                         // Either way, we are no longer attempting to eject the device.
                         root.ejecting = false;
 
+                        if (isNotifyOnSafelyEjected() && isExternalMedia) {
+                            if (ejected) {
+                                Snackbars.showUnmountSuccess(activity, volumeName);
+                            } else {
+                                Snackbars.showUnmountFailure(activity, volumeName);
+                            }
+                        }
+
                         // If the view is still visible, we update its state.
-                        if (ejectIcon.getVisibility() == View.VISIBLE) {
+                        if (ejectIcon != null && ejectIcon.getVisibility() == View.VISIBLE) {
                             ejectIcon.setEnabled(!ejected);
                         }
                     }

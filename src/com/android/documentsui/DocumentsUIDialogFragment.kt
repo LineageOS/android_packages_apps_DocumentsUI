@@ -15,6 +15,9 @@
  */
 package com.android.documentsui
 
+import android.content.DialogInterface
+import android.view.KeyEvent
+import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import androidx.fragment.app.DialogFragment
@@ -30,6 +33,21 @@ abstract class DocumentsUIDialogFragment : DialogFragment() {
     companion object {
         // This is the default inset between dialog and its own window.
         private const val DEFAULT_HORIZONTAL_INSET_DP = 24f
+
+        public fun makeEscapeKeyDismissTheDialog(dialog: DialogInterface, view: View) {
+            if (!isUseMaterial3FlagEnabled()) {
+                return
+            }
+
+            view.setOnKeyListener { _, keyCode, event ->
+                if (keyCode == KeyEvent.KEYCODE_ESCAPE && event.action == KeyEvent.ACTION_DOWN) {
+                    dialog.dismiss()
+                    true
+                } else {
+                    false
+                }
+            }
+        }
     }
 
     override fun onStart() {

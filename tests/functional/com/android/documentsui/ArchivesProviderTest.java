@@ -27,6 +27,8 @@ import static junit.framework.Assert.assertNull;
 import static junit.framework.Assert.assertTrue;
 import static junit.framework.Assert.fail;
 
+import static org.junit.Assert.assertThrows;
+
 import android.content.ContentProviderClient;
 import android.content.ContentResolver;
 import android.content.Context;
@@ -74,6 +76,68 @@ public class ArchivesProviderTest {
     public void tearDown() throws Exception {
         mExecutor.shutdown();
         assertTrue(mExecutor.awaitTermination(3 /* timeout */, TimeUnit.SECONDS));
+    }
+
+    private static class ScopedUid implements AutoCloseable {
+        private final int mOriginalUid;
+
+        ScopedUid(int newUid) {
+            mOriginalUid = ArchivesProvider.sMyUid;
+            ArchivesProvider.sMyUid = newUid;
+        }
+
+        @Override
+        public void close() {
+            ArchivesProvider.sMyUid = mOriginalUid;
+        }
+    }
+
+    @Test
+    public void testCall_acquireArchive_sameUid_success() throws Exception {
+        final Uri sourceUri =
+                DocumentsContract.buildDocumentUri(ResourcesProvider.AUTHORITY, "archive.zip");
+        final Uri archiveUri =
+                ArchivesProvider.buildUriForArchive(sourceUri, ParcelFileDescriptor.MODE_READ_ONLY);
+
+        final ContentResolver resolver = mContext.getContentResolver();
+
+        // This will invoke the `call` method. Since the test runs as the same UID
+        // as the application under test, it should not throw a SecurityException.
+        // We must use the correct documentId format: uri#mode#path
+        final String documentId =
+                archiveUri.toString() + "#" + ParcelFileDescriptor.MODE_READ_ONLY + "#/";
+        Bundle result =
+                resolver.call(
+                        Uri.parse("content://" + ArchivesProvider.AUTHORITY),
+                        "acquireArchive",
+                        documentId,
+                        null);
+
+        assertNull(result); // Should succeed and return null
+    }
+
+    @Test
+    public void testCall_acquireArchive_differentUid_throwsSecurityException() throws Exception {
+        final Uri sourceUri =
+                DocumentsContract.buildDocumentUri(ResourcesProvider.AUTHORITY, "archive.zip");
+        final Uri archiveUri =
+                ArchivesProvider.buildUriForArchive(sourceUri, ParcelFileDescriptor.MODE_READ_ONLY);
+
+        final ContentResolver resolver = mContext.getContentResolver();
+
+        final String documentId =
+                archiveUri.toString() + "#" + ParcelFileDescriptor.MODE_READ_ONLY + "#/";
+        try (ScopedUid scopedUid = new ScopedUid(ArchivesProvider.sMyUid + 1000)) {
+            assertThrows(
+                    SecurityException.class,
+                    () -> {
+                        resolver.call(
+                                Uri.parse("content://" + ArchivesProvider.AUTHORITY),
+                                "acquireArchive",
+                                documentId,
+                                null);
+                    });
+        }
     }
 
     @Test

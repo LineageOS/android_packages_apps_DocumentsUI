@@ -21,7 +21,10 @@ import static com.android.documentsui.util.FlagUtils.isDesktopUxPhase2FlagEnable
 import static com.android.documentsui.util.FlagUtils.isSyncStateEnabled;
 import static com.android.documentsui.util.FlagUtils.isTrashFlowEnabled;
 import static com.android.documentsui.util.FlagUtils.isUseApprovedDocumentHandlerEnabled;
+import static com.android.documentsui.util.FlagUtils.isUseCustomMenuEnabled;
 import static com.android.documentsui.util.FlagUtils.isUseMaterial3FlagEnabled;
+import static com.android.documentsui.util.FlagUtils.isUsePeekPreviewFlagEnabled;
+import static com.android.documentsui.util.FlagUtils.isVisualSignalsFlagEnabled;
 import static com.android.documentsui.util.FlagUtils.isZipNgFlagEnabled;
 import static com.android.documentsui.util.Material3Config.getRes;
 
@@ -48,6 +51,7 @@ import com.android.documentsui.base.State;
 import com.android.documentsui.dirlist.DirectoryFragment;
 import com.android.documentsui.queries.SearchViewManager;
 import com.android.documentsui.sidebar.RootsFragment;
+import com.android.documentsui.ui.menu.PopupMenuController;
 
 import java.util.List;
 import java.util.Set;
@@ -73,8 +77,17 @@ public abstract class MenuManager {
     /** The current context menu. */
     protected Menu mContextMenu;
 
+    /** The context menu for the sidebar. */
+    protected Menu mSidebarContextMenu;
+
     /** The selection details for the current context menu. */
     protected SelectionDetails mContextMenuDetails;
+
+    /**
+     * The controller for the custom popup menu, which is to replace the system built-in option and
+     * context menu when use_material3 is ON.
+     */
+    @Nullable private final PopupMenuController mPopupMenuController;
 
     public MenuManager(
             SearchViewManager searchManager,
@@ -93,9 +106,26 @@ public abstract class MenuManager {
         mFeatures = features;
         mInjector = injector;
         mApprovedDocMenuController = approvedDocMenuController;
+        if (isUseCustomMenuEnabled()) {
+            mPopupMenuController = new PopupMenuController(context);
+            if (mApprovedDocMenuController != null) {
+                mApprovedDocMenuController.setOnMenuUpdatedListener(
+                        mPopupMenuController::onMenuUpdated);
+            }
+        } else {
+            mPopupMenuController = null;
+        }
     }
 
-    /** @see ActionModeController */
+    @Nullable
+    public PopupMenuController getPopupMenuController() {
+        return mPopupMenuController;
+    }
+
+    /**
+     * @see ActionModeController (used when use_material3 is OFF) also {@link
+     *     SelectionBarController} (used when use_material3 is ON)
+     */
     public void updateActionMenu(Menu menu, SelectionDetails selection) {
         Menus.disableHiddenItems(menu);
 
@@ -161,13 +191,20 @@ public abstract class MenuManager {
      */
     public void updateApprovedDocHandlers(Menu menu, SelectionDetails selection) {
         if (mApprovedDocMenuController != null) {
-            mApprovedDocMenuController.updateApprovedDocHandlerMenus(menu, selection);
+            if (mState.stack.isTrashRoot()) {
+                mApprovedDocMenuController.clearApprovedDocHandlerMenus(menu);
+            } else {
+                mApprovedDocMenuController.updateApprovedDocHandlerMenus(menu, selection);
+            }
         }
     }
 
     /** @see BaseActivity#onPrepareOptionsMenu */
     public void updateOptionMenu(Menu menu) {
         mOptionMenu = menu;
+        if (isVisualSignalsFlagEnabled()) {
+            instantiateOptionsMenuJobProgress(menu.findItem(getRes(R.id.option_menu_job_progress)));
+        }
         updateOptionMenu();
     }
 
@@ -224,18 +261,31 @@ public abstract class MenuManager {
     public void updateModel(Model model) {}
 
     /**
-     * Called when we needs {@link MenuManager} to ask Android to show context menu for us.
-     * {@link MenuManager} can choose to defeat this request.
+     * Called when we needs {@link MenuManager} to ask Android to show context menu for us. {@link
+     * MenuManager} can choose to defeat this request.
      *
-     * {@link #inflateContextMenuForDocs} and {@link #inflateContextMenuForContainer} are called
+     * <p>{@link #inflateContextMenuForDocs} and {@link #inflateContextMenuForContainer} are called
      * afterwards when Android asks us to provide the content of context menus, so they're not
      * correct locations to suppress context menus.
      */
     public void showContextMenu(Fragment f, View v, float x, float y) {
-        // Register context menu here so long-press doesn't trigger this context floating menu.
-        f.registerForContextMenu(v);
-        v.showContextMenu(x, y);
-        f.unregisterForContextMenu(v);
+        if (isUseCustomMenuEnabled() && mPopupMenuController != null) {
+            Menu menu = null;
+            if (f instanceof RootsFragment) {
+                menu = mSidebarContextMenu;
+            } else if (f instanceof DirectoryFragment) {
+                menu = mContextMenu;
+            }
+            if (menu != null) {
+                mPopupMenuController.showContextMenu(
+                        menu, v, (int) x, (int) y, f::onContextItemSelected);
+            }
+        } else {
+            // Register context menu here so long-press doesn't trigger this context floating menu.
+            f.registerForContextMenu(v);
+            v.showContextMenu(x, y);
+            f.unregisterForContextMenu(v);
+        }
     }
 
     /**
@@ -299,19 +349,6 @@ public abstract class MenuManager {
             MenuCompat.setGroupDividerEnabled(menu, true);
         }
         updateContextMenu(menu, selectionDetails);
-    }
-
-    /**
-     * Updates the current context menu.
-     *
-     * <p>This allows the caller to update the current context menu without knowing what is the
-     * current menu or what is the current selection.
-     */
-    public void updateContextMenu() {
-        if (mContextMenu == null || mContextMenuDetails == null) {
-            return;
-        }
-        updateContextMenu(mContextMenu, mContextMenuDetails);
     }
 
     /**
@@ -437,6 +474,8 @@ public abstract class MenuManager {
      */
     public void updateSidebarItemContextMenu(Menu menu, SidebarEntryItemInfo itemInfo,
             DocumentInfo docInfo) {
+        mSidebarContextMenu = menu;
+
         MenuItem eject = menu.findItem(getRes(R.id.root_menu_eject_root));
         MenuItem pasteInto = menu.findItem(getRes(R.id.root_menu_paste_into_folder));
         MenuItem openInNewWindow = menu.findItem(getRes(R.id.root_menu_open_in_new_window));
@@ -467,13 +506,28 @@ public abstract class MenuManager {
     /**
      * Called on option menu creation to instantiate the job progress item if applicable.
      *
-     * @param menu The option menu created.
+     * @param jobProgress the menu icon to instantiate.
      */
-    public void instantiateJobProgress(Menu menu) {
+    public void instantiateOptionsMenuJobProgress(MenuItem jobProgress) {
+        // This icon is not shown in the picker.
+    }
+
+    /**
+     * Called on action menu creation to instantiate the job progress item if applicable.
+     *
+     * @param jobProgress the menu icon to instantiate.
+     */
+    public void instantiateActionMenuJobProgress(MenuItem jobProgress) {
         // This icon is not shown in the picker.
     }
 
     protected void updateModePicker(MenuItem grid, MenuItem list) {
+        if (mState.stack.isTrashRoot() && mFilesCountSupplier.getAsInt() == 0) {
+            Menus.setEnabledAndVisible(grid, false);
+            Menus.setEnabledAndVisible(list, false);
+            return;
+        }
+
         // The order of enabling disabling menu item in wrong order removed accessibility focus.
         if (mState.derivedMode != State.MODE_LIST) {
             Menus.setEnabledAndVisible(list, mState.derivedMode != State.MODE_LIST);
@@ -562,13 +616,28 @@ public abstract class MenuManager {
     }
 
     protected void updateDelete(MenuItem delete, SelectionDetails selectionDetails) {
-        boolean enabled = selectionDetails.canDelete();
-        Menus.setEnabledAndVisible(delete, enabled);
-        // The delete menu item's visibility is tied to the trash flow's status.
-        // Since the XML defaults to never showing this action, we must manually make it visible
-        // when trash is disabled to give users a direct way to delete items.
+        boolean canDelete = selectionDetails.canDelete();
         if (!isTrashFlowEnabled()) {
+            // When trash is disabled, promote "Delete" to the primary action bar.
+            // This ensures users have a direct way to delete items when trash isn't available.
+            Menus.setEnabledAndVisible(delete, canDelete);
             delete.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        } else if (selectionDetails.canTrash()
+                && mState.stack.getRoot() != null
+                && mState.stack.getRoot().isLocalOnly()) {
+            // Hide "Delete" (Delete Forever) if moving to trash is possible on a local root.
+            Menus.setEnabledAndVisible(delete, false);
+        } else {
+            // Otherwise, show "Delete" in the overflow menu based on selection capability.
+            Menus.setEnabledAndVisible(delete, canDelete);
+
+            // If the item cannot be trashed (e.g., Google Drive), promote "Delete Forever"
+            // to the primary action bar so the Trash bin icon remains visible.
+            if (!selectionDetails.canTrash()) {
+                delete.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+            } else {
+                delete.setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+            }
         }
     }
 
@@ -583,6 +652,11 @@ public abstract class MenuManager {
      */
     protected void updateInspect(MenuItem inspect) {
         boolean visible = mFeatures.isInspectorEnabled();
+        if (isUsePeekPreviewFlagEnabled()) {
+            inspect.setTitle(getRes(R.string.menu_preview));
+        } else {
+            inspect.setTitle(getRes(R.string.menu_inspect));
+        }
         Menus.setEnabledAndVisible(inspect, visible && mDirDetails.canInspectDirectory());
     }
 
@@ -593,6 +667,11 @@ public abstract class MenuManager {
     /** This method is called for action mode, when a selection exists. */
     protected void updateInspect(MenuItem inspect, SelectionDetails selectionDetails) {
         boolean visible = mFeatures.isInspectorEnabled() && selectionDetails.size() <= 1;
+        if (isUsePeekPreviewFlagEnabled()) {
+            inspect.setTitle(getRes(R.string.menu_preview));
+        } else {
+            inspect.setTitle(getRes(R.string.menu_inspect));
+        }
         Menus.setEnabledAndVisible(inspect, visible);
     }
 

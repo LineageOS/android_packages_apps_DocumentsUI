@@ -17,6 +17,7 @@
 <resources xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="missing_rename_error" msgid="9098952207447981103">"നിങ്ങൾ ഇതിന്റെ പേര് മാറ്റേണ്ടതുണ്ട്"</string>
+    <string name="empty_string_rename_error" msgid="2758796092556148316">"ഒരു പേര് നൽകുക"</string>
     <string name="hidden_file_rename_warning" msgid="5427365657393208836">"പേരിന്റെ തുടക്കത്തിൽ . ഉള്ള ഫയലുകൾ മറച്ചിരിക്കുന്നു"</string>
     <string name="rename_invalid_character" msgid="5795828095376129943">"പ്രതീകം അസാധുവാണ്. "</string>
     <string name="add_folder_name_error" msgid="6014615052491406810">"നിങ്ങൾ ഫോൾഡറിന്റെ പേര് ചേർക്കേണ്ടതുണ്ട്"</string>
@@ -27,8 +28,8 @@
     <string name="summary_consent_title" msgid="649526095415341516"></string>
     <string name="summary_consent_message" msgid="5608129539202973666"></string>
     <string name="summary_consent_ok_button" msgid="7813177426978382632">"ഓണാക്കുക"</string>
-    <string name="summary_consent_cancel_button" msgid="2971058893677958570">"എന്നോട് വീണ്ടും ചോദിക്കരുത്"</string>
-    <string name="summary_consent_remind_later_button" msgid="1499532238918418225">"ഇപ്പോൾ വേണ്ട"</string>
+    <string name="summary_consent_cancel_button" msgid="2040886337024654711">"വേണ്ട"</string>
+    <string name="summary_consent_remind_later_button" msgid="696862535537336103">"പിന്നീട് വീണ്ടും ചോദിക്കുക"</string>
     <!-- no translation found for launcher_label (799410258349837668) -->
     <skip />
     <string name="title_open" msgid="3165686459158020921">"ഇതിൽ നിന്നും തുറക്കുക"</string>
@@ -45,7 +46,7 @@
     <string name="menu_save" msgid="5195367497138965168">"സംരക്ഷിക്കുക"</string>
     <string name="menu_share" msgid="4307140947108068356">"പങ്കിടുക"</string>
     <string name="menu_delete" msgid="1022254131543256626">"ഇല്ലാതാക്കുക"</string>
-    <string name="menu_permanently_delete" msgid="7144967435018939304">"ശാശ്വതമായി ഇല്ലാതാക്കുക"</string>
+    <string name="menu_permanently_delete" msgid="981952018203371863">"ഇല്ലാതാക്കുക"</string>
     <string name="menu_move_to_trash" msgid="1809017212900920775">"ട്രാഷിലേക്ക് നീക്കുക"</string>
     <string name="menu_restore_from_trash" msgid="6335501796145576127">"പുനഃസ്ഥാപിക്കുക"</string>
     <string name="menu_select_all" msgid="7600576812185570403">"എല്ലാം തിരഞ്ഞെടുക്കുക"</string>
@@ -62,6 +63,7 @@
     <string name="menu_browse" msgid="6007716414766674967">"ബ്രൗസ് ചെയ്യുക"</string>
     <string name="menu_rename" msgid="1883113442688817554">"പേര് മാറ്റുക"</string>
     <string name="menu_inspect" msgid="7279855349299446224">"വിവരങ്ങൾ നേടുക"</string>
+    <string name="menu_preview" msgid="3341023513495462000">"പ്രിവ്യൂ ചെയ്യുക"</string>
     <string name="menu_show_hidden_files" msgid="5140676344684492769">"മറച്ചിരിക്കുന്ന ഫയൽ കാണിക്കൂ"</string>
     <string name="menu_hide_hidden_files" msgid="5654495713350153702">"മറച്ച ഫയലുകൾ കാണിക്കരുത്"</string>
     <string name="menu_refresh" msgid="1724946627254685997">"റീഫ്രഷ് ചെയ്യുക"</string>
@@ -149,6 +151,7 @@
     <string name="no_application_dialog_message" msgid="5444094365658346573">"പിന്തുണയ്‌ക്കുന്ന ആപ്പുകളൊന്നും ഇൻസ്റ്റാൾ ചെയ്തിട്ടില്ല. Play Store-ൽ നിന്ന് ഒരെണ്ണം ഇൻസ്റ്റാൾ ചെയ്യാൻ ശ്രമിക്കുക."</string>
     <string name="no_application_dialog_button" msgid="5317480122655874659">"Play Store തിരയുക"</string>
     <string name="share_via" msgid="8725082736005677161">"ഇതുവഴി പങ്കിടുക"</string>
+    <string name="homescreen_operations_notification_label" msgid="216955963017815961">"ഹോം സ്ക്രീനിലെ ഫയലുകൾ"</string>
     <string name="copy_notification_title" msgid="52256435625098456">"ഫയലുകൾ പകർത്തുന്നു"</string>
     <string name="compress_notification_title" msgid="6830195148113751021">"ഫയലുകൾ കംപ്രസ്സുചെയ്യുന്നു"</string>
     <string name="zip_notification_title" msgid="2858653527172763548">"ഫയലുകൾ സിപ്പ് ചെയ്യുന്നു"</string>
@@ -263,11 +266,14 @@
     <string name="job_progress_panel_title" msgid="1640388840961608168">"ഫയലിന്റെ പുരോഗതി"</string>
     <string name="job_progress_panel_dismiss_all" msgid="5858398094668912463">"എല്ലാം ഡിസ്‌മിസ് ചെയ്യുക"</string>
     <string name="job_progress_item_completed" msgid="3933347715328014840">"പൂർത്തിയായി"</string>
+    <string name="job_progress_item_failed" msgid="9045663083185427837">"പരാജയപ്പെട്ടു"</string>
     <string name="job_progress_item_canceled" msgid="8915289522101993231">"റദ്ദാക്കി"</string>
     <string name="job_progress_item_see_details" msgid="2069387639574541325">"വിശദാംശങ്ങൾ കാണുക"</string>
     <string name="job_progress_item_byte_progress" msgid="5457665342067136443">"<xliff:g id="TOTALBYTES">%2$s</xliff:g>-ൽ <xliff:g id="CURRENTBYTES">%1$s</xliff:g>"</string>
     <string name="copy_completed" msgid="3749037014674785400">"പകർത്തി"</string>
+    <string name="copy_completed_with_skipped" msgid="2074747401321923428">"{count,plural, =1{ഒരു ഫയൽ ഒഴിവാക്കി പകർത്തി.}other{# ഫയലുകൾ ഒഴിവാക്കി പകർത്തി.}}"</string>
     <string name="move_completed" msgid="3981250605092729273">"നീക്കി"</string>
+    <string name="move_completed_with_skipped" msgid="2193540070385616554">"{count,plural, =1{ഒരു ഫയൽ ഒഴിവാക്കി നീക്കൽ പൂർത്തിയാക്കി.}other{# ഫയലുകൾ ഒഴിവാക്കിയ ശേഷം നീക്കൽ പൂർത്തിയായി.}}"</string>
     <string name="delete_completed" msgid="4149401155614626199">"ഇല്ലാതാക്കി"</string>
     <string name="compress_completed" msgid="6522047921428919799">"സിപ്പ് ചെയ്തു"</string>
     <string name="extract_completed" msgid="8824595789915249972">"എക്‌സ്‌ട്രാക്‌റ്റ് ചെയ്തു"</string>
@@ -280,6 +286,16 @@
     <string name="extract_failed" msgid="8372397499452831323">"എക്‌സ്‌ട്രാക്റ്റ് ചെയ്യാനായില്ല"</string>
     <string name="trash_failed" msgid="4655759218201171408">"ട്രാഷ് ചെയ്യാനായില്ല"</string>
     <string name="restore_failed" msgid="1967876571708544126">"പുനഃസ്ഥാപിക്കാനായില്ല"</string>
+    <string name="pasted_announcement" msgid="4207907416308911424">"ഇനങ്ങൾ ഒട്ടിച്ചു"</string>
+    <string name="moved_announcement" msgid="6288639145039009481">"ഇനങ്ങൾ നീക്കി"</string>
+    <string name="deleted_announcement" msgid="9223114041456144122">"ഇനങ്ങൾ ഇല്ലാതാക്കി"</string>
+    <string name="zipped_announcement" msgid="2927367965988919341">"ഇനങ്ങൾ സിപ്പ് ചെയ്തു"</string>
+    <string name="extracted_announcement" msgid="2060181752878692274">"ഇനങ്ങൾ എക്സ്‌ട്രാക്റ്റ് ചെയ്തു"</string>
+    <string name="paste_failed_announcement" msgid="2596582402385689243">"ഇനങ്ങൾ ഒട്ടിക്കാനായില്ല"</string>
+    <string name="move_failed_announcement" msgid="1492255379875813662">"ഇനങ്ങൾ നീക്കാനായില്ല"</string>
+    <string name="delete_failed_announcement" msgid="8070812303844415565">"ഇനങ്ങൾ ഇല്ലാതാക്കാനായില്ല"</string>
+    <string name="zip_failed_announcement" msgid="2489055640343814484">"ഇനങ്ങൾ സിപ്പ് ചെയ്യാനായില്ല"</string>
+    <string name="extract_failed_announcement" msgid="7344310239548781802">"ഇനം എക്‌സ്ട്രാക്റ്റ് ചെയ്തില്ല"</string>
     <string name="expand_label" msgid="5683357671239615207">"വികസിപ്പിക്കുക"</string>
     <string name="collapse_label" msgid="4530974883269531062">"ചുരുക്കുക"</string>
     <string name="open_external_dialog_request" msgid="8173558471322861268">"<xliff:g id="STORAGE"><i>^3</i></xliff:g> സ്റ്റോറേജിലെ <xliff:g id="DIRECTORY"><i>^2</i></xliff:g> എന്ന ഡയറക്റ്ററിയിലേക്ക് <xliff:g id="APPNAME"><b>^1</b></xliff:g> ആപ്പിന് ആക്സസ് അനുവദിക്കണോ?"</string>
@@ -297,6 +313,7 @@
     <string name="document_long_click_action" msgid="3789836661597702666">"തിരഞ്ഞെടുക്കുക"</string>
     <string name="selected_document_long_click_action" msgid="666372407184527109">"വലിച്ചിടുക"</string>
     <string name="document_long_click_action_picker" msgid="943888101827856784">"ഒന്നിലധികം തിരഞ്ഞെടുക്കുക"</string>
+    <string name="document_context_menu_action" msgid="24442745128358262">"സന്ദർഭ മെനു തുറക്കുക"</string>
     <plurals name="elements_dragged" formatted="false" msgid="5932571296037626279">
       <item quantity="other"><xliff:g id="COUNT_1">%1$d</xliff:g> ഇനങ്ങൾ</item>
       <item quantity="one"><xliff:g id="COUNT_0">%1$d</xliff:g> ഇനം</item>
@@ -304,6 +321,10 @@
     <string name="delete_forever_dialog_title" msgid="799779565921010957">"ശാശ്വതമായി ഇല്ലാതാക്കണോ?"</string>
     <string name="delete_forever_confirmation_message" msgid="514849549688443881">"{count,plural, =1{“<xliff:g id="NAME">{name}</xliff:g>” ശാശ്വതമായി ഇല്ലാതാക്കും. ഇത് പഴയപടിയാക്കാനാകില്ല.}other{# ഇനങ്ങൾ ശാശ്വതമായി ഇല്ലാതാക്കും. ഇത് പഴയപടിയാക്കാനാകില്ല.}}"</string>
     <string name="delete_forever_from_trash_confirmation_message" msgid="2152471525710826703">"{count,plural, =1{“<xliff:g id="NAME">{name}</xliff:g>” ശാശ്വതമായി ഇല്ലാതാക്കും. ഇത് പഴയപടിയാക്കാനാകില്ല.}other{ട്രാഷിലെ # ഇനങ്ങൾ ശാശ്വതമായി ഇല്ലാതാക്കും. ഇത് പഴയപടിയാക്കാനാകില്ല.}}"</string>
+    <string name="delete_confirmation_title_non_local_roots" msgid="4495498157364082591">"{count,plural, =1{ഇനം ഇല്ലാതാക്കണോ?}other{ഇനങ്ങൾ ഇല്ലാതാക്കണോ?}}"</string>
+    <string name="delete_confirmation_message_non_local_roots" msgid="2436874284470655082">"{count,plural, =1{സംഭരിച്ചിരിക്കുന്നത് എവിടെയാണെന്നത് അനുസരിച്ച്, “<xliff:g id="NAME">{name}</xliff:g>” ട്രാഷിലേക്ക് നീക്കുകയോ ശാശ്വതമായി ഇല്ലാതാക്കുകയോ ചെയ്യും.}other{സംഭരിച്ചിരിക്കുന്നത് എവിടെയാണെന്നത് അനുസരിച്ച്, # ഇനങ്ങള്‍ ട്രാഷിലേക്ക് നീക്കുകയോ ശാശ്വതമായി ഇല്ലാതാക്കുകയോ ചെയ്യും.}}"</string>
+    <string name="committal_deletion_dialog_action_button" msgid="4629291448726548316">"ശാശ്വതമായി ഇല്ലാതാക്കുക"</string>
+    <string name="non_committal_deletion_dialog_action_button" msgid="7263211436244133340">"ഇല്ലാതാക്കുക"</string>
     <string name="images_shortcut_label" msgid="2545168016070493574">"ചിത്രങ്ങൾ"</string>
     <string name="archive_loading_failed" msgid="7243436722828766996">"ബ്രൗസുചെയ്യുന്നതിന് ആർക്കൈവ് തുറക്കാനാവുന്നില്ല. ഫയൽ കേടായതോ പിന്തുണയ്ക്കാത്ത ഫോർമാറ്റിലുള്ളതോ ആണ്."</string>
     <string name="name_conflict" msgid="28407269328862986">"ഈ പേരിൽ ഒരു ഫയൽ നിലവിലുണ്ട്."</string>
@@ -359,11 +380,15 @@
     <string name="search_bar_clear" msgid="2072000748823434188">"ടെക്‌സ്‌റ്റ് മായ്‌ക്കുക"</string>
     <string name="search_location_root_folder" msgid="4280523560213522303">"റൂട്ട് ഫോൾഡർ"</string>
     <string name="search_location_everywhere" msgid="747799487494833887">"എല്ലായിടത്തും"</string>
+    <string name="search_location_this_folder" msgid="6458835123175563013">"ഈ ഫോൾഡർ"</string>
     <string name="search_last_modified_any_time" msgid="6027501367865939696">"ഏത് സമയത്തും"</string>
     <string name="search_last_modified_1_day" msgid="7775353928859139915">"ഇന്ന്"</string>
     <string name="search_last_modified_2_days" msgid="7885735119033678756">"ഇന്നലെ"</string>
-    <string name="search_last_modified_7_days" msgid="7634290601544418836">"കഴിഞ്ഞ ആഴ്‌ച"</string>
-    <string name="search_last_modified_30_days" msgid="4936787546211708940">"കഴിഞ്ഞ മാസം"</string>
+    <string name="search_last_modified_7_days" msgid="2196848438553364656">"കഴിഞ്ഞ 7 ദിവസം"</string>
+    <string name="search_last_modified_last_week" msgid="4091781619567116170">"കഴിഞ്ഞ ആഴ്‌ച"</string>
+    <string name="search_last_modified_30_days" msgid="1908328924623630931">"കഴിഞ്ഞ 30 ദിവസം"</string>
+    <string name="search_last_modified_last_month" msgid="2599783690911771529">"കഴിഞ്ഞ മാസം"</string>
+    <string name="search_last_modified_this_year" msgid="7255990517864657031">"ഈ വർഷം"</string>
     <string name="search_last_modified_365_days" msgid="7147134152974373466">"കഴിഞ്ഞ വർഷം"</string>
     <string name="search_file_type_all" msgid="6613664493134355781">"എല്ലാ തരവും"</string>
     <string name="delete_search_history" msgid="2202015025607694515">"തിരയൽ ചരിത്രം <xliff:g id="TEXT">%1$s</xliff:g> ഇല്ലാതാക്കുക"</string>
@@ -378,6 +403,7 @@
     <string name="peek_no_preview" msgid="8717084152736749464">"പ്രിവ്യൂ ലഭ്യമല്ല"</string>
     <string name="peek_metadata_header_title" msgid="6196387248590120756">"വിശദാംശങ്ങൾ"</string>
     <string name="peek_metadata_general_info_title" msgid="5805064715498467299">"പൊതു വിവരങ്ങൾ"</string>
+    <string name="peek_metadata_description" msgid="7421899754020596517">"വിവരണം"</string>
     <string name="peek_metadata_size" msgid="2377426288276139988">"വലുപ്പം"</string>
     <string name="peek_metadata_type" msgid="1386923517471758392">"തരം"</string>
     <string name="peek_metadata_date_modified" msgid="5403086549396155362">"പരിഷ്ക്കരിച്ച തീയതി"</string>
@@ -385,8 +411,16 @@
     <string name="get_info_unknown_file_type" msgid="7976646447316381912">"അജ്ഞാതം"</string>
     <string name="a11y_peek_navigation_icon" msgid="6692873662104342476">"ഫയൽ പ്രിവ്യൂ മറയ്ക്കുക"</string>
     <string name="a11y_peek_image_preview" msgid="3917148390186060263">"<xliff:g id="FILENAME">%s</xliff:g> എന്ന ചിത്രത്തിന്റെ പ്രിവ്യൂ"</string>
+    <string name="a11y_peek_pdf_preview" msgid="8053711864075442979">"<xliff:g id="FILENAME">%s</xliff:g> എന്നതിന്റെ PDF പ്രിവ്യൂ"</string>
+    <string name="a11y_peek_video_preview" msgid="4432201242281529647">"<xliff:g id="FILENAME">%s</xliff:g> എന്നതിന്റെ വീഡിയോ പ്രിവ്യൂ"</string>
+    <string name="a11y_peek_web_preview" msgid="4170322062848705260">"<xliff:g id="FILENAME">%s</xliff:g> എന്നതിന്റെ വെബ് കാഴ്‌ചയുടെ പ്രിവ്യൂ"</string>
+    <string name="a11y_peek_thumbnail_preview" msgid="1886156775171853301">"<xliff:g id="FILENAME">%s</xliff:g> എന്നതിന്റെ ലഘുചിത്ര പ്രിവ്യൂ"</string>
+    <string name="a11y_peek_no_preview" msgid="2877599335047126779">"<xliff:g id="FILENAME">%s</xliff:g> എന്നതിന് പ്രിവ്യൂ ലഭ്യമല്ല"</string>
     <string name="a11y_peek_hide_info_button" msgid="918293386310947930">"വിവര പാനൽ മറയ്ക്കുക"</string>
     <string name="a11y_peek_show_info_button" msgid="9028075652389911413">"വിവര പാനൽ കാണിക്കുക"</string>
+    <string name="spacebar_peek_action" msgid="8810914376944019481">"തിരഞ്ഞെടുത്ത ഫയൽ പ്രിവ്യൂ ചെയ്യാൻ സ്പെയ്‌സ് ബാർ അമർത്തുക"</string>
+    <string name="a11y_action_alternative_separator" msgid="1452394899855625908">", അല്ലെങ്കിൽ "</string>
+    <string name="a11y_action_peek" msgid="1105336422573524158">"ഫയൽ പ്രിവ്യൂ ചെയ്യുക"</string>
     <string name="trash_page_empty_title" msgid="7738038596025884023">"ട്രാഷ് ശൂന്യമാണ്"</string>
     <string name="empty_trash_banner_message" msgid="2993707579621525486">"30 ദിവസത്തിൽ കൂടുതലായി ട്രാഷിലുള്ള ഫയലുകൾ സ്വയമേവ ഇല്ലാതാക്കും"</string>
     <string name="empty_trash_banner_button" msgid="1519946484798771236">"ട്രാഷ് ശൂന്യമാക്കുക"</string>
@@ -397,4 +431,13 @@
     <string name="file_open_in_trash_dialog_message" msgid="907046525752260366">"{count,plural, =1{ഈ ഇനം ആക്‌സസ് ചെയ്യാൻ, അത് പുനഃസ്ഥാപിക്കുക അല്ലെങ്കിൽ ട്രാഷിൽ നിന്ന് പുറത്തേക്ക് വലിച്ചിടുക}other{ഈ ഇനങ്ങൾ ആക്‌സസ് ചെയ്യാൻ, അവ പുനഃസ്ഥാപിക്കുക അല്ലെങ്കിൽ ട്രാഷിൽ നിന്ന് പുറത്തേക്ക് വലിച്ചിടുക}}"</string>
     <string name="file_open_in_trash_dialog_restore_action_button" msgid="3361861500466913305">"പുനഃസ്ഥാപിക്കുക"</string>
     <string name="you_are_offline_banner_message" msgid="4188603129472293852">"നിങ്ങൾ നിലവിൽ ഓഫ്‌ലൈനാണ്. ചില ഫയലുകളും ഫംഗ്‌ഷനുകളും ലഭ്യമല്ല. പൂർണ്ണ ആക്‌സസിന് ഇന്റർനെറ്റിലേക്ക് കണക്റ്റ് ചെയ്യുക."</string>
+    <string name="keyboard_key_enter" msgid="7023277394515935244">"എന്റർ"</string>
+    <string name="keyboard_key_backspace" msgid="7465158587538266635">"ബാക്ക്‌സ്‍പെയ്‍സ്"</string>
+    <string name="dialog_done" msgid="5473319490770279004">"പൂർത്തിയായി"</string>
+    <string name="storage_unmount_success" msgid="3655361784644479550">"<xliff:g id="NAME">%1$s</xliff:g> സുരക്ഷിതമായി ഒഴിവാക്കി"</string>
+    <string name="storage_unmount_failure" msgid="9058420973958042506">"<xliff:g id="NAME">%1$s</xliff:g> സുരക്ഷിതമായി ഒഴിവാക്കാനായില്ല"</string>
+    <string name="confirm_eject_title" msgid="8230219073325113862">"സ്റ്റോറേജ് ഉപകരണം ഇജക്റ്റ് ചെയ്യണോ?"</string>
+    <string name="confirm_eject_body" msgid="7827598289578799833">"ഉപകരണം ഉപയോഗിക്കുന്നു. ഇജക്റ്റ് ചെയ്താൽ ഡാറ്റ നഷ്ടപ്പെട്ടേക്കാം."</string>
+    <string name="storage_device_disconnected" msgid="537489103119188771">"സ്റ്റോറേജ് ഉപകരണം ഡിസ്കണക്റ്റ് ചെയ്തു"</string>
+    <string name="unmountable_root_summary" msgid="3357638365463568646">"ഈ ഉപകരണത്തിന് പിന്തുണയില്ല"</string>
 </resources>

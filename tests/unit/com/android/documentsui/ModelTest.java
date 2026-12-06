@@ -16,8 +16,6 @@
 
 package com.android.documentsui;
 
-import static android.provider.Flags.FLAG_ENABLE_SYNC_STATE;
-
 import static com.android.documentsui.util.FlagUtils.isSyncStateEnabled;
 
 import static junit.framework.Assert.assertEquals;
@@ -30,7 +28,6 @@ import android.database.MatrixCursor;
 import android.database.MergeCursor;
 import android.os.Build;
 import android.platform.test.annotations.EnableFlags;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DocumentsContract.Document;
@@ -108,10 +105,11 @@ public class ModelTest {
 
     private Cursor initCursor() {
         Random rand = new Random();
+        ArrayList<String> columns = new ArrayList<>(COLUMNS);
         if (isSyncStateEnabled()) {
-            COLUMNS.add(Document.COLUMN_CONTENT_SYNC_STATE_FLAGS);
+            columns.add(Document.COLUMN_CONTENT_SYNC_STATE_FLAGS);
         }
-        MatrixCursor c = new MatrixCursor(COLUMNS.toArray(new String[0]));
+        MatrixCursor c = new MatrixCursor(columns.toArray(new String[0]));
         for (int i = 0; i < ITEM_COUNT; ++i) {
             MatrixCursor.RowBuilder row = c.newRow();
             row.add(RootCursorWrapper.COLUMN_USER_ID, USER_ID);
@@ -229,13 +227,36 @@ public class ModelTest {
     }
 
     @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
+    @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void testGetSyncInProgressIds() {
         assertEquals(mIdsForItemsWithSyncInProgress, model.getSyncInProgressModelIds());
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
+    @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
+    public void testReset_ClearsSyncInProgressIds() {
+        assertFalse(model.getSyncInProgressModelIds().isEmpty());
+        model.reset();
+        assertTrue(model.getSyncInProgressModelIds().isEmpty());
+    }
+
+    @Test
+    public void testUpdate_WithNullIds_DoesNotCrash() {
+        DirectoryResult result = new DirectoryResult();
+        result.setCursor(
+                null); // This makes getModelIds() and getSyncInProgressModelIds() return null
+
+        // This should not crash
+        model.update(result);
+
+        assertEquals(0, model.getModelIds().length);
+        assertTrue(model.getSyncInProgressModelIds().isEmpty());
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3})
     public void getHasLimitedFunctionalityWhenOffline() {
         DirectoryResult result = new DirectoryResult();

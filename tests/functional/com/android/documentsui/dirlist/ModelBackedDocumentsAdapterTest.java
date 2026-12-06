@@ -16,8 +16,6 @@
 
 package com.android.documentsui.dirlist;
 
-import static android.provider.Flags.FLAG_ENABLE_SYNC_STATE;
-
 import static com.android.documentsui.dirlist.DirectoryFragment.TICK_VISIBLE_DURATION_MS;
 import static com.android.documentsui.flags.Flags.FLAG_CLOUD_FEATURES;
 import static com.android.documentsui.flags.Flags.FLAG_USE_MATERIAL3;
@@ -35,7 +33,6 @@ import android.content.Context;
 import android.os.Build;
 import android.os.SystemClock;
 import android.platform.test.annotations.EnableFlags;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
@@ -136,8 +133,7 @@ public class ModelBackedDocumentsAdapterTest {
      * removal task.
      */
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({FLAG_CLOUD_FEATURES, FLAG_USE_MATERIAL3})
     public void testJustFinishedSync_stateRemainsForDuration() {
         // The document at position 0 has ID `TEST_MODEL_ID_0`.
@@ -204,8 +200,7 @@ public class ModelBackedDocumentsAdapterTest {
      * removal tasks.
      */
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({FLAG_CLOUD_FEATURES, FLAG_USE_MATERIAL3})
     public void testJustFinishedSync_multipleSyncs() {
         // The document at position 0 has ID `TEST_MODEL_ID_0` and the document at position 1 has ID
@@ -310,8 +305,7 @@ public class ModelBackedDocumentsAdapterTest {
      * replaced with a new one when it finishes another sync.
      */
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({FLAG_CLOUD_FEATURES, FLAG_USE_MATERIAL3})
     public void testJustFinishedSync_stateNotExitedWhenAnotherSyncFinished() {
         // The document at position 0 has ID `TEST_MODEL_ID_0`.
@@ -349,8 +343,7 @@ public class ModelBackedDocumentsAdapterTest {
     // Tests that the task to remove the item from the "just finished sync" also sends an item
     // changed notification.
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-    @RequiresFlagsEnabled({FLAG_ENABLE_SYNC_STATE})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
     @EnableFlags({FLAG_CLOUD_FEATURES, FLAG_USE_MATERIAL3})
     public void testJustFinishedSync_removalTaskSendsItemChangedNotification() {
         // The document at position 0 has ID `TEST_MODEL_ID_0`.

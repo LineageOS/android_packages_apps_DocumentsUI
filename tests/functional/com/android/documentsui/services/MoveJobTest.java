@@ -22,6 +22,7 @@ import static android.app.Notification.EXTRA_PROGRESS_INDETERMINATE;
 import static android.app.Notification.EXTRA_TEXT;
 import static android.app.Notification.EXTRA_TITLE;
 
+import static com.android.documentsui.flags.Flags.FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER;
 import static com.android.documentsui.flags.Flags.FLAG_USE_MATERIAL3;
 import static com.android.documentsui.flags.Flags.FLAG_VISUAL_SIGNALS_RO;
 import static com.android.documentsui.services.FileOperationService.OPERATION_MOVE;
@@ -29,15 +30,20 @@ import static com.android.documentsui.services.FileOperationService.OPERATION_MO
 import static com.google.common.collect.Lists.newArrayList;
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.junit.Assert.assertEquals;
+
 import android.app.Notification;
 import android.net.Uri;
 import android.os.Bundle;
+import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
+import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
 
 import androidx.test.filters.LargeTest;
 import androidx.test.filters.MediumTest;
 
+import com.android.documentsui.R;
 import com.android.documentsui.rules.OverrideFlagsRule;
 
 import org.junit.Rule;
@@ -51,6 +57,31 @@ public class MoveJobTest extends AbstractCopyJobTest<MoveJob> {
 
     public MoveJobTest() {
         super(OPERATION_MOVE);
+    }
+
+    @Test
+    @EnableFlags({FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER})
+    public void testMoveVirtualTypedFile_skip() throws Exception {
+        mDocs.createFolder(mSrcRoot, "hello");
+        Uri testFile =
+                mDocs.createVirtualFile(
+                        mSrcRoot,
+                        "/hello/virtual.sth",
+                        "virtual/mime-type",
+                        FRUITY_BYTES,
+                        "application/pdf",
+                        "text/html");
+
+        MoveJob job = createJob(newArrayList(testFile));
+        job.run();
+        waitForJobFinished();
+
+        // Should be skipped, source not deleted and destination not created.
+        mDocs.assertChildCount(mDestRoot, 0);
+        mDocs.assertChildCount(mSrcRoot, 1);
+
+        assertEquals(1, job.mSkippedDocs.size());
+        mJobListener.assertSucceeded();
     }
 
     @Test
@@ -93,7 +124,8 @@ public class MoveJobTest extends AbstractCopyJobTest<MoveJob> {
             final Notification notification = job.getFailureNotification();
             assertThat(notification.category).isEqualTo(CATEGORY_ERROR);
             final Bundle extras = notification.extras;
-            assertThat(extras.getCharSequence(EXTRA_TITLE)).isEqualTo("Couldn’t move 1 file");
+            assertThat(extras.getCharSequence(EXTRA_TITLE))
+                    .isEqualTo(getFailureNotificationTitle(R.string.move_error_2, 1));
             assertThat(extras.getCharSequence(EXTRA_TEXT)).isEqualTo("Tap to view details");
         }
 
@@ -123,6 +155,12 @@ public class MoveJobTest extends AbstractCopyJobTest<MoveJob> {
 
     @Test
     public void testMoveFiles_NoSrcParent() throws Exception {
+        mResolver.call(
+                DocumentsContract.buildRootsUri(AUTHORITY),
+                "getAndResetMoveDocumentCount",
+                null,
+                null);
+
         Uri testFile1 = mDocs.createDocument(mSrcRoot, "text/plain", "test1.txt");
         mDocs.writeDocument(testFile1, HAM_BYTES);
 
@@ -137,9 +175,19 @@ public class MoveJobTest extends AbstractCopyJobTest<MoveJob> {
         mDocs.assertHasFile(mDestRoot, "test2.txt");
         mDocs.assertFileContents(mDestRoot.documentId, "test1.txt", HAM_BYTES);
         mDocs.assertFileContents(mDestRoot.documentId, "test2.txt", FRUITY_BYTES);
+
+        Bundle out =
+                mResolver.call(
+                        DocumentsContract.buildRootsUri(AUTHORITY),
+                        "getAndResetMoveDocumentCount",
+                        null,
+                        null);
+        int count = out != null ? out.getInt("count") : 0;
+        assertThat(count).isEqualTo(2);
     }
 
     @Test
+    @DisableFlags({FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER})
     public void testMoveVirtualTypedFile() throws Exception {
         mDocs.createFolder(mSrcRoot, "hello");
         Uri testFile = mDocs.createVirtualFile(
@@ -156,6 +204,7 @@ public class MoveJobTest extends AbstractCopyJobTest<MoveJob> {
     }
 
     @Test
+    @DisableFlags({FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER})
     public void testMoveVirtualNonTypedFile() throws Exception {
         runCopyVirtualNonTypedFileTest();
 
@@ -165,6 +214,7 @@ public class MoveJobTest extends AbstractCopyJobTest<MoveJob> {
 
     @Test
     @EnableFlags({FLAG_USE_MATERIAL3, FLAG_VISUAL_SIGNALS_RO})
+    @DisableFlags({FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER})
     public void testMoveVirtualNonTypedFileWithJobProgress() throws Exception {
         runCopyVirtualNonTypedFileTestWithJobProgress();
 
@@ -173,6 +223,7 @@ public class MoveJobTest extends AbstractCopyJobTest<MoveJob> {
     }
 
     @Test
+    @DisableFlags({FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER})
     public void testMove_BackendSideVirtualTypedFile_Fallback() throws Exception {
         Uri testFile = mDocs.createDocumentWithFlags(
                 mSrcRoot.documentId, "virtual/mime-type", "tokyo.sth",
@@ -245,6 +296,24 @@ public class MoveJobTest extends AbstractCopyJobTest<MoveJob> {
     @EnableFlags({FLAG_USE_MATERIAL3, FLAG_VISUAL_SIGNALS_RO})
     public void testMoveFileWithFileNotFound() throws Exception {
         runCopyFileWithFileNotFoundTest();
+    }
+
+    @Test
+    @EnableFlags({FLAG_HOMESCREEN_FILE_OPERATIONS_CONTENTPROVIDER})
+    public void testMoveDirRecursively_onlyTopLevelUrisCreated() throws Exception {
+        Uri testDir1 = mDocs.createFolder(mSrcRoot, "dir1");
+        mDocs.createDocument(testDir1, "text/plain", "test1.txt");
+
+        Uri testDir2 = mDocs.createFolder(testDir1, "dir2");
+        mDocs.createDocument(testDir2, "text/plain", "test2.txt");
+
+        MoveJob job = createJob(newArrayList(testDir1));
+        job.run();
+        waitForJobFinished();
+
+        // Expect exactly 1 created URI for the single top-level directory moved
+        assertEquals(1, job.getCreatedUris().size());
+        assertEquals(1, job.getCreatedSourceUris().size());
     }
 
     // TODO: Add test cases for moving when multi-parented.

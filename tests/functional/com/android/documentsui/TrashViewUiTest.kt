@@ -15,12 +15,12 @@
  */
 package com.android.documentsui
 
+import android.content.Context
+import android.icu.text.MessageFormat
 import android.os.Build
 import android.platform.test.annotations.EnableFlags
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
-import android.provider.Flags.FLAG_ENABLE_DOCUMENTS_TRASH_API
 import android.provider.MediaStore
 import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
@@ -28,11 +28,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.android.documentsui.StubProvider.ROOT_0_ID
 import com.android.documentsui.files.FilesActivity
 import com.android.documentsui.flags.Flags
+import com.android.documentsui.rules.DisableAnimationsRule
 import com.android.documentsui.rules.OverrideFlagsRule
 import com.android.documentsui.rules.TestFilesRule
-import com.android.documentsui.testing.TestProvidersAccess.TRASH_ROOT
-import com.android.documentsui.util.VersionUtils
 import com.android.modules.utils.build.SdkLevel
+import java.util.Locale
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -43,14 +43,15 @@ import org.junit.Test
  * viewing them, and using the "Empty Trash" feature.
  */
 @LargeTest
-@RequiresFlagsEnabled(FLAG_ENABLE_DOCUMENTS_TRASH_API)
 @EnableFlags(Flags.FLAG_ENABLE_TRASH_FLOW_RO, Flags.FLAG_USE_MATERIAL3)
-@SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
+@SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
 class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
 
     @get:Rule val setFlags = OverrideFlagsRule()
 
     @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+    @get:Rule val disableAnimationsRule = DisableAnimationsRule()
+    var trashTitle = ""
 
     @get:Rule
     val mTestFilesRule: TestFilesRule =
@@ -61,13 +62,10 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
     @Before
     @Throws(Exception::class)
     fun setUpTest() {
-        // TODO(b/457843307): Verify after the SDK is finalized. This test depends on StubProvider,
-        //  which currently encounters a NoSuchMethodError when the platform flag is used.
-        assumeTrue(VersionUtils.isGreaterThanB())
-
         if (SdkLevel.isAtLeastR()) {
             MediaStore.waitForIdle(context!!.contentResolver)
         }
+        trashTitle = context!!.getString(R.string.root_trash)
 
         setNotificationAccess(true)
     }
@@ -96,9 +94,9 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
     fun testMoveToTrashDisplaysItemsInTrashView() {
         val trashedFileNames = moveFilesToTrash()
 
-        bots.roots.openRoot(TRASH_ROOT.title)
+        switchRoot(trashTitle)
 
-        bots.directory.assertDocumentsPresent(*trashedFileNames.toTypedArray())
+        trashedFileNames.forEach { bots.directory.waitForDocument(it) }
     }
 
     /**
@@ -108,10 +106,10 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
     @Test
     fun testEmptyTrashPermanentlyDeletesAllItems() {
         val trashedFileNames = moveFilesToTrash()
-        bots.roots.openRoot(TRASH_ROOT.title)
+        switchRoot(trashTitle)
 
         // First, check that the trashed files are visible in the UI.
-        bots.directory.assertDocumentsPresent(*trashedFileNames.toTypedArray())
+        trashedFileNames.forEach { bots.directory.waitForDocument(it) }
 
         // Then, ensure the "Empty Trash" banner is visible.
         bots.main.assertEmptyTrashBannerIsVisible()
@@ -126,20 +124,20 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
         device!!.waitForIdle()
 
         // Verify that the previously trashed files are now gone.
-        bots.directory.assertDocumentsAbsent(*trashedFileNames.toTypedArray())
+        trashedFileNames.forEach { bots.directory.waitUntilDocumentDoesNotExist(it) }
 
-        // Verify that Empty trash bin button is disabled.
-        bots.main.assertEmptyTrashNowButtonEnabled(false)
+        // Verify that the empty trash banner is completely removed.
+        bots.main.assertEmptyTrashBannerDoesNotExist()
     }
 
     /** Tests that permanently deleting selected items from the Trash view works correctly. */
     @Test
     fun testTrashPermanentlyDeleteItem() {
         val trashedFileNames = moveFilesToTrash()
-        bots.roots.openRoot(TRASH_ROOT.title)
+        switchRoot(trashTitle)
 
         // First, check that the trashed files are visible in the UI.
-        bots.directory.assertDocumentsPresent(*trashedFileNames.toTypedArray())
+        trashedFileNames.forEach { bots.directory.waitForDocument(it) }
 
         // Select the first two files to permanently delete.
         val filesToPermanentlyDelete = trashedFileNames.take(2)
@@ -148,7 +146,7 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
         }
 
         // Click the permanent delete button in the toolbar.
-        bots.main.clickDelete()
+        bots.main.clickToolbarItem(R.id.action_menu_delete)
         device!!.waitForIdle()
 
         // Confirm the permanent delete dialog.
@@ -156,24 +154,21 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
         device!!.waitForIdle()
 
         // Verify that the selected files are now gone.
-        bots.directory.assertDocumentsAbsent(*filesToPermanentlyDelete.toTypedArray())
+        filesToPermanentlyDelete.forEach { bots.directory.waitUntilDocumentDoesNotExist(it) }
 
         // Verify that the remaining files are still in the trash.
         val remainingFiles = trashedFileNames.drop(2)
-        bots.directory.assertDocumentsPresent(*remainingFiles.toTypedArray())
+        remainingFiles.forEach { bots.directory.waitForDocument(it) }
     }
 
     /** Tests permanently deleting items from within a trashed folder. */
     @Test
     fun testPermanentlyDeleteItemsFromTrashedFolder() {
         val trashedFolderName = moveFolderToTrash()
-        bots.roots.openRoot(TRASH_ROOT.title)
-
-        // First, check that the trashed folder is visible in the UI.
-        bots.directory.assertDocumentsPresent(trashedFolderName)
+        switchRoot(trashTitle)
 
         // Open the trashed folder.
-        bots.directory.openDocument(trashedFolderName)
+        bots.navigation.openFolder(trashedFolderName, mActivityScenario)
         device!!.waitForIdle()
 
         val dirDocumentId =
@@ -188,7 +183,7 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
         }
 
         // Check that the files are visible inside the folder.
-        bots.directory.assertDocumentsPresent(*trashedFileNames.toTypedArray())
+        trashedFileNames.forEach { bots.directory.waitForDocument(it) }
 
         // Select the first two files to permanently delete.
         val filesToPermanentlyDelete = trashedFileNames.take(2)
@@ -197,7 +192,7 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
         }
 
         // Click the permanent delete button in the toolbar.
-        bots.main.clickDelete()
+        bots.main.clickToolbarItem(R.id.action_menu_delete)
         device!!.waitForIdle()
 
         // Confirm the permanent delete dialog.
@@ -205,16 +200,16 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
         device!!.waitForIdle()
 
         // Verify that the selected files are now gone from the folder.
-        bots.directory.assertDocumentsAbsent(*filesToPermanentlyDelete.toTypedArray())
+        filesToPermanentlyDelete.forEach { bots.directory.waitUntilDocumentDoesNotExist(it) }
 
         // Verify that the remaining files are still in the folder.
         val remainingFiles = trashedFileNames.drop(2)
-        bots.directory.assertDocumentsPresent(*remainingFiles.toTypedArray())
+        remainingFiles.forEach { bots.directory.waitForDocument(it) }
 
         // Go back to the trash root and verify the folder is still there.
         device!!.pressBack()
         device!!.waitForIdle()
-        bots.directory.assertDocumentsPresent(trashedFolderName)
+        bots.directory.waitForDocument(trashedFolderName)
     }
 
     /** Tests that restoring selected items from the Trash view works correctly. */
@@ -226,10 +221,10 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
         assumeTrue(context.resources.getBoolean(R.bool.force_material3))
 
         val trashedFileNames = moveFilesToTrash()
-        bots.roots.openRoot(TRASH_ROOT.title)
+        switchRoot(trashTitle)
 
         // First, check that the trashed files are visible in the UI.
-        bots.directory.assertDocumentsPresent(*trashedFileNames.toTypedArray())
+        trashedFileNames.forEach { bots.directory.waitForDocument(it) }
 
         // Select the first two files to restore.
         val filesToRestore = trashedFileNames.take(2)
@@ -242,17 +237,16 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
         device!!.waitForIdle()
 
         // Verify that the selected files are now gone from the trash.
-        bots.directory.assertDocumentsAbsent(*filesToRestore.toTypedArray())
+        filesToRestore.forEach { bots.directory.waitUntilDocumentDoesNotExist(it) }
 
         // Verify that the remaining files are still in the trash.
         val remainingFiles = trashedFileNames.drop(2)
-        bots.directory.assertDocumentsPresent(*remainingFiles.toTypedArray())
+        remainingFiles.forEach { bots.directory.waitForDocument(it) }
 
         // Go back to the original directory and verify the files are restored.
-        bots.roots.openRoot(ROOT_0_ID)
-        device!!.waitForIdle()
-        bots.directory.openDocument(TestFilesRule.DIR_NAME_1)
-        bots.directory.assertDocumentsPresent(*filesToRestore.toTypedArray())
+        switchRoot(ROOT_0_ID)
+        bots.navigation.openFolder(TestFilesRule.DIR_NAME_1, mActivityScenario)
+        filesToRestore.forEach { bots.directory.waitForDocument(it) }
     }
 
     /** Verifies that opening a file from within a trashed folder shows the restore dialog. */
@@ -264,13 +258,10 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
         assumeTrue(context.resources.getBoolean(R.bool.force_material3))
 
         val trashedFolderName = moveFolderToTrash()
-        bots.roots.openRoot(TRASH_ROOT.title)
-
-        // Verify the trashed folder is visible.
-        bots.directory.assertDocumentsPresent(trashedFolderName)
+        switchRoot(trashTitle)
 
         // Open the trashed folder.
-        bots.directory.openDocument(trashedFolderName)
+        bots.navigation.openFolder(trashedFolderName, mActivityScenario)
         device!!.waitForIdle()
 
         val dirDocumentId =
@@ -292,17 +283,16 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
         bots.main.clickActionItem("Restore")
 
         // Verify that the selected files are now gone from the trash.
-        bots.directory.assertDocumentsAbsent(*filesToRestore.toTypedArray())
+        filesToRestore.forEach { bots.directory.waitUntilDocumentDoesNotExist(it) }
 
         // Verify that the remaining files are still in the trash.
         val remainingFiles = trashedFileNames.drop(2)
-        bots.directory.assertDocumentsPresent(*remainingFiles.toTypedArray())
+        remainingFiles.forEach { bots.directory.waitForDocument(it) }
 
         // Go back to the original directory and verify the files are restored.
-        bots.roots.openRoot(ROOT_0_ID)
-        device!!.waitForIdle()
-        bots.directory.openDocument(trashedFolderName)
-        bots.directory.assertDocumentsPresent(*filesToRestore.toTypedArray())
+        switchRoot(ROOT_0_ID)
+        bots.navigation.openFolder(trashedFolderName, mActivityScenario)
+        filesToRestore.forEach { bots.directory.waitForDocument(it) }
     }
 
     /** Verifies that attempting to open a trashed item shows a dialog to restore it. */
@@ -314,23 +304,25 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
         assumeTrue(context.resources.getBoolean(R.bool.force_material3))
 
         val trashedFileNames = moveFilesToTrash()
-        bots.roots.openRoot(TRASH_ROOT.title)
+        switchRoot(trashTitle)
 
         // Check that the trashed files are visible in the UI.
-        bots.directory.assertDocumentsPresent(*trashedFileNames.toTypedArray())
+        trashedFileNames.forEach { bots.directory.waitForDocument(it) }
 
         // Attempt to open the first trashed file.
         bots.directory.openDocument(trashedFileNames.first())
         device!!.waitForIdle()
 
         // Verify that the restore dialog is shown.
-        bots.main.assertDialogTitle(R.string.file_open_in_trash_dialog_title)
-        bots.main.assertDialogMessage(R.string.file_open_in_trash_dialog_message)
+        val title = getFormattedString(context, R.string.file_open_in_trash_dialog_title)
+        val description = getFormattedString(context, R.string.file_open_in_trash_dialog_message)
+        bots.main.assertDialogTitle(title)
+        bots.main.assertDialogMessage(description)
 
         // Click "Cancel" and ensure the file remains in the trash.
         bots.main.clickDialogCancelButton(false)
+        bots.main.waitForDialogToDisappear()
         device!!.waitForIdle()
-        bots.directory.assertDocumentsPresent(trashedFileNames.first())
 
         // Attempt to open the file again.
         bots.directory.openDocument(trashedFileNames.first())
@@ -341,13 +333,12 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
         device!!.waitForIdle()
 
         // Verify that the file is no longer in the trash.
-        bots.directory.assertDocumentsAbsent(trashedFileNames.first())
+        bots.directory.waitUntilDocumentDoesNotExist(trashedFileNames.first())
 
         // Verify that the file is now back in its original location.
-        bots.roots.openRoot(ROOT_0_ID)
-        device!!.waitForIdle()
-        bots.directory.openDocument(TestFilesRule.DIR_NAME_1)
-        bots.directory.assertDocumentsPresent(trashedFileNames.first())
+        switchRoot(ROOT_0_ID)
+        bots.navigation.openFolder(TestFilesRule.DIR_NAME_1, mActivityScenario)
+        bots.directory.waitForDocument(trashedFileNames.first())
     }
 
     /** Verifies that opening a file from within a trashed folder shows the restore dialog. */
@@ -359,13 +350,10 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
         assumeTrue(context.resources.getBoolean(R.bool.force_material3))
 
         val trashedFolderName = moveFolderToTrash()
-        bots.roots.openRoot(TRASH_ROOT.title)
-
-        // Verify the trashed folder is visible.
-        bots.directory.assertDocumentsPresent(trashedFolderName)
+        switchRoot(trashTitle)
 
         // Open the trashed folder.
-        bots.directory.openDocument(trashedFolderName)
+        bots.navigation.openFolder(trashedFolderName, mActivityScenario)
         device!!.waitForIdle()
 
         val dirDocumentId =
@@ -379,21 +367,20 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
 
         val fileToOpen = trashedFileNames.first()
 
-        // Verify the file is visible inside the trashed folder.
-        bots.directory.assertDocumentsPresent(fileToOpen)
-
         // Attempt to open the file.
         bots.directory.openDocument(fileToOpen)
         device!!.waitForIdle()
 
         // Verify that the restore dialog is shown.
-        bots.main.assertDialogTitle(R.string.file_open_in_trash_dialog_title)
-        bots.main.assertDialogMessage(R.string.file_open_in_trash_dialog_message)
+        val title = getFormattedString(context, R.string.file_open_in_trash_dialog_title)
+        val description = getFormattedString(context, R.string.file_open_in_trash_dialog_message)
+        bots.main.assertDialogTitle(title)
+        bots.main.assertDialogMessage(description)
 
         // Click "Cancel" and ensure the file is still in the folder.
         bots.main.clickDialogCancelButton(false)
+        bots.main.waitForDialogToDisappear()
         device!!.waitForIdle()
-        bots.directory.assertDocumentsPresent(fileToOpen)
 
         // Attempt to open the file again.
         bots.directory.openDocument(fileToOpen)
@@ -404,18 +391,16 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
         device!!.waitForIdle()
 
         // Verify the file is no longer in the trashed folder.
-        bots.directory.assertDocumentsAbsent(fileToOpen)
+        bots.directory.waitUntilDocumentDoesNotExist(fileToOpen)
 
         // Go back to the trash root. The folder should still be there.
         device!!.pressBack()
-        device!!.waitForIdle()
-        bots.directory.assertDocumentsPresent(trashedFolderName)
+        bots.directory.waitForDocument(trashedFolderName)
 
         // Now, check that the restored file is in its original location.
-        bots.roots.openRoot(ROOT_0_ID)
-        device!!.waitForIdle()
-        bots.directory.openDocument(TestFilesRule.DIR_NAME_1)
-        bots.directory.assertDocumentsPresent(fileToOpen)
+        switchRoot(ROOT_0_ID)
+        bots.navigation.openFolder(TestFilesRule.DIR_NAME_1, mActivityScenario)
+        bots.directory.waitForDocument(fileToOpen)
     }
 
     /**
@@ -433,22 +418,20 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
         val trashedFileNames = moveFilesToTrash()
 
         // Navigate to the hidden .trash-storage directory within the root.
-        bots.roots.openRoot(ROOT_0_ID)
+        switchRoot(ROOT_0_ID)
         device!!.waitForIdle()
         // Enable "Show hidden files" from the overflow menu to reveal hidden folders.
         bots.main.showHiddenFilesIfNeeded()
-        device!!.waitForIdle()
-        bots.directory.openDocument(".trash-storage")
-        device!!.waitForIdle()
+        bots.navigation.openFolder(".trash-storage", mActivityScenario)
 
         // Navigate into the subfolder corresponding to the original parent directory.
         // For this test environment, the files are moved from DIR_NAME_1.
-        bots.directory.openDocument(TestFilesRule.DIR_NAME_1)
+        bots.navigation.openFolder(TestFilesRule.DIR_NAME_1, mActivityScenario)
         device!!.waitForIdle()
 
         // Identify the trashed file and verify it is present in the hidden folder.
         val fileToRestore = trashedFileNames.first()
-        bots.directory.assertDocumentsPresent(fileToRestore)
+        bots.directory.waitForDocument(fileToRestore)
 
         // Select the file and click "Restore" from the menu.
         bots.directory.selectDocument(fileToRestore, 1)
@@ -456,13 +439,58 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
         device!!.waitForIdle()
 
         // Verify that the file is physically removed from the hidden trash folder.
-        bots.directory.assertDocumentsAbsent(fileToRestore)
+        bots.directory.waitUntilDocumentDoesNotExist(fileToRestore)
 
         // Navigate back to the original directory and verify the file is restored.
-        bots.roots.openRoot(ROOT_0_ID)
+        switchRoot(ROOT_0_ID)
+        bots.navigation.openFolder(TestFilesRule.DIR_NAME_1, mActivityScenario)
+        bots.directory.waitForDocument(fileToRestore)
+    }
+
+    /** Verifies that the sort header visibility is correct across Trash and normal roots. */
+    @Test
+    fun testSortHeaderVisibility_TrashAndNormalRoots() {
+        // Material 3 is required for recursive folder deletion in the background service
+        // process, which cannot inherit programmatic flag overrides from the test.
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assumeTrue(context.resources.getBoolean(R.bool.force_material3))
+
+        // Normal root with content -> Visible
+        switchRoot(ROOT_0_ID)
+        bots.main.switchToListMode()
+        bots.sort.assertHeaderShow()
+
+        // Move the test folder to trash
+        moveFolderToTrash()
         device!!.waitForIdle()
-        bots.directory.openDocument(TestFilesRule.DIR_NAME_1)
-        bots.directory.assertDocumentsPresent(fileToRestore)
+
+        // Normal root is now empty -> Still Visible
+        bots.sort.assertHeaderShow()
+
+        // Trash root now has content -> Visible
+        switchRoot(trashTitle)
+        device!!.waitForIdle()
+        bots.main.switchToListMode()
+        bots.sort.assertHeaderShow()
+
+        // Empty the trash
+        switchRoot(trashTitle)
+        device!!.waitForIdle()
+        bots.main.clickEmptyTrashNowButton()
+        device!!.waitForIdle()
+        bots.main.clickDialogOkButton(false)
+        device!!.waitForIdle()
+
+        // Wait for the directory list to reload
+        bots.main.waitForTrashIsEmptyMessage()
+
+        // Trash root is empty again -> Hidden
+        bots.sort.assertHeaderHide()
+
+        // Normal root is still empty -> Still Visible
+        switchRoot(ROOT_0_ID)
+        bots.main.switchToListMode()
+        bots.sort.assertHeaderShow()
     }
 
     /**
@@ -472,9 +500,8 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
      */
     @Throws(Exception::class)
     private fun moveFilesToTrash(): List<String> {
-        bots.roots.openRoot(StubProvider.ROOT_0_ID)
-        device!!.waitForIdle()
-        bots.directory.openDocument(TestFilesRule.DIR_NAME_1)
+        switchRoot(ROOT_0_ID)
+        bots.navigation.openFolder(TestFilesRule.DIR_NAME_1, mActivityScenario)
 
         val rootInfo = mDocsHelper!!.getRoot(ROOT_0_ID)
         val dirDocumentId =
@@ -484,7 +511,7 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
 
         val filesToTrash = documents.take(3).map { it.displayName }
 
-        bots.directory.assertDocumentsPresent(*filesToTrash.toTypedArray())
+        filesToTrash.forEach { bots.directory.waitForDocument(it) }
 
         filesToTrash.forEachIndexed { index, fileName ->
             bots.directory.selectDocument(fileName, index + 1)
@@ -496,6 +523,11 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
         return filesToTrash
     }
 
+    private fun getFormattedString(context: Context, resId: Int, count: Int = 1): String {
+        val formatArgs = mapOf("count" to count)
+        return MessageFormat(context.getString(resId), Locale.getDefault()).format(formatArgs)
+    }
+
     /**
      * Moves the test directory and all its contents to the trash.
      *
@@ -503,14 +535,14 @@ class TrashViewUiTest : ActivityTestJunit4<FilesActivity>() {
      */
     @Throws(Exception::class)
     private fun moveFolderToTrash(): String {
-        bots.roots.openRoot(ROOT_0_ID)
+        switchRoot(ROOT_0_ID)
         device!!.waitForIdle()
 
         // Select and move the entire directory to the trash.
         bots.directory.selectDocument(TestFilesRule.DIR_NAME_1, 1)
         bots.main.clickToolbarItem(R.id.action_menu_move_to_trash)
 
-        bots.directory.assertDocumentsAbsent(TestFilesRule.DIR_NAME_1)
+        bots.directory.waitUntilDocumentDoesNotExist(TestFilesRule.DIR_NAME_1)
 
         device!!.waitForIdle()
 

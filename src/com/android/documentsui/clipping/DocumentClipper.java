@@ -21,14 +21,17 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.net.Uri;
 
+import androidx.annotation.Nullable;
 import androidx.recyclerview.selection.Selection;
 
+import com.android.documentsui.DocumentsAccess;
 import com.android.documentsui.base.DocumentInfo;
 import com.android.documentsui.base.DocumentStack;
 import com.android.documentsui.services.FileOperationService.OpType;
 import com.android.documentsui.services.FileOperations;
 
 import java.util.List;
+import java.util.concurrent.Executor;
 import java.util.function.Function;
 
 public interface DocumentClipper {
@@ -40,8 +43,18 @@ public interface DocumentClipper {
     static final String OP_JUMBO_SELECTION_SIZE = "jumboSelection-size";
     static final String OP_JUMBO_SELECTION_TAG = "jumboSelection-tag";
 
-    static public DocumentClipper create(Context context, ClipStore clipStore) {
-        return new RuntimeDocumentClipper(context, clipStore);
+    /**
+     * Creates a new DocumentClipper.
+     *
+     * @param context the context to use.
+     * @param clipStore the clip store to use.
+     * @param bgExecutor the background executor to use for asynchronous operations.
+     * @param mainExecutor the main executor to use for UI callbacks.
+     * @return a new DocumentClipper.
+     */
+    static DocumentClipper create(
+            Context context, ClipStore clipStore, Executor bgExecutor, Executor mainExecutor) {
+        return new RuntimeDocumentClipper(context, clipStore, bgExecutor, mainExecutor);
     }
 
     boolean hasItemsToPaste();
@@ -63,17 +76,19 @@ public interface DocumentClipper {
      */
     ClipData getClipDataForDocuments(List<Uri> uris, @OpType int opType);
 
-    /**
-     * Puts {@code ClipData} in a primary clipboard, describing a copy operation
-     */
-    void clipDocumentsForCopy(Function<String, Uri> uriBuilder, Selection<String> selection);
+    /** Puts {@code ClipData} in a primary clipboard, describing a copy operation */
+    void clipDocumentsForCopy(
+            Function<String, Uri> uriBuilder,
+            Selection<String> selection,
+            String supportedDestinationAuthority);
 
     /** Puts {@code ClipData} in a primary clipboard, describing a cut operation */
     void clipDocumentsForCut(
             Function<String, Uri> uriBuilder,
             Selection<String> selection,
-            DocumentInfo parent,
-            boolean isFromRecents);
+            @Nullable DocumentInfo parent,
+            boolean isFromRecents,
+            String supportedDestinationAuthority);
 
     /**
      * Copies documents from clipboard. It's the same as {@link #copyFromClipData} with clipData
@@ -81,12 +96,14 @@ public interface DocumentClipper {
      *
      * @param destination destination document.
      * @param docStack the document stack to the destination folder (not including the destination
-     *                 folder)
+     *     folder)
+     * @param docsAccess the document access object used to resolve URIs.
      * @param callback callback to notify when operation is scheduled or rejected.
      */
     void copyFromClipboard(
             DocumentInfo destination,
             DocumentStack docStack,
+            DocumentsAccess docsAccess,
             FileOperations.Callback callback);
 
     /**
@@ -94,53 +111,59 @@ public interface DocumentClipper {
      * returned from {@link ClipboardManager#getPrimaryClip()}.
      *
      * @param docStack the document stack to the destination folder,
+     * @param docsAccess the document access object used to resolve URIs.
      * @param callback callback to notify when operation is scheduled or rejected.
      */
     void copyFromClipboard(
-            DocumentStack docStack,
-            FileOperations.Callback callback);
+            DocumentStack docStack, DocumentsAccess docsAccess, FileOperations.Callback callback);
 
     /**
      * Copies documents from given clip data to a folder.
      *
      * @param destination destination folder
      * @param docStack the document stack to the destination folder (not including the destination
-     *                 folder)
+     *     folder)
      * @param clipData the clipData to copy from
+     * @param docsAccess the document access object used to resolve URIs.
      * @param callback callback to notify when operation is scheduled or rejected.
      */
     void copyFromClipData(
             DocumentInfo destination,
             DocumentStack docStack,
             ClipData clipData,
+            DocumentsAccess docsAccess,
             FileOperations.Callback callback);
 
     /**
      * Copies documents from given clip data to a folder, ignoring the op type in clip data.
      *
      * @param dstStack the document stack to the destination folder, including the destination
-     *                 folder.
+     *     folder.
      * @param clipData the clipData to copy from
      * @param opType the operation type
+     * @param docsAccess the document access object used to resolve URIs.
      * @param callback callback to notify when operation is scheduled or rejected.
      */
     void copyFromClipData(
             DocumentStack dstStack,
             ClipData clipData,
             @OpType int opType,
+            DocumentsAccess docsAccess,
             FileOperations.Callback callback);
 
     /**
      * Copies documents from given clip data to a folder.
      *
      * @param dstStack the document stack to the destination folder, including the destination
-     *            folder.
+     *     folder.
      * @param clipData the clipData to copy from
+     * @param docsAccess the document access object used to resolve URIs.
      * @param callback callback to notify when operation is scheduled or rejected.
      */
     void copyFromClipData(
             DocumentStack dstStack,
             ClipData clipData,
+            DocumentsAccess docsAccess,
             FileOperations.Callback callback);
 
     /**

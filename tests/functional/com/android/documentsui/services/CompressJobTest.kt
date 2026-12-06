@@ -30,6 +30,7 @@ import androidx.test.filters.MediumTest
 import com.android.documentsui.base.DocumentInfo
 import com.android.documentsui.flags.Flags.FLAG_USE_MATERIAL3
 import com.android.documentsui.flags.Flags.FLAG_ZIP_NG_RO
+import com.android.documentsui.R
 import com.android.documentsui.rules.OverrideFlagsRule
 import com.android.documentsui.services.CompressJob.getArchiveName
 import com.android.documentsui.services.FileOperationService.OPERATION_COMPRESS
@@ -319,9 +320,12 @@ internal class CompressJobTest : AbstractJobTest<CompressJob>() {
                 assertThat(getCharSequence(EXTRA_TITLE))
                     .isEqualTo(
                         if (isZipNgFlagEnabled()) {
-                            "Couldn’t zip 2 files"
+                            getFailureNotificationTitle(R.string.compress_error_2, 2)
                         } else {
-                            "Couldn’t compress 2 items"
+                            getFailureNotificationTitle(
+                                R.string.compress_error_notification_title,
+                                2,
+                            )
                         }
                     )
                 assertThat(getCharSequence(EXTRA_TEXT)).isEqualTo("Tap to view details")

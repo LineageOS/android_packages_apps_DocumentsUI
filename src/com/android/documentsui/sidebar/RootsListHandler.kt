@@ -120,4 +120,12 @@ internal interface RootsListHandler {
    * @return the item view.
    */
   fun getItemViewForContextMenu(menuInfo: ContextMenu.ContextMenuInfo?): View?
+
+    /** Set listener for long click context menu events. */
+    fun setOnLongClickContextMenuListener(listener: OnLongClickContextMenuListener)
+}
+
+/** Listener for long click context menu events. */
+interface OnLongClickContextMenuListener {
+    fun onLongClickContextMenu(item: Item, view: View)
 }

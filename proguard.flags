@@ -66,6 +66,7 @@
   int ic_menu_copy;
   int ic_root_download;
   int ic_root_homescreen;
+  int ic_root_screenshots;
   int ic_sd_storage;
   int root_list_selector;
   int work_off;
@@ -116,6 +117,8 @@
   int drawer_layout;
   int inspector_details_view;
   int job_progress_panel_title;
+  int menu_item_root;
+  int menu_recycler_view;
   int option_menu_create_dir;
   int option_menu_debug;
   int option_menu_extract_all;
@@ -129,6 +132,7 @@
   int option_menu_sort;
   int peek_container;
   int peek_preview_container;
+  int relative_layout_added_for_arrows;
   int root_menu_eject_root;
   int root_menu_open_in_new_window;
   int root_menu_paste_into_folder;
@@ -139,6 +143,7 @@
   int table_header;
   int tabs;
   int tabs_container;
+  int thumbnail;
   int toolbar;
 }
 -keep class com.android.documentsui.R$layout {
@@ -172,10 +177,15 @@
   int downloads_label;
   int empty;
   int local_summary_provider;
+  int menu_browse;
   int menu_copy;
   int menu_copy_to_clipboard;
+  int menu_create_dir;
+  int menu_cut_to_clipboard;
+  int menu_extract_here;
   int menu_inspect;
   int menu_move;
+  int menu_open;
   int menu_open_with;
   int menu_open_in_new_window;
   int menu_permanently_delete;
@@ -208,6 +218,7 @@
   int metadata_shutter_speed;
   int name_conflict;
   int no_results;
+  int peek_no_preview;
   int personal_tab;
   int preferred_root_package;
   int quiet_mode_button;
@@ -277,6 +288,10 @@
   public float getHalfExpandedRatio();
 }
 
+-keep class com.android.documentsui.JobPanelController {
+  public void setDisableAnimation(boolean);
+}
+
 -keep class com.android.documentsui.JobPanelViewModel$Companion {
   public void setDisableAutoDismiss(boolean);
 }
@@ -286,13 +301,29 @@
 }
 
 # This is used in the unit test RecyclerRootsAdapterTest
+-keep class androidx.recyclerview.widget.RecyclerView {
+  public boolean hasPendingAdapterUpdates();
+  public boolean isAnimating();
+  public boolean isComputingLayout();
+  public int getScrollState();
+}
 -keep class androidx.recyclerview.widget.RecyclerView$AdapterDataObserver {
   public void onItemRangeChanged(int, int, Object);
+}
+
+# Keep RecyclerView.isAnimating() for UI tests.
+-keepclassmembers class androidx.recyclerview.widget.RecyclerView {
+    public boolean isAnimating();
 }
 
 # Temporarily add this here because the class is not used in the source code yet, will remove it
 # after adopting the class in the follow-up CL.
 -keep class com.android.documentsui.sidebar.RecyclerRootsAdapter { *; }
+
+-keep class com.android.documentsui.queries.SearchChipViewManager {
+  public com.google.android.material.button.MaterialButton getChipBarLeftArrow();
+  public com.google.android.material.button.MaterialButton getChipBarRightArrow();
+}
 
 -keep class com.android.documentsui.queries.SearchOptionsState {
   *;
@@ -350,6 +381,7 @@
 -keep class androidx.drawerlayout.widget.DrawerLayout {
   public void addDrawerListener(androidx.drawerlayout.widget.DrawerLayout$DrawerListener);
   public void closeDrawer(int);
+  public boolean isOpen();
   public boolean isDrawerOpen(int);
   public boolean isDrawerVisible(int);
   public void openDrawer(int);
@@ -371,8 +403,8 @@
 -keep class com.android.documentsui.base.ShortcutInfo { *; }
 -keep class com.android.documentsui.base.SidebarEntryItemInfo { *; }
 -keep class android.provider.Flags {
-  public static boolean enableDocumentsTrashApi();
-  public static boolean enableSyncState();
+  public static boolean enableDocumentsproviderSearchByDocumentApi();
+  public static boolean enableFlagUnmountable();
 }
 -keep class com.android.documentsui.sidebar.BaseSidebarEntryItem { *; }
 -keep class com.android.documentsui.sidebar.ShortcutItem { *; }
@@ -384,6 +416,7 @@
 -keep class com.android.documentsui.ModelSummariesUpdate { *; }
 
 -keep class com.android.documentsui.base.PathExtractor { *; }
+-keep class com.android.documentsui.base.ContentResolverWrapper { *; }
 
 -keep class com.android.documentsui.services.JobProgress {
   public <init>(java.lang.String, int, int, java.lang.String, int, boolean);
@@ -392,3 +425,50 @@
 -keep class com.android.documentsui.sidebar.NavRailShortcutItem { *; }
 -keep class com.android.documentsui.approveddochandlers.ApprovedDocHandlers { *; }
 -keep class com.android.documentsui.approveddochandlers.ApprovedDocHandler { *; }
+
+# Keep ColumnStorage for the unit tests.
+-keep class com.android.documentsui.sorting.ColumnStorage { *; }
+-keep class com.android.documentsui.sorting.StringColumn { *; }
+-keep class com.android.documentsui.sorting.BlobColumn { *; }
+-keep class com.android.documentsui.sorting.DoubleColumn { *; }
+-keep class com.android.documentsui.sorting.LongColumn { *; }
+
+# Keep InMemorySortingCursorWrapper and its test for unit tests.
+-keep class com.android.documentsui.sorting.InMemorySortingCursorWrapper { *; }
+-keep class com.android.documentsui.sorting.InMemorySortingCursorWrapperTest { *; }
+
+# Keep Speedometer for unit tests.
+-keep class com.android.documentsui.services.Speedometer { *; }
+
+# Keep loaders, ObserverRegistrationManager, ObserverProxy, and inner classes for unit tests.
+-keep class com.android.documentsui.loaders.ObserverRegistrationManager** { *; }
+-keep class com.android.documentsui.loaders.ObserverProxy { *; }
+-keep class com.android.documentsui.loaders.SingleProviderSearchLoader { *; }
+-keep class com.android.documentsui.loaders.SearchLoader { *; }
+-keep class com.android.documentsui.loaders.FolderLoader { *; }
+-keep class com.android.documentsui.loaders.ContinuousSearchLoader { *; }
+
+# Keep ListAdapter.getCurrentList() for unit test.
+-keep class com.android.documentsui.ui.menu.CustomPopupMenuAdapter {
+  public java.util.List getCurrentList();
+}
+# Keep the OnLoadCanceledListener interface as it is implemented by test
+# listeners in DocumentsUIUnitTests. Also keep methods for registering
+# and unregistering it.
+-keep interface androidx.loader.content.Loader$OnLoadCanceledListener { *; }
+-keepclassmembers class androidx.loader.content.Loader {
+    public void registerOnLoadCanceledListener(androidx.loader.content.Loader$OnLoadCanceledListener);
+    public void unregisterOnLoadCanceledListener(androidx.loader.content.Loader$OnLoadCanceledListener);
+}
+
+# Keep createKeyHandler() in InputHandlers for unit tests.
+-keep class com.android.documentsui.dirlist.InputHandlers {
+    com.android.documentsui.dirlist.KeyboardEventListener createKeyHandler();
+}
+
+# Keep Peek classes and interfaces for tests
+-keep class com.android.documentsui.peek.MetadataItemView { *; }
+-keep class com.android.documentsui.peek.PeekInputHandler { *; }
+-keep interface com.android.documentsui.peek.PeekController { *; }
+-keep class com.android.documentsui.peek.FileTypeHandlerFactory { *; }
+-keep interface androidx.media3.common.Player { *; }

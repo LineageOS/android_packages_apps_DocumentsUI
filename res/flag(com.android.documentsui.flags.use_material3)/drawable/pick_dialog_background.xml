@@ -13,7 +13,19 @@
      See the License for the specific language governing permissions and
      limitations under the License.
 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="?attr/colorSurfaceContainer" />
-    <corners android:radius="16dp" />
-</shape>
+
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Override the focus color to avoid the default gray overlay. -->
+    <item android:state_focused="true">
+        <shape>
+            <solid android:color="?attr/colorSurfaceContainer" />
+            <corners android:radius="@dimen/pick_dialog_corner_radius" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <solid android:color="?attr/colorSurfaceContainer" />
+            <corners android:radius="@dimen/pick_dialog_corner_radius" />
+        </shape>
+    </item>
+</selector>

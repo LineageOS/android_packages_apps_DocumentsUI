@@ -19,6 +19,7 @@ package com.android.documentsui.services
 import android.app.Notification
 import android.content.ContentResolver
 import android.content.Context
+import android.media.MediaPlayer
 import android.os.DeadObjectException
 import android.provider.DocumentsContract
 import android.util.Log
@@ -66,13 +67,14 @@ class TrashJob(
     }
 
     override fun getProgressNotification(): Notification {
-        mProgressBuilder.setProgress(mResourceUris.itemCount, mDocsProcessed, false)
+        val builder = progressBuilder
+        builder.setProgress(mResourceUris.itemCount, mDocsProcessed, false)
         val format = service.getString(R.string.move_to_trash_progress)
-        mProgressBuilder.setSubText(String.format(format, mDocsProcessed, mResourceUris.itemCount))
+        builder.setSubText(String.format(format, mDocsProcessed, mResourceUris.itemCount))
 
-        mProgressBuilder.setContentText(null)
+        builder.setContentText(null)
 
-        return mProgressBuilder.build()
+        return builder.build()
     }
 
     override fun getFailureNotification(): Notification {
@@ -97,6 +99,8 @@ class TrashJob(
             failedDocs,
             failedUris,
             failedPaths,
+            createdSourceUris,
+            createdUris,
         )
     }
 
@@ -119,6 +123,20 @@ class TrashJob(
             if (isCanceled) {
                 return
             }
+        }
+        if (!hasFailures()) {
+            playTrashSound()
+        }
+    }
+
+    private fun playTrashSound() {
+        try {
+            MediaPlayer.create(service, R.raw.trash)?.apply {
+                setOnCompletionListener { mp -> mp.release() }
+                start()
+            } ?: Log.w(TAG, "Failed to create MediaPlayer for trash sound")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to play trash sound", e)
         }
     }
 

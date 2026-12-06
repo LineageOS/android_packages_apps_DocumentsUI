@@ -17,6 +17,7 @@
 <resources xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="missing_rename_error" msgid="9098952207447981103">"Angiv et nyt navn"</string>
+    <string name="empty_string_rename_error" msgid="2758796092556148316">"Angiv et navn"</string>
     <string name="hidden_file_rename_warning" msgid="5427365657393208836">"Filer med . i starten af deres navn er skjult"</string>
     <string name="rename_invalid_character" msgid="5795828095376129943">"Ugyldigt tegn: "</string>
     <string name="add_folder_name_error" msgid="6014615052491406810">"Du skal tilføje navnet på en mappe"</string>
@@ -27,8 +28,8 @@
     <string name="summary_consent_title" msgid="649526095415341516"></string>
     <string name="summary_consent_message" msgid="5608129539202973666"></string>
     <string name="summary_consent_ok_button" msgid="7813177426978382632">"Aktivér"</string>
-    <string name="summary_consent_cancel_button" msgid="2971058893677958570">"Spørg mig ikke igen"</string>
-    <string name="summary_consent_remind_later_button" msgid="1499532238918418225">"Ikke nu"</string>
+    <string name="summary_consent_cancel_button" msgid="2040886337024654711">"Nej tak"</string>
+    <string name="summary_consent_remind_later_button" msgid="696862535537336103">"Spørg igen senere"</string>
     <!-- no translation found for launcher_label (799410258349837668) -->
     <skip />
     <string name="title_open" msgid="3165686459158020921">"Åbn fra"</string>
@@ -45,7 +46,7 @@
     <string name="menu_save" msgid="5195367497138965168">"Gem"</string>
     <string name="menu_share" msgid="4307140947108068356">"Del"</string>
     <string name="menu_delete" msgid="1022254131543256626">"Slet"</string>
-    <string name="menu_permanently_delete" msgid="7144967435018939304">"Slet for evigt"</string>
+    <string name="menu_permanently_delete" msgid="981952018203371863">"Slet"</string>
     <string name="menu_move_to_trash" msgid="1809017212900920775">"Flyt til papirkurv"</string>
     <string name="menu_restore_from_trash" msgid="6335501796145576127">"Gendan"</string>
     <string name="menu_select_all" msgid="7600576812185570403">"Vælg alle"</string>
@@ -62,6 +63,7 @@
     <string name="menu_browse" msgid="6007716414766674967">"Gennemse"</string>
     <string name="menu_rename" msgid="1883113442688817554">"Omdøb"</string>
     <string name="menu_inspect" msgid="7279855349299446224">"Få oplysninger"</string>
+    <string name="menu_preview" msgid="3341023513495462000">"Forhåndsvisning"</string>
     <string name="menu_show_hidden_files" msgid="5140676344684492769">"Vis skjulte filer"</string>
     <string name="menu_hide_hidden_files" msgid="5654495713350153702">"Vis ikke skjulte filer"</string>
     <string name="menu_refresh" msgid="1724946627254685997">"Opdater"</string>
@@ -117,19 +119,19 @@
     <string name="profile_quiet_mode_error_title" msgid="7126962749634841843">"<xliff:g id="PROFILE">%1$s</xliff:g>-apps er sat på pause"</string>
     <string name="profile_quiet_mode_button" msgid="6791235010992920102">"Aktivér <xliff:g id="PROFILE">%1$s</xliff:g>-apps"</string>
     <string name="cant_select_work_files_error_title" msgid="6688716319549644354">"Arbejdsfiler kan ikke vælges"</string>
-    <string name="cant_select_work_files_error_message" msgid="683480676150690641">"Din it-administrator har ikke givet dig tilladelse til at åbne arbejdsfiler fra en personlig app"</string>
+    <string name="cant_select_work_files_error_message" msgid="683480676150690641">"Din IT-administrator har ikke givet dig tilladelse til at åbne arbejdsfiler fra en personlig app"</string>
     <string name="cant_select_personal_files_error_title" msgid="3200697170148617742">"Personlige filer kan ikke vælges"</string>
-    <string name="cant_select_personal_files_error_message" msgid="4105905035459118209">"Din it-administrator har ikke givet dig tilladelse til at åbne personlige filer fra en arbejdsapp"</string>
+    <string name="cant_select_personal_files_error_message" msgid="4105905035459118209">"Din IT-administrator har ikke givet dig tilladelse til at åbne personlige filer fra en arbejdsapp"</string>
     <string name="cant_select_cross_profile_files_error_title" msgid="17010948874969413">"Kan ikke vælge <xliff:g id="PROFILE">%1$s</xliff:g>-filer"</string>
-    <string name="cant_select_cross_profile_files_error_message" msgid="3815829574883844944">"Din it-administrator tillader ikke, at du tilgår <xliff:g id="PROFILE_0">%1$s</xliff:g>-filer via en <xliff:g id="PROFILE_1">%2$s</xliff:g> app"</string>
+    <string name="cant_select_cross_profile_files_error_message" msgid="3815829574883844944">"Din IT-administrator tillader ikke, at du tilgår <xliff:g id="PROFILE_0">%1$s</xliff:g>-filer via en <xliff:g id="PROFILE_1">%2$s</xliff:g> app"</string>
     <string name="cant_save_to_work_error_title" msgid="1351323070040641358">"Filerne kan ikke gemmes på din arbejdsprofil"</string>
-    <string name="cant_save_to_work_error_message" msgid="4975583233814059890">"Din it-administrator har ikke givet dig tilladelse til at gemme personlige filer på din arbejdsprofil"</string>
+    <string name="cant_save_to_work_error_message" msgid="4975583233814059890">"Din IT-administrator har ikke givet dig tilladelse til at gemme personlige filer på din arbejdsprofil"</string>
     <string name="cant_save_to_personal_error_title" msgid="858327493694069780">"Filerne kan ikke gemmes på den personlige profil"</string>
-    <string name="cant_save_to_personal_error_message" msgid="6991758723736381751">"Din it-administrator har ikke givet dig tilladelse til at gemme arbejdsfiler på din personlige profil"</string>
+    <string name="cant_save_to_personal_error_message" msgid="6991758723736381751">"Din IT-administrator har ikke givet dig tilladelse til at gemme arbejdsfiler på din personlige profil"</string>
     <string name="cant_save_to_cross_profile_error_title" msgid="5158984057654779022">"Kan ikke gemme i <xliff:g id="PROFILE">%1$s</xliff:g>-profil"</string>
-    <string name="cant_save_to_cross_profile_error_message" msgid="5845240315510422749">"Din it-administrator tillader ikke, at du gemmer <xliff:g id="PROFILE_0">%1$s</xliff:g> filer på din <xliff:g id="PROFILE_1">%2$s</xliff:g>-profil"</string>
+    <string name="cant_save_to_cross_profile_error_message" msgid="5845240315510422749">"Din IT-administrator tillader ikke, at du gemmer <xliff:g id="PROFILE_0">%1$s</xliff:g> filer på din <xliff:g id="PROFILE_1">%2$s</xliff:g>-profil"</string>
     <string name="cross_profile_action_not_allowed_title" msgid="6611281348716476478">"Denne handling er ikke tilladt"</string>
-    <string name="cross_profile_action_not_allowed_message" msgid="7331275433061690947">"Kontakt din it-administrator for at få flere oplysninger"</string>
+    <string name="cross_profile_action_not_allowed_message" msgid="7331275433061690947">"Kontakt din IT-administrator for at få flere oplysninger"</string>
     <string name="root_recent" msgid="1080156975424341623">"Seneste"</string>
     <string name="root_trash" msgid="1869929519939073178">"Papirkurv"</string>
     <string name="root_available_bytes" msgid="8269870862691408864">"<xliff:g id="SIZE">%1$s</xliff:g> ledig plads"</string>
@@ -149,6 +151,7 @@
     <string name="no_application_dialog_message" msgid="5444094365658346573">"Der er ikke installeret nogen understøttede apps. Prøv at installere en fra Play Butik."</string>
     <string name="no_application_dialog_button" msgid="5317480122655874659">"Søg i Play Butik"</string>
     <string name="share_via" msgid="8725082736005677161">"Del via"</string>
+    <string name="homescreen_operations_notification_label" msgid="216955963017815961">"Filer på startskærmen"</string>
     <string name="copy_notification_title" msgid="52256435625098456">"Kopierer filer"</string>
     <string name="compress_notification_title" msgid="6830195148113751021">"Komprimerer filer"</string>
     <string name="zip_notification_title" msgid="2858653527172763548">"Komprimerer filer"</string>
@@ -263,11 +266,14 @@
     <string name="job_progress_panel_title" msgid="1640388840961608168">"Status for fil"</string>
     <string name="job_progress_panel_dismiss_all" msgid="5858398094668912463">"Luk alle"</string>
     <string name="job_progress_item_completed" msgid="3933347715328014840">"Udført"</string>
+    <string name="job_progress_item_failed" msgid="9045663083185427837">"Mislykket"</string>
     <string name="job_progress_item_canceled" msgid="8915289522101993231">"Annulleret"</string>
     <string name="job_progress_item_see_details" msgid="2069387639574541325">"Få flere oplysninger"</string>
     <string name="job_progress_item_byte_progress" msgid="5457665342067136443">"<xliff:g id="CURRENTBYTES">%1$s</xliff:g> af <xliff:g id="TOTALBYTES">%2$s</xliff:g>"</string>
     <string name="copy_completed" msgid="3749037014674785400">"Kopieret"</string>
+    <string name="copy_completed_with_skipped" msgid="2074747401321923428">"{count,plural, =1{Kopieringen er fuldført. 1 fil blev sprunget over.}one{Kopieringen er fuldført. # fil blev sprunget over.}other{Kopieringen er fuldført. # filer blev sprunget over.}}"</string>
     <string name="move_completed" msgid="3981250605092729273">"Flyttet"</string>
+    <string name="move_completed_with_skipped" msgid="2193540070385616554">"{count,plural, =1{Flytningen er fuldført. 1 fil blev sprunget over.}one{Flytningen er gennemført. # fil blev sprunget over.}other{Flytningen er gennemført. # filer blev sprunget over.}}"</string>
     <string name="delete_completed" msgid="4149401155614626199">"Slettet"</string>
     <string name="compress_completed" msgid="6522047921428919799">"Komprimeret"</string>
     <string name="extract_completed" msgid="8824595789915249972">"Udpakket"</string>
@@ -280,6 +286,16 @@
     <string name="extract_failed" msgid="8372397499452831323">"Udpakning mislykkedes"</string>
     <string name="trash_failed" msgid="4655759218201171408">"Kunne ikke smides ud"</string>
     <string name="restore_failed" msgid="1967876571708544126">"Gendannelse mislykkedes"</string>
+    <string name="pasted_announcement" msgid="4207907416308911424">"Elementerne er indsat"</string>
+    <string name="moved_announcement" msgid="6288639145039009481">"Elementerne blev flyttet"</string>
+    <string name="deleted_announcement" msgid="9223114041456144122">"Elementerne blev slettet"</string>
+    <string name="zipped_announcement" msgid="2927367965988919341">"Elementerne er komprimeret"</string>
+    <string name="extracted_announcement" msgid="2060181752878692274">"Elementerne er pakket ud"</string>
+    <string name="paste_failed_announcement" msgid="2596582402385689243">"Indsættelsen mislykkedes"</string>
+    <string name="move_failed_announcement" msgid="1492255379875813662">"Elementerne kunne ikke flyttes"</string>
+    <string name="delete_failed_announcement" msgid="8070812303844415565">"Elementerne kunne ikke slettes"</string>
+    <string name="zip_failed_announcement" msgid="2489055640343814484">"Komprimeringen mislykkedes"</string>
+    <string name="extract_failed_announcement" msgid="7344310239548781802">"Udpakningen mislykkedes"</string>
     <string name="expand_label" msgid="5683357671239615207">"Udvid"</string>
     <string name="collapse_label" msgid="4530974883269531062">"Skjul"</string>
     <string name="open_external_dialog_request" msgid="8173558471322861268">"Vil du give <xliff:g id="APPNAME"><b>^1</b></xliff:g> adgang til indekset <xliff:g id="DIRECTORY"><i>^2</i></xliff:g> på <xliff:g id="STORAGE"><i>^3</i></xliff:g>?"</string>
@@ -297,6 +313,7 @@
     <string name="document_long_click_action" msgid="3789836661597702666">"vælge"</string>
     <string name="selected_document_long_click_action" msgid="666372407184527109">"trække"</string>
     <string name="document_long_click_action_picker" msgid="943888101827856784">"vælge flere"</string>
+    <string name="document_context_menu_action" msgid="24442745128358262">"Åbn genvejsmenu"</string>
     <plurals name="elements_dragged" formatted="false" msgid="5932571296037626279">
       <item quantity="one"><xliff:g id="COUNT_1">%1$d</xliff:g> element</item>
       <item quantity="other"><xliff:g id="COUNT_1">%1$d</xliff:g> elementer</item>
@@ -304,6 +321,10 @@
     <string name="delete_forever_dialog_title" msgid="799779565921010957">"Slet for evigt?"</string>
     <string name="delete_forever_confirmation_message" msgid="514849549688443881">"{count,plural, =1{\"<xliff:g id="NAME">{name}</xliff:g>\" slettes for evigt. Denne handling kan ikke fortrydes.}one{# element slettes for evigt. Denne handling kan ikke fortrydes.}other{# elementer slettes for evigt. Denne handling kan ikke fortrydes.}}"</string>
     <string name="delete_forever_from_trash_confirmation_message" msgid="2152471525710826703">"{count,plural, =1{\"<xliff:g id="NAME">{name}</xliff:g>\" slettes for evigt. Denne handling kan ikke fortrydes.}one{# element i papirkurven slettes for evigt. Denne handling kan ikke fortrydes.}other{# elementer i papirkurven slettes for evigt. Denne handling kan ikke fortrydes.}}"</string>
+    <string name="delete_confirmation_title_non_local_roots" msgid="4495498157364082591">"{count,plural, =1{Vil du slette elementet?}one{Vil du slette elementet?}other{Vil du slette elementerne?}}"</string>
+    <string name="delete_confirmation_message_non_local_roots" msgid="2436874284470655082">"{count,plural, =1{\"<xliff:g id="NAME">{name}</xliff:g>\" flyttes til papirkurven eller slettes permanent, afhængigt af hvor det er gemt.}one{# element flyttes til papirkurven eller slettes permanent, afhængigt af hvor det er gemt.}other{# elementer flyttes til papirkurven eller slettes permanent, afhængigt af hvor de er gemt.}}"</string>
+    <string name="committal_deletion_dialog_action_button" msgid="4629291448726548316">"Slet permanent"</string>
+    <string name="non_committal_deletion_dialog_action_button" msgid="7263211436244133340">"Slet"</string>
     <string name="images_shortcut_label" msgid="2545168016070493574">"Billeder"</string>
     <string name="archive_loading_failed" msgid="7243436722828766996">"Arkivet kunne ikke åbnes. Filen er enten beskadiget eller har et format, som ikke understøttes."</string>
     <string name="name_conflict" msgid="28407269328862986">"Der findes allerede en fil med dette navn."</string>
@@ -359,11 +380,15 @@
     <string name="search_bar_clear" msgid="2072000748823434188">"Ryd tekst"</string>
     <string name="search_location_root_folder" msgid="4280523560213522303">"Rodmappe"</string>
     <string name="search_location_everywhere" msgid="747799487494833887">"Overalt"</string>
+    <string name="search_location_this_folder" msgid="6458835123175563013">"Denne mappe"</string>
     <string name="search_last_modified_any_time" msgid="6027501367865939696">"Når som helst"</string>
     <string name="search_last_modified_1_day" msgid="7775353928859139915">"I dag"</string>
     <string name="search_last_modified_2_days" msgid="7885735119033678756">"I går"</string>
-    <string name="search_last_modified_7_days" msgid="7634290601544418836">"Seneste uge"</string>
-    <string name="search_last_modified_30_days" msgid="4936787546211708940">"Seneste måned"</string>
+    <string name="search_last_modified_7_days" msgid="2196848438553364656">"Seneste 7 dage"</string>
+    <string name="search_last_modified_last_week" msgid="4091781619567116170">"Seneste uge"</string>
+    <string name="search_last_modified_30_days" msgid="1908328924623630931">"Seneste 30 dage"</string>
+    <string name="search_last_modified_last_month" msgid="2599783690911771529">"Seneste måned"</string>
+    <string name="search_last_modified_this_year" msgid="7255990517864657031">"Dette år"</string>
     <string name="search_last_modified_365_days" msgid="7147134152974373466">"Seneste år"</string>
     <string name="search_file_type_all" msgid="6613664493134355781">"Alle typer"</string>
     <string name="delete_search_history" msgid="2202015025607694515">"Slet søgehistorikken <xliff:g id="TEXT">%1$s</xliff:g>"</string>
@@ -378,6 +403,7 @@
     <string name="peek_no_preview" msgid="8717084152736749464">"Ingen tilgængelig forhåndsvisning"</string>
     <string name="peek_metadata_header_title" msgid="6196387248590120756">"Oplysninger"</string>
     <string name="peek_metadata_general_info_title" msgid="5805064715498467299">"Generelle oplysninger"</string>
+    <string name="peek_metadata_description" msgid="7421899754020596517">"Beskrivelse"</string>
     <string name="peek_metadata_size" msgid="2377426288276139988">"Størrelse"</string>
     <string name="peek_metadata_type" msgid="1386923517471758392">"Type"</string>
     <string name="peek_metadata_date_modified" msgid="5403086549396155362">"Dato for ændring"</string>
@@ -385,8 +411,16 @@
     <string name="get_info_unknown_file_type" msgid="7976646447316381912">"Ukendt"</string>
     <string name="a11y_peek_navigation_icon" msgid="6692873662104342476">"Skjul forhåndsvisning af fil"</string>
     <string name="a11y_peek_image_preview" msgid="3917148390186060263">"Forhåndsvisning af billedet <xliff:g id="FILENAME">%s</xliff:g>"</string>
+    <string name="a11y_peek_pdf_preview" msgid="8053711864075442979">"PDF-forhåndsvisning af <xliff:g id="FILENAME">%s</xliff:g>"</string>
+    <string name="a11y_peek_video_preview" msgid="4432201242281529647">"Forhåndsvisning af videoen <xliff:g id="FILENAME">%s</xliff:g>"</string>
+    <string name="a11y_peek_web_preview" msgid="4170322062848705260">"Forhåndsvisning af webvisningen <xliff:g id="FILENAME">%s</xliff:g>"</string>
+    <string name="a11y_peek_thumbnail_preview" msgid="1886156775171853301">"Forhåndsvisning af miniaturebilledet <xliff:g id="FILENAME">%s</xliff:g>"</string>
+    <string name="a11y_peek_no_preview" msgid="2877599335047126779">"Der er ingen tilgængelig forhåndsvisning af <xliff:g id="FILENAME">%s</xliff:g>"</string>
     <string name="a11y_peek_hide_info_button" msgid="918293386310947930">"Skjul infopanel"</string>
     <string name="a11y_peek_show_info_button" msgid="9028075652389911413">"Vis infopanel"</string>
+    <string name="spacebar_peek_action" msgid="8810914376944019481">"tryk på mellemrumstasten for at se en forhåndsvisning af den valgte fil"</string>
+    <string name="a11y_action_alternative_separator" msgid="1452394899855625908">"eller "</string>
+    <string name="a11y_action_peek" msgid="1105336422573524158">"Se forhåndsvisning af fil"</string>
     <string name="trash_page_empty_title" msgid="7738038596025884023">"Papirkurven er tom"</string>
     <string name="empty_trash_banner_message" msgid="2993707579621525486">"Elementer i papirkurven slettes automatisk efter 30 dage"</string>
     <string name="empty_trash_banner_button" msgid="1519946484798771236">"Tøm papirkurv"</string>
@@ -397,4 +431,13 @@
     <string name="file_open_in_trash_dialog_message" msgid="907046525752260366">"{count,plural, =1{Hvis du vil have adgang til dette element, skal du gendanne det eller trække det ud af papirkurven}one{Hvis du vil have adgang til dette element, skal du gendanne det eller trække det ud af papirkurven}other{Hvis du vil have adgang til disse elementer, skal du gendanne dem eller trække dem ud af papirkurven}}"</string>
     <string name="file_open_in_trash_dialog_restore_action_button" msgid="3361861500466913305">"Gendan"</string>
     <string name="you_are_offline_banner_message" msgid="4188603129472293852">"Du er i øjeblikket offline. Nogle filer og funktioner er ikke tilgængelige. Opret forbindelse til internettet for at få fuld adgang."</string>
+    <string name="keyboard_key_enter" msgid="7023277394515935244">"Enter"</string>
+    <string name="keyboard_key_backspace" msgid="7465158587538266635">"Backspace"</string>
+    <string name="dialog_done" msgid="5473319490770279004">"Udfør"</string>
+    <string name="storage_unmount_success" msgid="3655361784644479550">"<xliff:g id="NAME">%1$s</xliff:g> blev skubbet sikkert ud"</string>
+    <string name="storage_unmount_failure" msgid="9058420973958042506">"<xliff:g id="NAME">%1$s</xliff:g> kunne ikke skubbes sikkert ud"</string>
+    <string name="confirm_eject_title" msgid="8230219073325113862">"Vil du skubbe lagerenheden ud?"</string>
+    <string name="confirm_eject_body" msgid="7827598289578799833">"Denne enhed er i brug. Hvis den skubbes ud, kan data gå tabt."</string>
+    <string name="storage_device_disconnected" msgid="537489103119188771">"Forbindelsen til lagerenheden er afbrudt"</string>
+    <string name="unmountable_root_summary" msgid="3357638365463568646">"Denne enhed understøttes ikke"</string>
 </resources>

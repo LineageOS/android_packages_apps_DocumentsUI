@@ -91,15 +91,20 @@ final class GridModel<K> {
     // The current pointer (in absolute positioning from the top of the view).
     private Point mPointer;
 
-    // The bounds of the band selection.
-    private RelativePoint mRelOrigin;
-    private RelativePoint mRelPointer;
+    // The bounds of the band selection, relative to the viewport. For example, if the view is
+    // scrolled to the bottom, the top-left of the viewport would have a relative origin of (0, 0).
+    private RelativePoint mRelOrigin; // where the band selection starts.
+    private RelativePoint mRelPointer; // the pointer where the dragging is currently at.
 
     private boolean mIsActive;
 
     // Tracks where the band select originated from. This is used to determine where selections
     // should expand from when Shift+click is used.
     private int mPositionNearestOrigin = NOT_SET;
+
+    // Tracks the pointer where the dragging is currently at. This is used to determine the last
+    // selected item in the band selection.
+    private int mPositionNearestPointer = NOT_SET;
 
     private final OnScrollListener mScrollListener;
 
@@ -187,6 +192,14 @@ final class GridModel<K> {
      */
     int getPositionNearestOrigin() {
         return mPositionNearestOrigin;
+    }
+
+    /**
+     * @return The adapter position for the item nearest the current pointer corresponding to the
+     *     latest band select operation, or NOT_SET if the selection did not cover any items.
+     */
+    int getPositionNearestPointer() {
+        return mPositionNearestPointer;
     }
 
     @SuppressWarnings("WeakerAccess") /* synthetic access */
@@ -291,6 +304,7 @@ final class GridModel<K> {
         } else {
             mSelection.clear();
             mPositionNearestOrigin = NOT_SET;
+            mPositionNearestPointer = NOT_SET;
         }
     }
 
@@ -313,7 +327,7 @@ final class GridModel<K> {
         int columnStart =
                 Collections.binarySearch(mColumnBounds, new Limits(rect.left, rect.left));
 
-        checkArgument(columnStart >= 0, "Rect doesn't intesect any known column.");
+        checkArgument(columnStart >= 0, "Rect doesn't intersect any known column.");
 
         int columnEnd = columnStart;
 
@@ -325,6 +339,7 @@ final class GridModel<K> {
         int rowStart = Collections.binarySearch(mRowBounds, new Limits(rect.top, rect.top));
         if (rowStart < 0) {
             mPositionNearestOrigin = NOT_SET;
+            mPositionNearestPointer = NOT_SET;
             return;
         }
 
@@ -351,6 +366,8 @@ final class GridModel<K> {
         }
 
         mSelection.clear();
+        mPositionNearestOrigin = NOT_SET;
+        mPositionNearestPointer = NOT_SET;
         for (int column = columnStartIndex; column <= columnEndIndex; column++) {
             SparseIntArray items = mColumns.get(mColumnBounds.get(column).lowerLimit);
             for (int row = rowStartIndex; row <= rowEndIndex; row++) {
@@ -374,6 +391,16 @@ final class GridModel<K> {
                         // can be returned by endSelection() later.
                         mPositionNearestOrigin = position;
                     }
+                    if (isPossiblePositionNearestPointer(
+                            column,
+                            columnStartIndex,
+                            columnEndIndex,
+                            row,
+                            rowStartIndex,
+                            rowEndIndex)) {
+                        // If this is the position nearest the current pointer, record it now.
+                        mPositionNearestPointer = position;
+                    }
                 }
             }
         }
@@ -384,13 +411,63 @@ final class GridModel<K> {
     }
 
     /**
-     * @return Returns true if the position is the nearest to the origin, or, in the case of the
-     * lower-right corner, whether it is possible that the position is the nearest to the
-     * origin. See comment below for reasoning for this special case.
+     * @return Returns true if the position (represented by rowIndex/columnIndex) is the one nearest
+     *     to the origin.
      */
-    private boolean isPossiblePositionNearestOrigin(int columnIndex, int columnStartIndex,
-            int columnEndIndex, int rowIndex, int rowStartIndex, int rowEndIndex) {
-        int corner = computeCornerNearestOrigin();
+    private boolean isPossiblePositionNearestOrigin(
+            int columnIndex,
+            int columnStartIndex,
+            int columnEndIndex,
+            int rowIndex,
+            int rowStartIndex,
+            int rowEndIndex) {
+        int corner = computeCornerNearestToPoint(mRelOrigin);
+        return isRowColumnNearestToCorner(
+                rowIndex,
+                columnIndex,
+                corner,
+                columnStartIndex,
+                columnEndIndex,
+                rowStartIndex,
+                rowEndIndex);
+    }
+
+    /**
+     * @return Returns true if the item position (represented by rowIndex/columnIndex) is the one
+     *     nearest to the current dragging pointer.
+     */
+    private boolean isPossiblePositionNearestPointer(
+            int columnIndex,
+            int columnStartIndex,
+            int columnEndIndex,
+            int rowIndex,
+            int rowStartIndex,
+            int rowEndIndex) {
+        int corner = computeCornerNearestToPoint(mRelPointer);
+        return isRowColumnNearestToCorner(
+                rowIndex,
+                columnIndex,
+                corner,
+                columnStartIndex,
+                columnEndIndex,
+                rowStartIndex,
+                rowEndIndex);
+    }
+
+    /**
+     * @return Returns true if the given rowIndex and columnIndex is the nearest to the given
+     *     corner, or, in the case of the lower-right corner, whether it is possible that the
+     *     position is the nearest to the origin. See comment below for reasoning for this special
+     *     case.
+     */
+    private static boolean isRowColumnNearestToCorner(
+            int rowIndex,
+            int columnIndex,
+            int corner,
+            int columnStartIndex,
+            int columnEndIndex,
+            int rowStartIndex,
+            int rowEndIndex) {
         switch (corner) {
             case UPPER_LEFT:
                 return columnIndex == columnStartIndex && rowIndex == rowStartIndex;
@@ -670,19 +747,17 @@ final class GridModel<K> {
         return rect;
     }
 
-    /**
-     * Computes the corner of the selection nearest the origin.
-     */
-    private int computeCornerNearestOrigin() {
+    /** Computes which corner (4 corners of the band selection) a given point is near to. */
+    private int computeCornerNearestToPoint(RelativePoint point) {
         int cornerValue = 0;
 
-        if (mRelOrigin.mY.equals(min(mRelOrigin.mY, mRelPointer.mY))) {
+        if (point.mY.equals(min(mRelOrigin.mY, mRelPointer.mY))) {
             cornerValue |= UPPER;
         } else {
             cornerValue |= LOWER;
         }
 
-        if (mRelOrigin.mX.equals(min(mRelOrigin.mX, mRelPointer.mX))) {
+        if (point.mX.equals(min(mRelOrigin.mX, mRelPointer.mX))) {
             cornerValue |= LEFT;
         } else {
             cornerValue |= RIGHT;

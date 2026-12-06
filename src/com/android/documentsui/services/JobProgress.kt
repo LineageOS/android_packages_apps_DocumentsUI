@@ -27,6 +27,7 @@ import androidx.core.os.ParcelCompat
 import com.android.documentsui.R
 import com.android.documentsui.base.DocumentInfo
 import com.android.documentsui.base.DocumentStack
+import com.android.documentsui.util.FlagUtils
 import com.android.documentsui.util.Material3Config.Companion.getRes
 import java.util.Locale
 
@@ -46,16 +47,41 @@ constructor(
     @JvmField val failedDocs: ArrayList<DocumentInfo> = ArrayList(),
     @JvmField val failedUris: ArrayList<Uri> = ArrayList(),
     @JvmField val failedPaths: ArrayList<String> = ArrayList(),
-    @JvmField val destination: DocumentStack? = null,
+    @JvmField val createdSourceUris: List<Uri> = ArrayList(),
+    @JvmField val createdUris: List<Uri> = ArrayList(),
+
+    // destination must be mutable to ensure it is configured in all progress updates regardless of
+    // job type
+    @JvmField var destination: DocumentStack? = null,
+    @JvmField val homescreenDestination: DocumentStack? = null,
     @JvmField val currentBytes: Long = -1,
     @JvmField val requiredBytes: Long = -1,
     @JvmField val msRemaining: Long = -1,
 ) : Parcelable {
 
+    @JvmField var failedDocsCount: Int = failedDocs.size
+    @JvmField var failedUrisCount: Int = failedUris.size
+    @JvmField var failedPathsCount: Int = failedPaths.size
+    @JvmField var createdSourceUrisCount: Int = createdSourceUris.size
+    @JvmField var createdUrisCount: Int = createdUris.size
+    @JvmField var skippedFilesCount: Int = 0
+    @JvmField var isEjectionFailure: Boolean = false
+
+    val destinationForJump: DocumentStack?
+        get() =
+            if (FlagUtils.isHomeScreenFileOperationsContentProviderEnabled()) {
+                homescreenDestination ?: destination
+            } else {
+                destination
+            }
+
     val isIndeterminate
         get() =
-            state == Job.STATE_SET_UP &&
-                (currentBytes == -1L || requiredBytes == -1L || requiredBytes == 0L)
+            (state == Job.STATE_STARTED || state == Job.STATE_SET_UP) &&
+                (currentBytes <= 0L || requiredBytes <= 0L)
+
+    val isHomescreenFileOperation
+        get() = homescreenDestination != null
 
     fun toPercent(): Float =
         when (state) {
@@ -106,11 +132,17 @@ constructor(
     }
 
     fun getProgressMessage(context: Context): String {
+        val destTitle =
+            if (FlagUtils.isHomeScreenFileOperationsContentProviderEnabled()) {
+                homescreenDestination?.title ?: destination?.title
+            } else {
+                destination?.title
+            }
         val args =
             mutableMapOf<String, Any?>(
                 "filename" to filename,
                 "count" to numFiles,
-                "directory" to BidiFormatter.getInstance().unicodeWrap(destination?.title),
+                "directory" to BidiFormatter.getInstance().unicodeWrap(destTitle),
             )
         return MessageFormat(
                 context.getString(getRes(getProgressMessageStringId())),
@@ -134,34 +166,60 @@ constructor(
             writeTypedList(failedDocs)
             writeTypedList(failedUris)
             writeStringList(failedPaths)
+            writeTypedList(createdSourceUris)
+            writeTypedList(createdUris)
             writeParcelable(destination, flags)
+            writeParcelable(homescreenDestination, flags)
             writeLong(currentBytes)
             writeLong(requiredBytes)
             writeLong(msRemaining)
+            writeInt(failedDocsCount)
+            writeInt(failedUrisCount)
+            writeInt(failedPathsCount)
+            writeInt(createdSourceUrisCount)
+            writeInt(createdUrisCount)
+            writeInt(skippedFilesCount)
+            writeBoolean(isEjectionFailure)
         }
     }
 
     companion object CREATOR : Parcelable.Creator<JobProgress> {
         override fun createFromParcel(parcel: Parcel): JobProgress {
             return JobProgress(
-                parcel.readString()!!,
-                parcel.readInt(),
-                parcel.readInt(),
-                parcel.readString(),
-                parcel.readInt(),
-                parcel.readBoolean(),
-                parcel.createTypedArrayList(DocumentInfo.CREATOR)!!,
-                parcel.createTypedArrayList(Uri.CREATOR)!!,
-                parcel.createStringArrayList()!!,
-                ParcelCompat.readParcelable(
-                    parcel,
-                    DocumentStack::class.java.classLoader,
-                    DocumentStack::class.java,
-                ),
-                parcel.readLong(),
-                parcel.readLong(),
-                parcel.readLong(),
-            )
+                    parcel.readString()!!,
+                    parcel.readInt(),
+                    parcel.readInt(),
+                    parcel.readString(),
+                    parcel.readInt(),
+                    parcel.readBoolean(),
+                    parcel.createTypedArrayList(DocumentInfo.CREATOR)!!,
+                    parcel.createTypedArrayList(Uri.CREATOR)!!,
+                    parcel.createStringArrayList()!!,
+                    parcel.createTypedArrayList(Uri.CREATOR)!!,
+                    parcel.createTypedArrayList(Uri.CREATOR)!!,
+                    ParcelCompat.readParcelable(
+                        parcel,
+                        DocumentStack::class.java.classLoader,
+                        DocumentStack::class.java,
+                    ),
+                    ParcelCompat.readParcelable(
+                        parcel,
+                        DocumentStack::class.java.classLoader,
+                        DocumentStack::class.java,
+                    ),
+                    parcel.readLong(),
+                    parcel.readLong(),
+                    parcel.readLong(),
+                )
+                .apply {
+                    failedDocsCount = parcel.readInt()
+                    failedUrisCount = parcel.readInt()
+                    failedPathsCount = parcel.readInt()
+                    createdSourceUrisCount = parcel.readInt()
+                    createdUrisCount = parcel.readInt()
+                    skippedFilesCount = parcel.readInt()
+                    isEjectionFailure = parcel.readBoolean()
+                }
         }
 
         override fun newArray(size: Int): Array<JobProgress?> {

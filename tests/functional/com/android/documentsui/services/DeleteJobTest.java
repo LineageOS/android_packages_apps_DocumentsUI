@@ -39,6 +39,7 @@ import android.provider.DocumentsContract;
 
 import androidx.test.filters.MediumTest;
 
+import com.android.documentsui.R;
 import com.android.documentsui.rules.OverrideFlagsRule;
 
 import org.junit.Rule;
@@ -92,7 +93,8 @@ public class DeleteJobTest extends AbstractJobTest<DeleteJobKt> {
             final Notification notification = job.getFailureNotification();
             assertThat(notification.category).isEqualTo(CATEGORY_ERROR);
             final Bundle extras = notification.extras;
-            assertThat(extras.getCharSequence(EXTRA_TITLE)).isEqualTo("Couldn’t delete 1 file");
+            assertThat(extras.getCharSequence(EXTRA_TITLE))
+                    .isEqualTo(getFailureNotificationTitle(R.string.delete_error_2, 1));
             assertThat(extras.getCharSequence(EXTRA_TEXT)).isEqualTo("Tap to view details");
         }
 

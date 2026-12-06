@@ -27,7 +27,6 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.LargeTest;
 
-import com.android.documentsui.base.RootInfo;
 import com.android.documentsui.files.FilesActivity;
 import com.android.documentsui.filters.HugeLongTest;
 import com.android.documentsui.flags.Flags;
@@ -54,8 +53,8 @@ public class FilesActivityDefaultsUiTest extends ActivityTestJunit4<FilesActivit
     public final TestFilesRule mTestFilesRule = new TestFilesRule(/* skipCreation */ true);
 
     @Override
-    protected RootInfo getInitialRoot() {
-        return null;  // test the default, unaffected state of the app.
+    protected void setupTestingRoots() {
+        this.setInitialRoot(null); // test the default, unaffected state of the app.
     }
 
     @Test

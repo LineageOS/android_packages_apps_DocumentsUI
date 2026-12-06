@@ -333,10 +333,16 @@ public class ProfileTabsTest {
             mTestUserManagerState.userIds = Lists.newArrayList(userIds);
             for (UserId userId : userIds) {
                 if (userId.equals(UserId.of(UserHandle.myUserId()))) {
-                    mTestUserManagerState.userIdToLabelMap.put(userId, "Personal");
+                    mTestUserManagerState.userIdToLabelMap.put(
+                            userId, mContext.getString(R.string.personal_tab));
                 } else if (userId.getIdentifier() == 100) {
-                    mTestUserManagerState.userIdToLabelMap.put(userId, "Work");
+                    mTestUserManagerState.userIdToLabelMap.put(
+                            userId, mContext.getString(R.string.work_tab));
                 } else {
+                    // "Private" is kept as a literal because DocumentsUI gets Private Space
+                    // profile labels dynamically from UserManager rather than R.string resources.
+                    // Multi-user tests assert directly against userIdToLabelMap entries, so this
+                    // comparison is locale agnostic.
                     mTestUserManagerState.userIdToLabelMap.put(userId, "Private");
                 }
             }

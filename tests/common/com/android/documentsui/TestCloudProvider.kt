@@ -62,8 +62,8 @@ internal class TestCloudProvider : TestRootProvider(NAME, ROOT_ID, ROOT_FLAGS, R
         private val NOTIFY_URI = DocumentsContract.buildRootsUri(AUTHORITY)
 
         // documentId -> Doc
-        private val DEFAULT_DOCUMENTS =
-            mapOf(
+        private fun generateDefaultDocuments() =
+            mutableMapOf(
                 DOC_ID_0 to Doc(DISPLAY_NAME_0, 0, 0, "text/plain"),
                 DOC_ID_1 to Doc(DISPLAY_NAME_1, 0, 0, "text/plain"),
                 VIRTUAL_ID to
@@ -79,7 +79,7 @@ internal class TestCloudProvider : TestRootProvider(NAME, ROOT_ID, ROOT_FLAGS, R
         val mimeType: String,
     )
 
-    private val documents = mutableMapOf<String, Doc>().apply { putAll(DEFAULT_DOCUMENTS) }
+    private val documents = generateDefaultDocuments()
 
     private fun setSyncState(documentId: String?, syncState: Int?) {
         if (documentId == null) {
@@ -114,7 +114,7 @@ internal class TestCloudProvider : TestRootProvider(NAME, ROOT_ID, ROOT_FLAGS, R
             }
             CLEAN_UP -> {
                 documents.clear()
-                documents.putAll(DEFAULT_DOCUMENTS)
+                documents.putAll(generateDefaultDocuments())
                 return null
             }
         }

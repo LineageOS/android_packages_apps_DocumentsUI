@@ -111,16 +111,18 @@ class UnpackJob(
             if (DEBUG) Log.d(TAG, "$tracker, ${remainingTime / 1000} seconds left")
         }
 
+        val builder = progressBuilder
+
         if (absoluteTarget > 0) {
             val relativeProgress = absoluteProgress / absoluteTarget
-            mProgressBuilder.setProgress(100, (relativeProgress * 100).toInt(), false)
-            mProgressBuilder.setSubText(NumberFormat.getPercentInstance().format(relativeProgress))
+            builder.setProgress(100, (relativeProgress * 100).toInt(), false)
+            builder.setSubText(NumberFormat.getPercentInstance().format(relativeProgress))
         } else {
-            mProgressBuilder.setProgress(100, 0, true)
-            mProgressBuilder.setSubText(null)
+            builder.setProgress(100, 0, true)
+            builder.setSubText(null)
         }
 
-        mProgressBuilder.setContentText(
+        builder.setContentText(
             if (remainingTime > 0) {
                 service.getString(
                     getRes(R.string.copy_remaining),
@@ -131,7 +133,7 @@ class UnpackJob(
             }
         )
 
-        return mProgressBuilder.build()
+        return builder.build()
     }
 
     override fun finish() {
@@ -174,7 +176,10 @@ class UnpackJob(
             failedDocs,
             failedUris,
             failedPaths,
+            createdSourceUris,
+            createdUris,
             stack,
+            null,
             bytesCopied,
             bytesRequired,
             timeEstimate,

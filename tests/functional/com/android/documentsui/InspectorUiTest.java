@@ -31,12 +31,13 @@ public class InspectorUiTest extends ActivityTestJunit4<InspectorActivity> {
 
     private static final String TEST_DOC_NAME = "test.txt";
 
-
     @Override
     public void launchActivity() {
         if (!features.isInspectorEnabled()) {
             return;
         }
+        // Inspector activity doesn't use FilesActivity layout.
+        this.setInitialWindowTitle(null);
         Uri uri = DocumentsContract.buildDocumentUri(InspectorProvider.AUTHORITY, TEST_DOC_NAME);
         final Intent intent = InspectorActivity.createIntent(context, uri, userId);
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);

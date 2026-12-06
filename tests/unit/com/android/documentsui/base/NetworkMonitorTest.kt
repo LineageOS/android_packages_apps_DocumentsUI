@@ -20,26 +20,24 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.platform.test.annotations.EnableFlags
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.filters.SmallTest
 import com.android.documentsui.flags.Flags
 import com.android.documentsui.rules.OverrideFlagsRule
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
+import org.mockito.Captor
 import org.mockito.Mock
-import org.mockito.Mockito.mock
-import org.mockito.Mockito.never
 import org.mockito.Mockito.reset
+import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.mockito.junit.MockitoJUnit
@@ -47,8 +45,7 @@ import org.mockito.junit.MockitoRule
 
 @RunWith(AndroidJUnit4::class)
 @SmallTest
-@SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "B")
-@RequiresFlagsEnabled(android.provider.Flags.FLAG_ENABLE_SYNC_STATE)
+@SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
 @EnableFlags(Flags.FLAG_CLOUD_FEATURES, Flags.FLAG_USE_MATERIAL3)
 class NetworkMonitorTest {
 
@@ -57,12 +54,13 @@ class NetworkMonitorTest {
     @get:Rule val mockitoRule: MockitoRule = MockitoJUnit.rule()
 
     @Mock private lateinit var context: Context
-
     @Mock private lateinit var applicationContext: Context
-
     @Mock private lateinit var connectivityManager: ConnectivityManager
-
     @Mock private lateinit var activeNetwork: android.net.Network
+    @Mock private lateinit var handler: HandlerWrapper
+    @Mock private lateinit var listener: NetworkMonitor.NetworkListener
+
+    @Captor private lateinit var captor: ArgumentCaptor<Runnable>
 
     // Use an empty NetworkCapabilities because we can't mock NetworkCapabilities. It will be
     // ignored as the test isCurrentlyConnectedFunction is used instead.
@@ -127,83 +125,100 @@ class NetworkMonitorTest {
     }
 
     @Test
-    fun testCallback_onCapabilitiesChanged_callsListeners() {
-        val latch = CountDownLatch(1)
-        val listener =
-            object : NetworkMonitor.NetworkListener {
-                override fun onNetworkStateChanged(isOnline: Boolean) {
-                    if (isOnline) {
-                        latch.countDown()
-                    }
-                }
-            }
+    fun testAddNetworkListener_callsListener() {
+        // Set online.
+        val networkMonitor = NetworkMonitorImpl(context, { _ -> true }, handler = handler)
+        networkMonitor.isOnline = true
 
-        // Set offline.
+        // Register listener and release initial posted notification.
+        networkMonitor.addNetworkListener(listener)
+        assertAndRunPostedRunnable()
+
+        // Ensure that the listener is called with the current state (true).
+        verify(listener).onNetworkStateChanged(true)
+    }
+
+    @Test
+    fun testCallback_onCapabilitiesChanged_callsListeners() {
+        // Set offline initially.
         var isOnline = false
         val isCurrentlyConnectedFunction: (NetworkCapabilities) -> Boolean = { _ -> isOnline }
 
         val networkMonitor =
-            NetworkMonitor.create(context, isCurrentlyConnectedFunction) as NetworkMonitorImpl
+            NetworkMonitorImpl(context, isCurrentlyConnectedFunction, handler = handler)
+
+        // Register listener and release initial posted notification.
         networkMonitor.addNetworkListener(listener)
+        assertAndRunPostedRunnable()
+
+        // Verify initial sync notification (offline).
+        verify(listener).onNetworkStateChanged(false)
 
         // Set online.
         isOnline = true
 
         // Call onCapabilitiesChanged method.
         networkMonitor.networkCallback.onCapabilitiesChanged(activeNetwork, capabilities)
+        assertAndRunPostedRunnable()
 
         // Check that that status is online.
         assertTrue(networkMonitor.isOnline)
-
-        // Wait for the listener to be called.
-        latch.await(300, TimeUnit.MILLISECONDS)
+        // Ensure that the listener is notified of the change.
+        verify(listener).onNetworkStateChanged(true)
     }
 
     @Test
     fun testCallback_onLost_callsListeners() {
-        val latch = CountDownLatch(1)
-        val listener =
-            object : NetworkMonitor.NetworkListener {
-                override fun onNetworkStateChanged(isOnline: Boolean) {
-                    if (!isOnline) {
-                        latch.countDown()
-                    }
-                }
-            }
-
         // Set online.
-        val isCurrentlyConnectedFunction: (NetworkCapabilities) -> Boolean = { _ -> true }
+        val networkMonitor = NetworkMonitorImpl(context, { _ -> true }, handler = handler)
+        networkMonitor.isOnline = true
 
-        val networkMonitor =
-            NetworkMonitor.create(context, isCurrentlyConnectedFunction) as NetworkMonitorImpl
+        // Register listener and release initial posted notification.
         networkMonitor.addNetworkListener(listener)
+        assertAndRunPostedRunnable()
+
+        // Verify initial sync notification (online).
+        verify(listener).onNetworkStateChanged(true)
 
         // Call onLost method.
         networkMonitor.networkCallback.onLost(activeNetwork)
-        assertFalse(networkMonitor.isOnline)
+        assertAndRunPostedRunnable()
 
-        // Wait for the listener to be called.
-        latch.await(300, TimeUnit.MILLISECONDS)
+        // Check that that status is offline.
+        assertFalse(networkMonitor.isOnline)
+        // Ensure that the listener is notified of the change.
+        verify(listener).onNetworkStateChanged(false)
     }
 
     @Test
-    fun testCallback_whenStatusUnchanged_doesNotCallListeners() {
-        val listener = mock(NetworkMonitor.NetworkListener::class.java)
-
+    fun testOnStateChanged_ignoresUnchangedState() {
         // Set offline.
-        val isCurrentlyConnectedFunction: (NetworkCapabilities) -> Boolean = { _ -> false }
+        val networkMonitor = NetworkMonitorImpl(context, { _ -> false }, handler = handler)
+        networkMonitor.isOnline = false
 
-        val networkMonitor =
-            NetworkMonitor.create(context, isCurrentlyConnectedFunction) as NetworkMonitorImpl
+        // Register listener and release initial posted notification.
         networkMonitor.addNetworkListener(listener)
+        assertAndRunPostedRunnable()
 
-        // Call onLost method.
-        networkMonitor.networkCallback.onLost(activeNetwork)
+        // Verify initial sync notification (offline).
+        verify(listener).onNetworkStateChanged(false)
 
-        // Check that that status is still offline.
+        // Call onStateChanged with same state (false).
+        networkMonitor.onStateChanged(false)
+        assertAndRunPostedRunnable()
+
+        // Check that the status is still offline.
         assertFalse(networkMonitor.isOnline)
 
-        // Ensure that the listener was not called.
-        verify(listener, never()).onNetworkStateChanged(any(Boolean::class.java))
+        // Ensure that the listener was only called once (the initial registration call).
+        verify(listener, times(1)).onNetworkStateChanged(any(Boolean::class.java))
+    }
+
+    /** Captures and synchronously runs a [Runnable] posted to the [handler]. */
+    private fun assertAndRunPostedRunnable() {
+        verify(handler).post(captor.capture())
+        val r = captor.value
+        reset(handler)
+        r.run()
     }
 }

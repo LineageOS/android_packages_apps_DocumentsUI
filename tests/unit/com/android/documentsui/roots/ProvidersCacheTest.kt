@@ -19,21 +19,38 @@ package com.android.documentsui.roots
 import android.content.Context
 import android.content.res.Resources
 import android.content.res.TypedArray
+import android.os.Build
+import android.os.Handler
+import android.os.Message
+import android.platform.test.annotations.EnableFlags
+import android.provider.DocumentsContract
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.filters.SmallTest
 import com.android.documentsui.R
+import com.android.documentsui.base.Providers
 import com.android.documentsui.base.RootInfo
 import com.android.documentsui.base.ShortcutInfo
 import com.android.documentsui.base.UserId
+import com.android.documentsui.flags.Flags
 import com.android.documentsui.rules.OverrideFlagsRule
+import com.google.common.truth.Truth.assertThat
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyInt
+import org.mockito.ArgumentMatchers.anyLong
+import org.mockito.ArgumentMatchers.eq
 import org.mockito.Mock
 import org.mockito.Mockito.`when` as whenever
+import org.mockito.Mockito.clearInvocations
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
+import org.mockito.Mockito.times
+import org.mockito.Mockito.verify
 import org.mockito.MockitoAnnotations
 
 @RunWith(AndroidJUnit4::class)
@@ -331,5 +348,89 @@ class ProvidersCacheTest {
                 )
             )
         assertEquals(expected, providers.loadShortcutsForUser(UserId.DEFAULT_USER))
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_USE_MATERIAL3, Flags.FLAG_ENABLE_TRASH_FLOW_RO)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "C")
+    fun testRootsChangedObserverTrashThrottling() {
+        val mockHandler = mock(Handler::class.java)
+        val runnables = mutableListOf<Runnable>()
+        val run = {
+            assertThat(runnables).isNotEmpty()
+            runnables.removeFirst().run()
+        }
+        // Mocking sendMessageAtTime because postDelayed is final.
+        whenever(mockHandler.sendMessageAtTime(any(Message::class.java), anyLong())).thenAnswer {
+            invocation ->
+            val msg = invocation.getArgument<Message>(0)
+            assertThat(msg.callback).isNotNull()
+            msg.callback?.let { runnables.add(it) }
+            true
+        }
+        val pm = mock(android.content.pm.PackageManager::class.java)
+        whenever(context.packageManager).thenReturn(pm)
+        val observer = providers.createOrGetRootsChangedObserver(UserId.DEFAULT_USER, mockHandler)
+
+        // Non-trash URI: no throttling.
+        listOf(
+                DocumentsContract.buildRootsUri("auth"),
+                DocumentsContract.buildRootsUri("auth"),
+                DocumentsContract.buildRootUri("auth", "root_a"),
+                DocumentsContract.buildRootUri("auth", "root_b"),
+            )
+            .forEach { observer.onChange(false, it) }
+
+        verify(pm, times(4)).resolveContentProvider(eq("auth"), anyInt())
+        verify(mockHandler, never()).sendMessageAtTime(any(), anyLong())
+        clearInvocations(pm)
+
+        // Trash URI: throttled until the handler runs.
+        val trashUriA1 = DocumentsContract.buildTrashDocumentsUri("auth_a", "root_a")
+        val trashUriA2 = DocumentsContract.buildTrashDocumentsUri("auth_a", "root_b")
+        val trashUriB = DocumentsContract.buildTrashDocumentsUri("auth_b", "root_a")
+        val mediaProviderUri = DocumentsContract.buildRootsUri(Providers.AUTHORITY_MEDIA)
+        // Queued.
+        observer.onChange(false, trashUriA1)
+        // Same root: no-op.
+        observer.onChange(false, trashUriA1)
+        // Different root on the same authority: no-op.
+        observer.onChange(false, trashUriA2)
+
+        verify(pm, never()).resolveContentProvider(any(), anyInt())
+        verify(mockHandler, times(1)).sendMessageAtTime(any(Message::class.java), anyLong())
+        clearInvocations(mockHandler)
+
+        // Different authority: queued again.
+        observer.onChange(false, trashUriB)
+
+        verify(pm, never()).resolveContentProvider(any(), anyInt())
+        verify(mockHandler, times(1)).sendMessageAtTime(any(Message::class.java), anyLong())
+        clearInvocations(mockHandler)
+
+        // Media provider root: queued again.
+        observer.onChange(false, mediaProviderUri)
+
+        verify(pm, never()).resolveContentProvider(any(), anyInt())
+        verify(mockHandler, times(1)).sendMessageAtTime(any(Message::class.java), anyLong())
+        clearInvocations(mockHandler)
+
+        // Fire the delayed notification for A.
+        run()
+
+        verify(pm, times(1)).resolveContentProvider(eq("auth_a"), anyInt())
+        clearInvocations(pm)
+
+        // Fire the delayed notification for B.
+        run()
+
+        verify(pm, times(1)).resolveContentProvider(eq("auth_b"), anyInt())
+        clearInvocations(pm)
+
+        // Queued again.
+        observer.onChange(false, trashUriA1)
+
+        verify(pm, never()).resolveContentProvider(any(), anyInt())
+        verify(mockHandler, times(1)).sendMessageAtTime(any(Message::class.java), anyLong())
     }
 }

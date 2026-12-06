@@ -17,6 +17,7 @@
 <resources xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="missing_rename_error" msgid="9098952207447981103">"Jy moet dit hernoem"</string>
+    <string name="empty_string_rename_error" msgid="2758796092556148316">"Voer ’n naam in"</string>
     <string name="hidden_file_rename_warning" msgid="5427365657393208836">"Lêers met . aan die begin van hul naam is versteek"</string>
     <string name="rename_invalid_character" msgid="5795828095376129943">"Ongeldige karakter: "</string>
     <string name="add_folder_name_error" msgid="6014615052491406810">"Jy moet \'n vouernaam byvoeg"</string>
@@ -27,8 +28,8 @@
     <string name="summary_consent_title" msgid="649526095415341516"></string>
     <string name="summary_consent_message" msgid="5608129539202973666"></string>
     <string name="summary_consent_ok_button" msgid="7813177426978382632">"Skakel aan"</string>
-    <string name="summary_consent_cancel_button" msgid="2971058893677958570">"Moenie my weer vra nie"</string>
-    <string name="summary_consent_remind_later_button" msgid="1499532238918418225">"Nie nou nie"</string>
+    <string name="summary_consent_cancel_button" msgid="2040886337024654711">"Nee, dankie"</string>
+    <string name="summary_consent_remind_later_button" msgid="696862535537336103">"Vra later weer"</string>
     <!-- no translation found for launcher_label (799410258349837668) -->
     <skip />
     <string name="title_open" msgid="3165686459158020921">"Maak oop vanuit"</string>
@@ -45,7 +46,7 @@
     <string name="menu_save" msgid="5195367497138965168">"Stoor"</string>
     <string name="menu_share" msgid="4307140947108068356">"Deel"</string>
     <string name="menu_delete" msgid="1022254131543256626">"Vee uit"</string>
-    <string name="menu_permanently_delete" msgid="7144967435018939304">"Vee vir ewig uit"</string>
+    <string name="menu_permanently_delete" msgid="981952018203371863">"Vee uit"</string>
     <string name="menu_move_to_trash" msgid="1809017212900920775">"Skuif asblik toe"</string>
     <string name="menu_restore_from_trash" msgid="6335501796145576127">"Stel terug"</string>
     <string name="menu_select_all" msgid="7600576812185570403">"Kies almal"</string>
@@ -62,6 +63,7 @@
     <string name="menu_browse" msgid="6007716414766674967">"Blaai"</string>
     <string name="menu_rename" msgid="1883113442688817554">"Hernoem"</string>
     <string name="menu_inspect" msgid="7279855349299446224">"Kry inligting"</string>
+    <string name="menu_preview" msgid="3341023513495462000">"Voorskou"</string>
     <string name="menu_show_hidden_files" msgid="5140676344684492769">"Wys versteekte lêers"</string>
     <string name="menu_hide_hidden_files" msgid="5654495713350153702">"Wys nie versteekte lêers nie"</string>
     <string name="menu_refresh" msgid="1724946627254685997">"Herlaai"</string>
@@ -149,6 +151,7 @@
     <string name="no_application_dialog_message" msgid="5444094365658346573">"Daar is geen gesteunde apps geïnstalleer nie. Probeer om een vanaf die Play Winkel te installeer."</string>
     <string name="no_application_dialog_button" msgid="5317480122655874659">"Deursoek Play Winkel"</string>
     <string name="share_via" msgid="8725082736005677161">"Deel via"</string>
+    <string name="homescreen_operations_notification_label" msgid="216955963017815961">"Lêers op tuisskerm"</string>
     <string name="copy_notification_title" msgid="52256435625098456">"Kopieer tans lêers"</string>
     <string name="compress_notification_title" msgid="6830195148113751021">"Pers tans lêers saam"</string>
     <string name="zip_notification_title" msgid="2858653527172763548">"Rits tans lêers"</string>
@@ -263,11 +266,14 @@
     <string name="job_progress_panel_title" msgid="1640388840961608168">"Lêervordering"</string>
     <string name="job_progress_panel_dismiss_all" msgid="5858398094668912463">"Maak almal toe"</string>
     <string name="job_progress_item_completed" msgid="3933347715328014840">"Voltooi"</string>
+    <string name="job_progress_item_failed" msgid="9045663083185427837">"Het misluk"</string>
     <string name="job_progress_item_canceled" msgid="8915289522101993231">"Gekanselleer"</string>
     <string name="job_progress_item_see_details" msgid="2069387639574541325">"Sien besonderhede"</string>
     <string name="job_progress_item_byte_progress" msgid="5457665342067136443">"<xliff:g id="CURRENTBYTES">%1$s</xliff:g> van <xliff:g id="TOTALBYTES">%2$s</xliff:g>"</string>
     <string name="copy_completed" msgid="3749037014674785400">"Gekopieer"</string>
+    <string name="copy_completed_with_skipped" msgid="2074747401321923428">"{count,plural, =1{Kopie is voltooi met 1 lêer wat oorgeslaan is.}other{Kopie is voltooi met # lêers wat oorgeslaan is.}}"</string>
     <string name="move_completed" msgid="3981250605092729273">"Geskuif"</string>
+    <string name="move_completed_with_skipped" msgid="2193540070385616554">"{count,plural, =1{Skuif is voltooi met 1 lêer wat oorgeslaan is.}other{Skuif is voltooi met # lêers wat oorgeslaan is.}}"</string>
     <string name="delete_completed" msgid="4149401155614626199">"Uitgevee"</string>
     <string name="compress_completed" msgid="6522047921428919799">"Gezip"</string>
     <string name="extract_completed" msgid="8824595789915249972">"Onttrek"</string>
@@ -280,6 +286,16 @@
     <string name="extract_failed" msgid="8372397499452831323">"Kon nie onttrek nie"</string>
     <string name="trash_failed" msgid="4655759218201171408">"Kon nie na asblik skuif nie"</string>
     <string name="restore_failed" msgid="1967876571708544126">"Kon nie terugstel nie"</string>
+    <string name="pasted_announcement" msgid="4207907416308911424">"Items is geplak"</string>
+    <string name="moved_announcement" msgid="6288639145039009481">"Items is geskuif"</string>
+    <string name="deleted_announcement" msgid="9223114041456144122">"Items is uitgevee"</string>
+    <string name="zipped_announcement" msgid="2927367965988919341">"Items is gerits"</string>
+    <string name="extracted_announcement" msgid="2060181752878692274">"Items is onttrek"</string>
+    <string name="paste_failed_announcement" msgid="2596582402385689243">"Kon nie items plak nie"</string>
+    <string name="move_failed_announcement" msgid="1492255379875813662">"Kon nie items skuif nie"</string>
+    <string name="delete_failed_announcement" msgid="8070812303844415565">"Kon nie items uitvee nie"</string>
+    <string name="zip_failed_announcement" msgid="2489055640343814484">"Kon nie items rits nie"</string>
+    <string name="extract_failed_announcement" msgid="7344310239548781802">"Kon nie items onttrek nie"</string>
     <string name="expand_label" msgid="5683357671239615207">"Vou uit"</string>
     <string name="collapse_label" msgid="4530974883269531062">"Vou in"</string>
     <string name="open_external_dialog_request" msgid="8173558471322861268">"Gee <xliff:g id="APPNAME"><b>^1</b></xliff:g> toegang tot <xliff:g id="DIRECTORY"><i>^2</i></xliff:g>-gids op <xliff:g id="STORAGE"><i>^3</i></xliff:g>?"</string>
@@ -297,6 +313,7 @@
     <string name="document_long_click_action" msgid="3789836661597702666">"kies"</string>
     <string name="selected_document_long_click_action" msgid="666372407184527109">"sleep"</string>
     <string name="document_long_click_action_picker" msgid="943888101827856784">"kies veelvuldige"</string>
+    <string name="document_context_menu_action" msgid="24442745128358262">"Maak kontekskieslys oop"</string>
     <plurals name="elements_dragged" formatted="false" msgid="5932571296037626279">
       <item quantity="other"><xliff:g id="COUNT_1">%1$d</xliff:g> items</item>
       <item quantity="one"><xliff:g id="COUNT_0">%1$d</xliff:g> item</item>
@@ -304,6 +321,10 @@
     <string name="delete_forever_dialog_title" msgid="799779565921010957">"Vee vir ewig uit?"</string>
     <string name="delete_forever_confirmation_message" msgid="514849549688443881">"{count,plural, =1{“<xliff:g id="NAME">{name}</xliff:g>” sal vir ewig uitgevee word. Dit kan nie ontdoen word nie.}other{# items sal vir ewig uitgevee word. Dit kan nie ontdoen word nie.}}"</string>
     <string name="delete_forever_from_trash_confirmation_message" msgid="2152471525710826703">"{count,plural, =1{“<xliff:g id="NAME">{name}</xliff:g>” sal vir ewig uitgevee word. Dit kan nie ontdoen word nie.}other{# items in die asblik sal vir ewig uitgevee word. Dit kan nie ontdoen word nie.}}"</string>
+    <string name="delete_confirmation_title_non_local_roots" msgid="4495498157364082591">"{count,plural, =1{Vee item uit?}other{Vee items uit?}}"</string>
+    <string name="delete_confirmation_message_non_local_roots" msgid="2436874284470655082">"{count,plural, =1{“<xliff:g id="NAME">{name}</xliff:g>” sal na die asblik geskuif word of permanent uitgevee word, afhangende van waar dit gestoor word.}other{# items sal na die asblik geskuif word of permanent uitgevee word, afhangend van waar hulle gestoor word.}}"</string>
+    <string name="committal_deletion_dialog_action_button" msgid="4629291448726548316">"Vee vir ewig uit"</string>
+    <string name="non_committal_deletion_dialog_action_button" msgid="7263211436244133340">"Vee uit"</string>
     <string name="images_shortcut_label" msgid="2545168016070493574">"Prente"</string>
     <string name="archive_loading_failed" msgid="7243436722828766996">"Kon nie argief oopmaak om te blaai nie. Die lêer is óf korrup, óf \'n formaat wat nie gesteun word nie."</string>
     <string name="name_conflict" msgid="28407269328862986">"\'n Lêer met hierdie naam bestaan reeds."</string>
@@ -359,11 +380,15 @@
     <string name="search_bar_clear" msgid="2072000748823434188">"Vee teks uit"</string>
     <string name="search_location_root_folder" msgid="4280523560213522303">"Kernvouer"</string>
     <string name="search_location_everywhere" msgid="747799487494833887">"Oral"</string>
+    <string name="search_location_this_folder" msgid="6458835123175563013">"Hierdie vouer"</string>
     <string name="search_last_modified_any_time" msgid="6027501367865939696">"Enige tyd"</string>
     <string name="search_last_modified_1_day" msgid="7775353928859139915">"Vandag"</string>
     <string name="search_last_modified_2_days" msgid="7885735119033678756">"Gister"</string>
-    <string name="search_last_modified_7_days" msgid="7634290601544418836">"Verlede week"</string>
-    <string name="search_last_modified_30_days" msgid="4936787546211708940">"Verlede maand"</string>
+    <string name="search_last_modified_7_days" msgid="2196848438553364656">"Afgelope 7 dae"</string>
+    <string name="search_last_modified_last_week" msgid="4091781619567116170">"Verlede week"</string>
+    <string name="search_last_modified_30_days" msgid="1908328924623630931">"Afgelope 30 dae"</string>
+    <string name="search_last_modified_last_month" msgid="2599783690911771529">"Verlede maand"</string>
+    <string name="search_last_modified_this_year" msgid="7255990517864657031">"Hierdie jaar"</string>
     <string name="search_last_modified_365_days" msgid="7147134152974373466">"Verlede jaar"</string>
     <string name="search_file_type_all" msgid="6613664493134355781">"Alle tipes"</string>
     <string name="delete_search_history" msgid="2202015025607694515">"Vee soekgeskiedenis uit: <xliff:g id="TEXT">%1$s</xliff:g>"</string>
@@ -378,6 +403,7 @@
     <string name="peek_no_preview" msgid="8717084152736749464">"Geen voorskou beskikbaar nie"</string>
     <string name="peek_metadata_header_title" msgid="6196387248590120756">"Besonderhede"</string>
     <string name="peek_metadata_general_info_title" msgid="5805064715498467299">"Algemene inligting"</string>
+    <string name="peek_metadata_description" msgid="7421899754020596517">"Beskrywing"</string>
     <string name="peek_metadata_size" msgid="2377426288276139988">"Grootte"</string>
     <string name="peek_metadata_type" msgid="1386923517471758392">"Soort"</string>
     <string name="peek_metadata_date_modified" msgid="5403086549396155362">"Datum gewysig"</string>
@@ -385,8 +411,16 @@
     <string name="get_info_unknown_file_type" msgid="7976646447316381912">"Onbekend"</string>
     <string name="a11y_peek_navigation_icon" msgid="6692873662104342476">"Versteek lêervoorskou"</string>
     <string name="a11y_peek_image_preview" msgid="3917148390186060263">"Prentvoorskou van <xliff:g id="FILENAME">%s</xliff:g>"</string>
+    <string name="a11y_peek_pdf_preview" msgid="8053711864075442979">"PDF-voorskou van <xliff:g id="FILENAME">%s</xliff:g>"</string>
+    <string name="a11y_peek_video_preview" msgid="4432201242281529647">"Videovoorskou van <xliff:g id="FILENAME">%s</xliff:g>"</string>
+    <string name="a11y_peek_web_preview" msgid="4170322062848705260">"Webaansigvoorskou van <xliff:g id="FILENAME">%s</xliff:g>"</string>
+    <string name="a11y_peek_thumbnail_preview" msgid="1886156775171853301">"Miniprentvoorskou van <xliff:g id="FILENAME">%s</xliff:g>"</string>
+    <string name="a11y_peek_no_preview" msgid="2877599335047126779">"Geen voorskou is beskikbaar vir <xliff:g id="FILENAME">%s</xliff:g> nie"</string>
     <string name="a11y_peek_hide_info_button" msgid="918293386310947930">"Versteek inligtingpaneel"</string>
     <string name="a11y_peek_show_info_button" msgid="9028075652389911413">"Wys inligtingpaneel"</string>
+    <string name="spacebar_peek_action" msgid="8810914376944019481">"druk die spasiebalk om die gekose lêer te voorbeskou"</string>
+    <string name="a11y_action_alternative_separator" msgid="1452394899855625908">", of "</string>
+    <string name="a11y_action_peek" msgid="1105336422573524158">"Voorbeskou lêer"</string>
     <string name="trash_page_empty_title" msgid="7738038596025884023">"Asblik is leeg"</string>
     <string name="empty_trash_banner_message" msgid="2993707579621525486">"Items wat meer as 30 dae lank in die asblik is, sal outomaties uitgevee word"</string>
     <string name="empty_trash_banner_button" msgid="1519946484798771236">"Maak asblik leeg"</string>
@@ -397,4 +431,13 @@
     <string name="file_open_in_trash_dialog_message" msgid="907046525752260366">"{count,plural, =1{Stel hierdie item terug of sleep dit uit die asblik om toegang daartoe te kry}other{Stel hierdie items terug of sleep hulle uit die asblik om toegang daartoe te kry}}"</string>
     <string name="file_open_in_trash_dialog_restore_action_button" msgid="3361861500466913305">"Stel terug"</string>
     <string name="you_are_offline_banner_message" msgid="4188603129472293852">"Jy is tans vanlyn. Sommige lêers en funksies is nie beskikbaar nie. Verbind aan die internet vir volle toegang."</string>
+    <string name="keyboard_key_enter" msgid="7023277394515935244">"Enter"</string>
+    <string name="keyboard_key_backspace" msgid="7465158587538266635">"Backspace"</string>
+    <string name="dialog_done" msgid="5473319490770279004">"Klaar"</string>
+    <string name="storage_unmount_success" msgid="3655361784644479550">"<xliff:g id="NAME">%1$s</xliff:g> is veilig losgemaak"</string>
+    <string name="storage_unmount_failure" msgid="9058420973958042506">"Kon <xliff:g id="NAME">%1$s</xliff:g> nie veilig losmaak nie"</string>
+    <string name="confirm_eject_title" msgid="8230219073325113862">"Haal bergingtoestel uit?"</string>
+    <string name="confirm_eject_body" msgid="7827598289578799833">"Dié toestel word gebruik. As jy dit uithaal kan jy data verloor."</string>
+    <string name="storage_device_disconnected" msgid="537489103119188771">"Bergingtoestel is ontkoppel"</string>
+    <string name="unmountable_root_summary" msgid="3357638365463568646">"Hierdie toestel word nie gesteun nie"</string>
 </resources>

@@ -34,4 +34,8 @@
 
     <attr name="colorSearchBarBackground" format="color" />
 
+    <declare-styleable name="DocumentItemView">
+        <attr name="state_focus_ring" format="boolean"/>
+    </declare-styleable>
+
 </resources>

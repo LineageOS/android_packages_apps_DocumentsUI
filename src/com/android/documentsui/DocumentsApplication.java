@@ -16,6 +16,8 @@
 
 package com.android.documentsui;
 
+import static android.os.Process.isIsolated;
+
 import static com.android.documentsui.flags.Flags.FLAG_USE_MATERIAL3;
 import static com.android.documentsui.flags.Flags.useMaterial3;
 
@@ -54,6 +56,7 @@ import com.android.modules.utils.build.SdkLevel;
 import com.google.common.collect.Lists;
 
 import java.util.List;
+import java.util.concurrent.Executors;
 
 import javax.annotation.concurrent.GuardedBy;
 
@@ -98,6 +101,7 @@ public class DocumentsApplication extends Application {
         return app.mThumbnailCache;
     }
 
+    /** Gets a ContentProviderClient pre-configured with a timeout on its operations. */
     public static @NonNull ContentProviderClient acquireUnstableProviderOrThrow(
             ContentResolver resolver, String authority) throws RemoteException {
         final ContentProviderClient client = resolver.acquireUnstableContentProviderClient(
@@ -105,12 +109,21 @@ public class DocumentsApplication extends Application {
         if (client == null) {
             throw new RemoteException("Failed to acquire provider for " + authority);
         }
-        if (FlagUtils.isContentProviderClientAnrOnCancelEnabled()) {
-            client.setDetectNotRespondingOnCancel(
-                    PROVIDER_ANR_TIMEOUT, PROVIDER_ANR_CANCEL_TIMEOUT);
-        } else {
-            client.setDetectNotResponding(PROVIDER_ANR_TIMEOUT);
+        client.setDetectNotResponding(PROVIDER_ANR_TIMEOUT);
+        return client;
+    }
+
+    /**
+     * Gets a ContentProviderClient pre-configured with a cancellation timeout on its operations.
+     */
+    public static @NonNull ContentProviderClient acquireUnstableProviderForFileOpenOrThrow(
+            ContentResolver resolver, String authority) throws RemoteException {
+        final ContentProviderClient client =
+                resolver.acquireUnstableContentProviderClient(authority);
+        if (client == null) {
+            throw new RemoteException("Failed to acquire provider for " + authority);
         }
+        client.setDetectNotRespondingOnCancel(PROVIDER_ANR_TIMEOUT, PROVIDER_ANR_CANCEL_TIMEOUT);
         return client;
     }
 
@@ -153,7 +166,11 @@ public class DocumentsApplication extends Application {
     }
 
     public static Lookup<String, String> getFileTypeLookup(Context context) {
-        return ((DocumentsApplication) context.getApplicationContext()).mFileTypeLookup;
+        Context appContext = context.getApplicationContext();
+        if (appContext instanceof DocumentsApplication) {
+            return ((DocumentsApplication) appContext).mFileTypeLookup;
+        }
+        return new FileTypeMap(context);
     }
 
     /**
@@ -197,6 +214,12 @@ public class DocumentsApplication extends Application {
     public void onCreate() {
         setMaterial3Flag();
         super.onCreate();
+
+        if (FlagUtils.isUseMaterial3FlagEnabled()) {
+            Metrics.setTrackedProviderAuthority(
+                    getString(R.string.config_tracked_provider_authority));
+        }
+
         synchronized (DocumentsApplication.class) {
             if (sConfigStore == null) {
                 sConfigStore = new ConfigStore.ConfigStoreImpl();
@@ -218,54 +241,71 @@ public class DocumentsApplication extends Application {
             Log.w(TAG, "Can't obtain OverlayManager from System Service!");
         }
 
-        if (getConfigStore().isPrivateSpaceInDocsUIEnabled()) {
-            mUserManagerState = UserManagerState.create(this);
-            mUserIdManager = null;
-        } else {
+        if (FlagUtils.isUsePeekPreviewFlagEnabled() && isIsolated()) {
+            // Isolated processes (e.g., PDF rendering for Peek) lack permissions to access
+            // the app's directories, local disk, preferences, etc. So bypass initialisation
+            // to avoid security exceptions.
             mUserManagerState = null;
-            mUserIdManager = UserIdManager.create(this);
+            mUserIdManager = null;
+            mProviders = null;
+            mThumbnailCache = null;
+            mClipStore = null;
+            mClipper = null;
+            mDragAndDropManager = null;
+            mFileTypeLookup = null;
+        } else {
+            if (getConfigStore().isPrivateSpaceInDocsUIEnabled()) {
+                mUserManagerState = UserManagerState.create(this);
+                mUserIdManager = null;
+            } else {
+                mUserManagerState = null;
+                mUserIdManager = UserIdManager.create(this);
+            }
+            mProviders = new ProvidersCache(this);
+
+            mProviders.updateAsync(/* forceRefreshAll= */ false, /* callback= */ null);
+
+            mThumbnailCache = new ThumbnailCache(memoryClassBytes / 4);
+
+            mClipStore =
+                    new ClipStorage(
+                            ClipStorage.prepareStorage(getCacheDir()),
+                            getSharedPreferences(ClipStorage.PREF_NAME, 0));
+            mClipper =
+                    DocumentClipper.create(
+                            this, mClipStore, Executors.newCachedThreadPool(), getMainExecutor());
+
+            mDragAndDropManager = DragAndDropManager.create(this, mClipper, mProviders);
+
+            mFileTypeLookup = new FileTypeMap(this);
+
+            final IntentFilter packageFilter = new IntentFilter();
+            for (String packageAction : PACKAGE_FILTER_ACTIONS) {
+                packageFilter.addAction(packageAction);
+            }
+            packageFilter.addDataScheme("package");
+            registerReceiver(mCacheReceiver, packageFilter);
+
+            final IntentFilter localeFilter = new IntentFilter();
+            localeFilter.addAction(Intent.ACTION_LOCALE_CHANGED);
+            registerReceiver(mCacheReceiver, localeFilter);
+
+            if (SdkLevel.isAtLeastV()) {
+                PROFILE_FILTER_ACTIONS.addAll(
+                        Lists.newArrayList(
+                                Intent.ACTION_PROFILE_ADDED,
+                                Intent.ACTION_PROFILE_REMOVED,
+                                Intent.ACTION_PROFILE_AVAILABLE,
+                                Intent.ACTION_PROFILE_UNAVAILABLE));
+            }
+            final IntentFilter profileFilter = new IntentFilter();
+            for (String profileAction : PROFILE_FILTER_ACTIONS) {
+                profileFilter.addAction(profileAction);
+            }
+            registerReceiver(mCacheReceiver, profileFilter);
+
+            SearchHistoryManager.getInstance(getApplicationContext());
         }
-        mProviders = new ProvidersCache(this);
-
-        mProviders.updateAsync(/* forceRefreshAll= */ false, /* callback= */  null);
-
-        mThumbnailCache = new ThumbnailCache(memoryClassBytes / 4);
-
-        mClipStore = new ClipStorage(
-                ClipStorage.prepareStorage(getCacheDir()),
-                getSharedPreferences(ClipStorage.PREF_NAME, 0));
-        mClipper = DocumentClipper.create(this, mClipStore);
-
-        mDragAndDropManager = DragAndDropManager.create(this, mClipper, mProviders);
-
-        mFileTypeLookup = new FileTypeMap(this);
-
-        final IntentFilter packageFilter = new IntentFilter();
-        for (String packageAction : PACKAGE_FILTER_ACTIONS) {
-            packageFilter.addAction(packageAction);
-        }
-        packageFilter.addDataScheme("package");
-        registerReceiver(mCacheReceiver, packageFilter);
-
-        final IntentFilter localeFilter = new IntentFilter();
-        localeFilter.addAction(Intent.ACTION_LOCALE_CHANGED);
-        registerReceiver(mCacheReceiver, localeFilter);
-
-        if (SdkLevel.isAtLeastV()) {
-            PROFILE_FILTER_ACTIONS.addAll(Lists.newArrayList(
-                    Intent.ACTION_PROFILE_ADDED,
-                    Intent.ACTION_PROFILE_REMOVED,
-                    Intent.ACTION_PROFILE_AVAILABLE,
-                    Intent.ACTION_PROFILE_UNAVAILABLE
-            ));
-        }
-        final IntentFilter profileFilter = new IntentFilter();
-        for (String profileAction : PROFILE_FILTER_ACTIONS) {
-            profileFilter.addAction(profileAction);
-        }
-        registerReceiver(mCacheReceiver, profileFilter);
-
-        SearchHistoryManager.getInstance(getApplicationContext());
     }
 
     @Override

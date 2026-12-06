@@ -75,6 +75,10 @@ public final class KeyInputHandler extends KeyboardEventListener<ItemDetails<Str
             }
         }
 
+        // `onFocusItem` invokes FocusManager's handleKey internally to handle the focus change with
+        // the navigation keys (e.g. arrow up/down to move focus up/down), so here we just need to
+        // handle the additional selection logic (e.g. do we want to add/move/clear selections or
+        // not based on the Ctrl/Shift key press).
         if (mCallbacks.onFocusItem(details, keyCode, event)) {
             // Handle range selection adjustments. Extending the selection will adjust the
             // bounds of the in-progress range selection. Each time an unshifted navigation
@@ -90,27 +94,43 @@ public final class KeyInputHandler extends KeyboardEventListener<ItemDetails<Str
                 }
             } else {
                 mSelectionHelper.endRange();
-                if (!isUseMaterial3FlagEnabled()) {
+                if (isUseMaterial3FlagEnabled()) {
+                    // When Ctrl is pressed, we do nothing about the selection (e.g. do not clear
+                    // selection because we want multiple selection, also do no move selection),
+                    // the focus still moves though (handled inside the above
+                    // `mCallbacks.onFocusItem`).
+                    if (!event.isCtrlPressed()) {
+                        String focusModelId = mFocusHandler.getFocusModelId();
+                        if (focusModelId != null) {
+                            // androidx.recyclerview.selection.SelectionTracker's
+                            // clearSelectionQuietly method is private, so we fake it on the
+                            // onSelectionChanged notifiee side (com.android.documentsui code)
+                            // instead of the notifier side (androidx.recyclerview.selection code).
+                            DirectoryFragment.sIgnoreOnSelectionChanged++;
+                            mSelectionHelper.clearSelection();
+                            DirectoryFragment.sIgnoreOnSelectionChanged--;
+
+                            mSelectionHelper.select(focusModelId);
+                        } else {
+                            mSelectionHelper.clearSelection();
+                        }
+                    }
+                } else {
                     mSelectionHelper.clearSelection();
                 }
             }
             return true;
         }
 
-        // we don't yet have a mechanism to handle opening/previewing multiple documents at once
-        //
-        // For UseMaterial3, the intention is to activate what's focused, not what's selected. At
-        // most one document can be focused - that's what in the "details" argument - and so we can
-        // skip this check.
-        //
+        if (mSelectionHelper.getSelection().size() <= 1) {
+            return mCallbacks.onItemActivated(details, event);
+        } else if (isUseMaterial3FlagEnabled()) {
+            return mCallbacks.onMultipleItemsActivated(mSelectionHelper.getSelection(), event);
+        }
         // For !UseMaterial3, the mCallbacks.onItemActivated(details, etc) call still activates
         // what's focused, not what's selected. That may or may not be a bug, but we leave the
-        // !UseMaterial3 behavior unchanged for now, returning early if the selection size is > 1.
-        if (!isUseMaterial3FlagEnabled() && (mSelectionHelper.getSelection().size() > 1)) {
-            return false;
-        }
-
-        return mCallbacks.onItemActivated(details, event);
+        // !UseMaterial3 behavior unchanged for now, returning false if the selection size is > 1.
+        return false;
     }
 
     private boolean shouldExtendSelection(ItemDetails<String> item, KeyEvent event) {
@@ -121,8 +141,12 @@ public final class KeyInputHandler extends KeyboardEventListener<ItemDetails<Str
         return mSelectionPredicate.canSetStateForKey(item.getSelectionKey(), true);
     }
 
-    public static abstract class Callbacks<T extends ItemDetails<?>> {
+    public abstract static class Callbacks<T extends ItemDetails<String>> {
         public abstract boolean onItemActivated(T item, KeyEvent e);
+
+        /** Like onItemActivated but for multiple items. */
+        public abstract boolean onMultipleItemsActivated(Iterable<String> items, KeyEvent e);
+
         public abstract boolean onFocusItem(T details, int keyCode, KeyEvent event);
     }
 }

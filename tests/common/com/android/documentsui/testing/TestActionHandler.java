@@ -16,7 +16,6 @@
 
 package com.android.documentsui.testing;
 
-import static com.android.documentsui.util.FlagUtils.isUseApprovedDocumentHandlerEnabled;
 import static com.android.documentsui.util.FlagUtils.isUsePeekPreviewFlagEnabled;
 
 import static org.mockito.Mockito.doReturn;
@@ -89,6 +88,12 @@ public class TestActionHandler extends AbstractActionHandler<TestActivity> {
     @Override
     public boolean openItem(ItemDetails<String> doc, @ViewType int type, @ViewType int fallback) {
         return open.accept(doc);
+    }
+
+    @Override
+    public boolean openMultipleItems(
+            Iterable<String> selectionKeys, @ViewType int type, @ViewType int fallback) {
+        throw new UnsupportedOperationException();
     }
 
     @Override
