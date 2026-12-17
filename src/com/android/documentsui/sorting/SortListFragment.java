@@ -184,7 +184,9 @@ public class SortListFragment extends DocumentsUIDialogFragment {
         DocumentsUIDialogFragment.Companion.makeEscapeKeyDismissTheDialog(dialog, listView);
         listView.setOnKeyListener(
                 (v, keyCode, event) -> {
-                    if ((keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_SPACE)
+                    if ((keyCode == KeyEvent.KEYCODE_ENTER
+                            || keyCode == KeyEvent.KEYCODE_DPAD_CENTER
+                            || keyCode == KeyEvent.KEYCODE_SPACE)
                             && event.getAction() == KeyEvent.ACTION_UP) {
                         int position = listView.getSelectedItemPosition();
                         if (position != AdapterView.INVALID_POSITION) {

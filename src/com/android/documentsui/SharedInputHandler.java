@@ -31,6 +31,7 @@ import androidx.recyclerview.selection.SelectionTracker;
 import com.android.documentsui.base.Events;
 import com.android.documentsui.base.Features;
 import com.android.documentsui.base.Procedure;
+import com.android.documentsui.base.Shared;
 import com.android.documentsui.dirlist.FocusHandler;
 import com.android.documentsui.util.ViewUtils;
 
@@ -102,6 +103,16 @@ public class SharedInputHandler {
                 // Instead of duplicating the switch-case in #isNavigationKeyCode, best just to
                 // leave it here.
                 if (Events.isNavigationKeyCode(keyCode)) {
+                    if (Shared.isTelevision(mActivity)) {
+                        // On TV, let ViewRootImpl perform normal directional D-pad focus search
+                        // when a view already has focus (e.g. moving across toolbar buttons,
+                        // breadcrumbs, search chips, or picker footer). Only fall back to focusing
+                        // the directory list when nothing currently has focus.
+                        Window window = (mActivity != null) ? mActivity.getWindow() : null;
+                        if (window != null && window.getCurrentFocus() != null) {
+                            return false;
+                        }
+                    }
                     // Forward all unclaimed navigation keystrokes to the directory list.
                     // This causes any stray navigation keystrokes to focus the content pane,
                     // which is probably what the user is trying to do.

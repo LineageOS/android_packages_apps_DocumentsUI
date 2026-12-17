@@ -840,6 +840,14 @@ public abstract class BaseActivity
 
     protected void setContainer() {
         View root = findViewById(getRes(R.id.coordinator_layout));
+        if (Shared.isTelevision(this) && root != null) {
+            // Do not let the root CoordinatorLayout act as an invisible focus sink on TV,
+            // where D-pad navigation relies on real interactive views holding focus.
+            root.setFocusable(false);
+            if (root instanceof ViewGroup) {
+                ((ViewGroup) root).setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+            }
+        }
         // Picker saver container always shows even when it's not in picker/saver mode (in which
         // case it just shows as an empty container), so it's safe to rely on this container to add
         // bottom padding for the right section of the layout.
@@ -1007,6 +1015,10 @@ public abstract class BaseActivity
     @Override
     public void setRootsDrawerOpen(boolean open) {
         mNavigator.revealRootsDrawer(open);
+    }
+
+    public boolean isRootsDrawerOpen() {
+        return mDrawer != null && mDrawer.isPresent() && mDrawer.isOpen();
     }
 
     @Override

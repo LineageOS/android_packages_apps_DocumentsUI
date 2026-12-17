@@ -21,6 +21,7 @@ import android.view.KeyEvent;
 import android.widget.ListView;
 
 import com.android.documentsui.base.Features;
+import com.android.documentsui.base.Shared;
 
 /**
  * The list in the navigation drawer. This class exists for the purpose of overriding the key
@@ -66,7 +67,7 @@ public class RootsList extends ListView {
             // Prevent left/right arrow keystrokes from shifting focus away from the roots list.
             case KeyEvent.KEYCODE_DPAD_LEFT:
             case KeyEvent.KEYCODE_DPAD_RIGHT:
-                return true;
+                return !Shared.isTelevision(getContext());
             default:
                 return super.onKeyDown(keyCode, event);
         }
