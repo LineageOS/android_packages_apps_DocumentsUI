@@ -54,6 +54,7 @@ import com.android.documentsui.base.EventListener;
 import com.android.documentsui.base.Events;
 import com.android.documentsui.base.Features;
 import com.android.documentsui.base.Procedure;
+import com.android.documentsui.base.Shared;
 import com.android.documentsui.dirlist.DocumentHolder;
 import com.android.documentsui.dirlist.DocumentsAdapter;
 import com.android.documentsui.dirlist.FocusHandler;
@@ -132,6 +133,18 @@ public final class FocusManager extends FocusDelegate<String> implements FocusHa
 
             if (endPos != RecyclerView.NO_POSITION) {
                 focusItem(endPos);
+            } else if (Shared.isTelevision(doc.itemView.getContext())) {
+                // On TV, allow D-pad arrows at the edges of the directory list/grid to move
+                // focus to sibling UI panes (toolbar, sidebar, breadcrumbs, picker footer).
+                int dir = keyCodeToFocusDirection(keyCode);
+                if (dir != -1 && mScope.isValid()) {
+                    mScope.view.setFocusable(false);
+                    View next = doc.itemView.focusSearch(dir);
+                    mScope.view.setFocusable(true);
+                    if (next != null && next.getParent() != mScope.view) {
+                        next.requestFocus(dir);
+                    }
+                }
             }
             // Swallow all navigation keystrokes. Otherwise they go to the app's global
             // key-handler, which will route them back to the DF and cause focus to be reset.
@@ -290,23 +303,34 @@ public final class FocusManager extends FocusDelegate<String> implements FocusHa
         }
 
         if (inGridMode()) {
-            int currentPosition = mScope.view.getChildAdapterPosition(view);
-            // Left and right arrow keys only work in grid mode.
-            switch (keyCode) {
-                case KeyEvent.KEYCODE_DPAD_LEFT:
-                    if (currentPosition > 0) {
-                        // Stop backward focus search at the first item, otherwise focus will wrap
-                        // around to the last visible item.
-                        searchDir = View.FOCUS_BACKWARD;
-                    }
-                    break;
-                case KeyEvent.KEYCODE_DPAD_RIGHT:
-                    if (currentPosition < mScope.adapter.getItemCount() - 1) {
-                        // Stop forward focus search at the last item, otherwise focus will wrap
-                        // around to the first visible item.
-                        searchDir = View.FOCUS_FORWARD;
-                    }
-                    break;
+            if (Shared.isTelevision(view.getContext())) {
+                switch (keyCode) {
+                    case KeyEvent.KEYCODE_DPAD_LEFT:
+                        searchDir = View.FOCUS_LEFT;
+                        break;
+                    case KeyEvent.KEYCODE_DPAD_RIGHT:
+                        searchDir = View.FOCUS_RIGHT;
+                        break;
+                }
+            } else {
+                int currentPosition = mScope.view.getChildAdapterPosition(view);
+                // Left and right arrow keys only work in grid mode.
+                switch (keyCode) {
+                    case KeyEvent.KEYCODE_DPAD_LEFT:
+                        if (currentPosition > 0) {
+                            // Stop backward focus search at the first item, otherwise focus will
+                            // wrap around to the last visible item.
+                            searchDir = View.FOCUS_BACKWARD;
+                        }
+                        break;
+                    case KeyEvent.KEYCODE_DPAD_RIGHT:
+                        if (currentPosition < mScope.adapter.getItemCount() - 1) {
+                            // Stop forward focus search at the last item, otherwise focus will
+                            // wrap around to the first visible item.
+                            searchDir = View.FOCUS_FORWARD;
+                        }
+                        break;
+                }
             }
         }
 
@@ -330,6 +354,21 @@ public final class FocusManager extends FocusDelegate<String> implements FocusHa
         }
 
         return RecyclerView.NO_POSITION;
+    }
+
+    private static int keyCodeToFocusDirection(int keyCode) {
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_UP:
+                return View.FOCUS_UP;
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                return View.FOCUS_DOWN;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                return View.FOCUS_LEFT;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                return View.FOCUS_RIGHT;
+            default:
+                return -1;
+        }
     }
 
     /**

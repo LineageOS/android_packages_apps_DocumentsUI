@@ -22,6 +22,7 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.android.documentsui.BaseActivity
 import com.android.documentsui.R
+import com.android.documentsui.base.Shared
 import com.android.documentsui.base.State
 import com.android.documentsui.util.Material3Config.Companion.getRes
 
@@ -116,9 +117,22 @@ class RecyclerRootsAdapter(
              */
             KeyEvent.KEYCODE_TAB ->
                 !mActivity.getInjector().features.isSystemKeyboardNavigationEnabled()
-            // Prevent left/right arrow keystrokes from shifting focus away from the roots list.
-            KeyEvent.KEYCODE_DPAD_LEFT,
-            KeyEvent.KEYCODE_DPAD_RIGHT -> true
+            // Prevent left/right arrow keystrokes from shifting focus away from the roots list,
+            // except on TV where D-pad navigation is the primary way to move between panes.
+            KeyEvent.KEYCODE_DPAD_LEFT -> !Shared.isTelevision(mActivity)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (Shared.isTelevision(mActivity)) {
+                    if (mActivity.isRootsDrawerOpen()) {
+                        mActivity.setRootsDrawerOpen(false)
+                        mActivity.getInjector().focusManager.focusDirectoryList()
+                        true
+                    } else {
+                        false
+                    }
+                } else {
+                    true
+                }
+            }
 
             else -> false
         }

@@ -423,6 +423,21 @@ public final class Shared {
         return null;
     }
 
+    /**
+     * Returns whether the device is an Android TV / Leanback device.
+     */
+    public static boolean isTelevision(@Nullable Context context) {
+        if (context == null) {
+            return false;
+        }
+        PackageManager pm = context.getPackageManager();
+        if (pm != null && pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) {
+            return true;
+        }
+        return (context.getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION;
+    }
+
     private Shared() {
         throw new UnsupportedOperationException("provides static fields only");
     }

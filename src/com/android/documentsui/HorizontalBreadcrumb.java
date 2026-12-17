@@ -150,8 +150,12 @@ public final class HorizontalBreadcrumb extends RecyclerView implements Breadcru
     }
 
     private boolean onKey(View v, int keyCode, KeyEvent event) {
+        if (event.getAction() != KeyEvent.ACTION_DOWN) {
+            return false;
+        }
         switch (keyCode) {
             case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_DPAD_CENTER:
                 return onAccessibilityClick(v);
             default:
                 return false;

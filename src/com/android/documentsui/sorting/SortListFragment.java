@@ -149,7 +149,9 @@ public class SortListFragment extends DialogFragment {
             // Enter/Space to select, so we need to explicitly handle it here.
             listView.setOnKeyListener(
                     (v, keyCode, event) -> {
-                        if ((keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_SPACE)
+                        if ((keyCode == KeyEvent.KEYCODE_ENTER
+                                || keyCode == KeyEvent.KEYCODE_DPAD_CENTER
+                                || keyCode == KeyEvent.KEYCODE_SPACE)
                                 && event.getAction() == KeyEvent.ACTION_UP) {
                             onItemClicked(null, v, listView.getSelectedItemPosition(), 0);
                             return true;
