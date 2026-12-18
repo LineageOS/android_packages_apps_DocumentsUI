@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The LineageOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+
+<resources>
+    <!-- A drawer can't be reached with a D-pad: show the roots as a sidebar instead. -->
+    <item name="pick_activity_m3" type="layout">@layout/fixed_layout_m3</item>
+    <item name="files_activity_m3" type="layout">@layout/fixed_layout_m3</item>
+</resources>
